@@ -142,9 +142,9 @@
   aria-valuemax={max}
   aria-valuenow={valueOf(live)}
   aria-valuetext={textOf(live)}
-  class="num h-full flex-none snap-y snap-mandatory overflow-y-auto overscroll-contain font-semibold outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-  style="padding-block: calc(2 * var(--wheel-row)); width: calc({width}ch + 12px); font-size: var(--t-heading); mask-image: linear-gradient(transparent, black 30%, black 70%, transparent); -webkit-mask-image: linear-gradient(transparent, black 30%, black 70%, transparent)"
-  data-vaul-no-drag
+  class="num h-full flex-none snap-y snap-mandatory overflow-y-auto overscroll-contain font-medium outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+  style="padding-block: calc(2 * var(--wheel-row)); width: calc({width}ch + 12px); font-size: var(--text-heading); mask-image: linear-gradient(transparent, black 30%, black 70%, transparent); -webkit-mask-image: linear-gradient(transparent, black 30%, black 70%, transparent)"
+  data-no-drag
   data-no-swipe
   {onscroll}
   onscrollend={commit}

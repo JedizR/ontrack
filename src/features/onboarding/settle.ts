@@ -6,7 +6,7 @@ import { db } from '$data/store.svelte';
 import { sync } from '$data/sync.svelte';
 import { finishOnboarding } from '$data/actions';
 import { nowIso, today, yearOf } from '$core/dates';
-import { complete, toRecords, upgrade } from './draft';
+import { complete, toRecords, upgrade } from '$core/draft';
 
 export function settle() {
   const d = upgrade(prefs.draft);

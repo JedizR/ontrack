@@ -2,7 +2,7 @@
      Picking a row hands its id back and closes. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import Sheet from '$ui/Sheet.svelte';
+  import Floating from '$ui/Floating.svelte';
   import Chip from '$ui/Chip.svelte';
   import Row from '$ui/Row.svelte';
   import { EXERCISES } from '$core/tables/exercises';
@@ -18,7 +18,7 @@
   const list = $derived(EXERCISES.filter((e) => (!muscle || e.primary.includes(muscle)) && e.name.toLowerCase().includes(q.trim().toLowerCase())));
 </script>
 
-<Sheet bind:open title={t.train.addExercise} layer="nested" testid="exercise-picker">
+<Floating bind:open title={t.train.addExercise} layer="nested" testid="exercise-picker">
   <input
     aria-label={t.train.search}
     type="search"
@@ -42,4 +42,4 @@
       <p class="text-callout text-ink-2 mt-3">{t.train.noMatch}</p>
     {/each}
   </div>
-</Sheet>
+</Floating>

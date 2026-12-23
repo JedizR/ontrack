@@ -1,12 +1,12 @@
 // F6: one weigh-in a day, on a wheel in the user's units that starts at the last weigh-in. Logging again replaces that
 // day's value.
-import { toast } from 'svelte-sonner';
+import { toast } from '$ui/toast.svelte';
 import { db } from '$data/store.svelte';
 import { picker } from '$ui/picker.svelte';
 import { logWeight } from '$data/actions';
 import { kgToLb, lbToKg, weightText } from '$core/units';
 import * as t from '$words';
-import { LIMITS, START, weightWheel } from '$features/onboarding/draft';
+import { LIMITS, START, weightWheel } from '$core/draft';
 
 export async function weighIn(date: string) {
   const units = db.get('profile', 'profile')?.units ?? 'metric';

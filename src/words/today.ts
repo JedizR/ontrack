@@ -2,14 +2,12 @@ export const today = {
   todo: 'To do',
   /** R2: the hero leads with what is left (Cal AI); the eaten figure sits beside it */
   upNext: 'Up next',
-  gapEyebrow: 'Suggested for you',
   gapTitle: (g: string) => `${g} g protein to go`,
+  gapLine: 'Any of these gets you closer.',
   gapAdd: (g: string) => `+${g} g`,
-  gapHide: 'Hide suggestions',
-  gapShow: 'Show suggestions',
   calories: 'Calories',
   training: 'Training',
-  onTrack: 'On track',
+  onTrack: 'Right on track',
   onTrackFrom: (n: string) => `On track from ${n}`,
   trainingDay: 'Training day',
   restDay: 'Rest day',
@@ -24,9 +22,9 @@ export const today = {
   skip: 'Skip today',
   undo: 'Undo',
   noProgram: 'Add your training to sharpen your target',
-  firstMealTitle: 'Log your first meal',
-  firstMealLine: 'A photo, a sentence or a barcode.',
-  noMeals: 'Log a meal with the plus button',
+  firstMealTitle: 'Take your first photo',
+  firstMealLine: 'Snap it, say it or scan it.',
+  noMeals: 'Nothing on this day',
   noPlan: 'Your targets show here once your plan is saved.',
   how: 'How your target is calculated',
   delete: 'Delete',
@@ -35,10 +33,17 @@ export const today = {
   easyTitle: (n: string) => `${n} kcal to go`,
   easyLine: 'These three cover it, about a third each.',
   easyAdd: (n: string) => `Add ${n} kcal`,
-  nothingTitle: 'Nothing logged yet today',
+  nothingTitle: 'What are you eating?',
   nothingAction: 'Add a meal',
-  finish: 'Finish day',
-  finished: 'Day finished. It counts toward your check-in.',
+  finish: 'Finished eating',
+  finished: 'Finished for the day',
+  finishLine: 'The day counts in your weekly check-in.',
+  burn: (n: string) => `burns ${n} kcal`,
+  usual: 'What you usually have',
+  moved: 'Moved today?',
+  /** three quiet days or more: nothing was lost, and nothing is asked about */
+  backTitle: 'Good to see you',
+  backLine: (n: string) => `${n === '1' ? 'Your day is' : `Your ${n} days are`} all still here. Pick up with whatever you eat next.`,
   reopen: 'Reopen',
 };
 
@@ -97,9 +102,8 @@ export const session = {
 /** R6, the first-week guide on Today: three steps in the plan's first 7 days, the first check-in as their payoff */
 export const guide = {
   eyebrow: 'Your first week',
-  start: 'Three steps to start',
-  count: (n: string) => `${n} of 3 done`,
-  line: (date: string) => `Your first check-in is ${date}. It tunes your target from your meals and weigh-ins.`,
+  count: (n: string) => (n === '0' ? 'Your first week' : `First week, ${n} of 3 done`),
+  line: (date: string) => `Log a meal, weigh in and tick a workout. On ${date} Ontrack tunes your target to you.`,
   doneTitle: 'You’re all set',
   doneLine: (date: string) => `Keep logging. Your first check-in is ${date}.`,
   hide: 'Hide the guide',
@@ -114,4 +118,15 @@ export const guide = {
   trainToday: (name: string) => `Tap Done on ${name} once you’ve trained`,
   trainNext: (name: string, day: string) => `Next: ${name} on ${day}`,
   trainNone: 'Add your training first',
+};
+
+/** Days kept: they add up and are never taken back. */
+export const badges = {
+  title: 'Days kept',
+  photo: 'Your first photo',
+  photoLine: 'One tap, and the plate did the rest. That is all it takes.',
+  days: (n: string) => `${n} days kept`,
+  line: 'They are yours. A quiet day never takes one away.',
+  next: (n: string, of: string) => `${n} more to ${of}`,
+  done: 'Keep going',
 };

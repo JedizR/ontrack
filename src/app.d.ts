@@ -4,4 +4,5 @@
 
 declare const __APP_VERSION__: string;
 declare const __BUILD_DATE__: string;
-declare const __GALLERY__: boolean;
+/** the iPhone app, not the browser */
+declare const __NATIVE__: boolean;

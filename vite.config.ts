@@ -10,23 +10,22 @@ import { devApi } from './dev/api-middleware.ts';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 
-// Light canvas from design/tokens.css. The dark variant is set at runtime through the theme-color meta tag.
-const CANVAS = '#f5f5f5';
+// the page's own white (src/ui/tokens.css); index.html and prefs.svelte.ts carry the dark one
+const CANVAS = '#ffffff';
 
-// preload the two faces in a build, so the first paint is already Geist and Roboto Condensed (DESIGN.md section 5)
+// the Latin face is in the first paint; Thai loads when Thai is on screen
 const preloadFonts = (): Plugin => ({
   name: 'preload-fonts',
   transformIndexHtml: {
     order: 'post',
     handler: (_html, ctx) =>
-      Object.keys(ctx.bundle ?? {}).filter((f) => f.endsWith('.woff2')).map((f) => ({ tag: 'link', attrs: { rel: 'preload', as: 'font', type: 'font/woff2', href: `/${f}`, crossorigin: '' }, injectTo: 'head' as const })),
+      Object.keys(ctx.bundle ?? {}).filter((f) => /google-sans-(?!thai).*\.woff2$/.test(f)).map((f) => ({ tag: 'link', attrs: { rel: 'preload', as: 'font', type: 'font/woff2', href: `/${f}`, crossorigin: '' }, injectTo: 'head' as const })),
   },
 });
 
-// L4: a first visit opens on the landing page, a lazy chunk found only once the app has started, whose largest paint is
-// the hero's phone shot, found only once the landing has. index.html preloads these on a first visit only (so the app's
-// first load stays as it was, `pnpm bundle`); this gives it their built paths
-const HERO_SHOT = 'src/flows/landing/shots/today.webp';
+// a first visit opens on the landing page, a chunk found only once the app has started: index.html preloads what is
+// listed here, on a first visit only
+const HERO_SHOT = 'src/features/landing/shots/plate.webp';
 const preloadLanding = (): Plugin => ({
   name: 'preload-landing',
   transformIndexHtml: {
@@ -34,8 +33,8 @@ const preloadLanding = (): Plugin => ({
     handler: (html, ctx) => {
       const out = Object.values(ctx.bundle ?? {});
       const shot = out.find((a) => a.type === 'asset' && a.originalFileNames.some((f) => f.endsWith(HERO_SHOT)));
-      const chunk = out.find((c) => c.type === 'chunk' && c.facadeModuleId?.endsWith('/flows/landing/Landing.svelte'));
-      const list: string[][] = [['preload', `/${shot ? shot.fileName : HERO_SHOT}`, 'image']];
+      const chunk = out.find((c) => c.type === 'chunk' && c.facadeModuleId?.endsWith('/features/landing/Landing.svelte'));
+      const list: string[][] = shot ? [['preload', `/${shot.fileName}`, 'image']] : [];
       if (chunk?.type === 'chunk') {
         for (const f of [chunk.fileName, ...chunk.imports]) if (!html.includes(`/${f}"`)) list.push(['modulepreload', `/${f}`]);
         for (const f of chunk.viteMetadata?.importedCss ?? []) list.push(['preload', `/${f}`, 'style']);
@@ -54,15 +53,14 @@ export default defineConfig({
     mockBackend(),
     devApi(),
     VitePWA({
-      // U2: a new worker takes over as soon as it has installed (skipWaiting below; this plugin sets it only when it
-      // injects the register script). A worker left waiting for a message from the page stayed waiting on the owner's
-      // iPhone, so "A new version is ready" came back on every reload. The page then only offers a reload (App.svelte)
+      // a new worker takes over as soon as it is installed; the page then offers a reload (src/data/update.ts). One left
+      // waiting for the page's word waited for ever on an iPhone
       registerType: 'autoUpdate',
       injectRegister: false,
       manifest: {
         name: 'Ontrack',
         short_name: 'Ontrack',
-        description: 'Calorie and training tracker',
+        description: 'The quiet calorie tracker',
         lang: 'en',
         dir: 'ltr',
         start_url: '/',
@@ -81,11 +79,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // L2: the app's photo gradients and their grain come along offline; the landing page's stay on the network
-        globPatterns: ['**/*.{js,css,html,woff2,png,svg,ico,webmanifest}', '**/{haze,feature,grain}-*.webp'],
-        // the gallery chunk exists on previews only and is never needed offline; MapLibre (S1b, about 1.6 MB with its
-        // worker) loads when the map first opens, and the map needs the network for its tiles anyway
-        globIgnores: ['**/Gallery-*', '**/maplibre-gl-*'],
+        globPatterns: ['**/*.{js,css,html,woff2,png,svg,ico,webmanifest}'],
+        // the map (about 1.6 MB) loads when it first opens, and needs the network for its tiles anyway
+        globIgnores: ['**/maplibre-gl-*'],
         navigateFallback: '/index.html',
         // the Privacy and Terms pages in public/ are their own documents, never the app
         navigateFallbackDenylist: [/^\/api\//, /^\/__mock\//, /^\/(privacy|terms)\.html$/],
@@ -99,11 +95,11 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __BUILD_DATE__: JSON.stringify(new Date().toISOString()),
-    // the component gallery at /gallery: dev server, local builds and Vercel previews, never production
-    __GALLERY__: JSON.stringify(process.env.VERCEL_ENV !== 'production'),
+    // the iPhone app: the same pages inside a native shell (docs/IOS.md)
+    __NATIVE__: JSON.stringify(process.env.NATIVE === '1'),
   },
   resolve: { alias: Object.fromEntries(['core', 'data', 'ui', 'words', 'features'].map((l) => [`$${l}`, fileURLToPath(new URL(`./src/${l}`, import.meta.url))])) },
-  // L2: the photo gradients stay files, never data URLs inside the one stylesheet every screen loads
-  build: { target: 'es2022', assetsInlineLimit: (file: string) => (file.includes('/design/gradients/') ? false : undefined) },
+  build: { target: 'es2022' },
+  server: { hmr: process.env.NO_HMR === '1' ? false : { overlay: false } },
   test: { include: ['tests/unit/**/*.test.ts'] },
 });

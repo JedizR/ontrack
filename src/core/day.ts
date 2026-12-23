@@ -1,6 +1,6 @@
 // A plan turned into the numbers a screen shows: the day's target and the lines that sum to it.
 import { calorieBand, calorieStatus, dayCounts, dayMacros, dayTarget, floorFor, rawTarget, sessionKcal, tdeeAvg, weeklyEee, U, V, type CalorieMode, type PlanNumbers, type Sex } from './engine';
-import { daysBetween, weekdayOf } from './dates';
+import { daysBetween, timeOf, weekdayOf } from './dates';
 import type { Meal, MealItem, Plan, Session, SessionLog } from './records';
 
 type Week = Pick<PlanNumbers, 'baseline' | 'eeeByWeekday' | 'delta'>;
@@ -109,6 +109,20 @@ export function recentMeals<T extends { data: Meal }>(meals: T[], n = 5): T[] {
     if (out.length === n) break;
   }
   return out;
+}
+
+/** A meal's name, or its first food's. */
+export const titleOf = (m: Pick<Meal, 'title' | 'items'>) => m.title || m.items[0]?.name || '';
+const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+/** What to offer again now: meals eaten around this time of day first, the most repeated first, then the newest. */
+export function usualMeals<T extends { data: Meal }>(meals: T[], time: string): T[] {
+  const now = minutes(time), near = new Map<string, number>();
+  const own = meals.filter((m) => m.data.method !== 'supplement' && m.data.items.length);
+  for (const m of own) {
+    const gap = Math.abs(minutes(timeOf(m.data.at)) - now);
+    if (Math.min(gap, 1440 - gap) <= 90) near.set(sameMeal(m.data), (near.get(sameMeal(m.data)) ?? 0) + 1);
+  }
+  return recentMeals(own, 40).sort((a, b) => (near.get(sameMeal(b.data)) ?? 0) - (near.get(sameMeal(a.data)) ?? 0));
 }
 
 /** Foods logged before, newest first, each once, with the grams used last time. */

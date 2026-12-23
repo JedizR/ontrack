@@ -5,7 +5,7 @@
   import * as t from '$words';
   import Figure from '$ui/Figure.svelte';
   import Count from '$ui/Count.svelte';
-  import Card from '$ui/Card.svelte';
+  import Box from '$ui/Box.svelte';
   import Facts from '$ui/Facts.svelte';
   import Button from '$ui/Button.svelte';
   import Row from '$ui/Row.svelte';
@@ -17,12 +17,12 @@
   import TrainDots from '$ui/TrainDots.svelte';
   import { db } from '$data/store.svelte';
   import { view } from '$ui/view.svelte';
-  import { sheets } from '$ui/sheets.svelte';
+  import { cards } from '$ui/cards.svelte';
   import { prefs } from '$data/prefs.svelte';
   import { accountOf, checkinDueOn } from '$core/progress';
   import { baseline, dayCounts, effectiveRate, proteinBand, roundTarget, weeklyEee, U, V } from '$core/engine';
   import DayChart from '$ui/DayChart.svelte';
-  import AskSheet from './AskSheet.svelte';
+  import AskCard from './AskCard.svelte';
   import Sparkles from '@lucide/svelte/icons/sparkles';
   import { dayView, planFor } from '$core/day';
   import { addDays, dayTitle, daysBetween, shortDate, yearOf } from '$core/dates';
@@ -34,7 +34,7 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import { LIBRARY } from '$core/tables/exercises';
   import { num } from '$core/format';
-  import HistorySheet from './HistorySheet.svelte';
+  import HistoryCard from './HistoryCard.svelte';
   import CoachCard from '$ui/CoachCard.svelte';
   import { askFacts, weekFacts } from '$core/coach-facts';
   import type { CoachRequest } from '$core/coach-api';
@@ -301,7 +301,7 @@
             {@render box(t.progress.boxCheckin, acct.points.length < V.minWeighIns ? t.after.daysOf(num(acct.points.length), num(V.minWeighIns)) : t.after.daysOf(num(Math.min(V.minSpanDays, spanDays)), num(V.minSpanDays)), acct.points.length < V.minWeighIns ? t.after.weighIns : t.after.days, 'rounded-bl-sheet', 'progress-box-pace')}
           {/if}
           {@render box(t.progress.boxWeek, changeOf(7) ?? t.progress.dash, changeOf(7) ? unit : '', '', 'progress-box-week')}
-          {@render box(t.progress.boxGoal, goalKg ? weightText(goalKg, profile.units) : t.goal[plan.goal], goalKg ? goalLine : t.progress.change, 'rounded-br-sheet', 'progress-goal-row', () => (sheets.goal = true))}
+          {@render box(t.progress.boxGoal, goalKg ? weightText(goalKg, profile.units) : t.goal[plan.goal], goalKg ? goalLine : t.progress.change, 'rounded-br-sheet', 'progress-goal-row', () => (cards.goal = true))}
         {:else if show === 'calories'}
           {@render box(t.progress.boxIn, avgKcal == null ? t.progress.dash : num(avgKcal), avgKcal == null ? '' : t.after.perDay, 'rounded-bl-sheet', 'progress-box-in')}
           {@render box(t.progress.boxOut, avgOut == null ? t.progress.dash : num(avgOut), avgExercise ? t.progress.outSplit(num(avgExercise)) : t.after.perDay, '', 'progress-box-out')}
@@ -332,17 +332,17 @@
         {@render askOpen()}
       </section>
     {/if}
-    {#if asked}<AskSheet bind:open={asking} facts={asked} localDate={today} />{/if}
+    {#if asked}<AskCard bind:open={asking} facts={asked} localDate={today} />{/if}
 
     <!-- what the chart shows, in more detail: the goal for weight, the weeks and maintenance for calories, the meters for training -->
     {#if show === 'weight' && goalFrac}
-      <Card data-testid="progress-goal-card">
+      <Box data-testid="progress-goal-card">
         <p class="text-callout"><Facts facts={[t.plan.goalWeight, goalLine]} rest="text-ink-2" /></p>
         <div class="mt-2" data-testid="progress-goal-track"><Track value={goalFrac.done} target={goalFrac.total} label={t.progress.goalTrack(num(Math.round((goalFrac.done / goalFrac.total) * U.percent)))} /></div>
-      </Card>
+      </Box>
     {/if}
     {#if show === 'calories' || show === 'protein'}
-      <Card aria-label={t.progress.intake} data-testid="progress-intake">
+      <Box aria-label={t.progress.intake} data-testid="progress-intake">
         <p class="text-eyebrow text-ink-2">{t.progress.byWeek}</p>
         {#if complete.length}
           <p class="text-display mt-2" data-testid="progress-intake-avg"><Count value={mean(complete.map((d) => d.intake))} from={0} /></p>
@@ -354,11 +354,11 @@
           <p class="text-body border-line mt-4 border-t pt-4" data-testid="progress-protein"><Facts facts={[t.progress.protein(num(Math.round(mean(complete.map((d) => d.protein))))), t.progress.proteinTarget(num(plan.proteinG))]} rest="text-ink-2" /></p>
         {:else}
           <p class="text-body text-ink-2 mt-2">{t.progress.intakeNone}</p>
-          <Button class="mt-4" onclick={() => (sheets.add = true)} data-testid="progress-add">{t.shell.add}</Button>
+          <Button class="mt-4" onclick={() => (cards.add = true)} data-testid="progress-add">{t.shell.add}</Button>
         {/if}
-      </Card>
+      </Box>
       {#if measured != null}
-        <Card aria-label={t.progress.maintenance} data-testid="progress-maintenance">
+        <Box aria-label={t.progress.maintenance} data-testid="progress-maintenance">
          <Disclosure title={t.progress.maintenance} line={`${num(roundTarget(measured))} ${t.after.measured}`}>
           <div class="flex flex-wrap gap-x-10 gap-y-4">
             <div>
@@ -372,11 +372,11 @@
           </div>
           <p class="text-callout text-ink-2 mt-3">{t.progress.measured(num(V.rateWindowDays / U.daysPerWeek))}</p>
          </Disclosure>
-        </Card>
+        </Box>
       {/if}
     {/if}
     {#if show === 'training'}
-    <Card aria-label={t.progress.training} data-testid="progress-training">
+    <Box aria-label={t.progress.training} data-testid="progress-training">
         <p class="text-eyebrow text-ink-2">{t.progress.training}</p>
         {#if training.planned}
           <p class="text-display mt-2" data-testid="progress-sessions-done"><Count value={training.done} from={0} /></p>
@@ -405,11 +405,11 @@
             {:else}<EmptyState text={t.progress.trainingNone} action={t.progress.planWeek} onaction={() => { prefs.tab = 1; scrollTo({ top: 0 }); }} />{/if}
           </div>
         {/if}
-      </Card>
+      </Box>
     {/if}
 
     <!-- the consistency card above is the figure; the weeks behind it open here -->
-    <Card list aria-label={t.progress.weeklyDetail} data-testid="progress-weeks">
+    <Box list aria-label={t.progress.weeklyDetail} data-testid="progress-weeks">
       <Disclosure title={t.progress.weeklyDetail} line={t.progress.consistencyLine} testid="consistency-detail">
         <div class="flex flex-col gap-4">
           {#each four as w, i (w.start)}
@@ -425,22 +425,22 @@
           {#if plan}<p class="text-caption text-ink-2" data-testid="consistency-counts">{t.progress.counts[plan.goal]}</p>{/if}
         </div>
       </Disclosure>
-    </Card>
+    </Box>
 
     <h2 class="text-heading mt-2">{t.progress.checkins}</h2>
-    <Card list aria-label={t.progress.checkins} data-testid="progress-checkins">
-      {#if due}<Row title={t.progress.ready} caption={t.progress.readyLine} chevron onclick={() => (sheets.checkin = today)} testid="checkin-ready" />{/if}
+    <Box list aria-label={t.progress.checkins} data-testid="progress-checkins">
+      {#if due}<Row title={t.progress.ready} caption={t.progress.readyLine} chevron onclick={() => (cards.checkin = today)} testid="checkin-ready" />{/if}
       {#each checkins as c (c.date)}
-        <Row title={dayTitle(c.date)} caption={outcome(c)} chevron onclick={() => (sheets.checkin = c.date)} testid="checkin-row" />
+        <Row title={dayTitle(c.date)} caption={outcome(c)} chevron onclick={() => (cards.checkin = c.date)} testid="checkin-row" />
       {:else}
         {#if !due}<p class="text-body text-ink-2 py-4">{t.progress.checkinsNone}</p>{/if}
       {/each}
-    </Card>
+    </Box>
 
-    <Card list aria-label={t.progress.history}>
+    <Box list aria-label={t.progress.history}>
       <Row title={t.progress.history} caption={t.progress.historyLine} chevron onclick={() => (history = true)} testid="progress-history" />
-    </Card>
+    </Box>
 
-    <HistorySheet bind:open={history} {acct} />
+    <HistoryCard bind:open={history} {acct} />
   {/if}
 </section>

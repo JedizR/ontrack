@@ -14,15 +14,15 @@
   import { totals } from '$core/day';
   import { db } from '$data/store.svelte';
   import { session } from '$data/session.svelte';
-  import { sheets } from '$ui/sheets.svelte';
+  import { cards } from '$ui/cards.svelte';
   import { prefs } from '$data/prefs.svelte';
   import { friends, refreshFriends } from '$data/friends.svelte';
   import { mapMeals, type SocialError } from '$data/actions';
   import { clusterPins, currentPosition, type Position } from '$data/geo';
   import type { Friend, SharedMeal } from '$data/backend/types';
   import FriendsPanel from './FriendsPanel.svelte';
-  import PinSheet from './PinSheet.svelte';
-  import FriendSheet from './FriendSheet.svelte';
+  import PinCard from './PinCard.svelte';
+  import FriendCard from './FriendCard.svelte';
   import Avatar from './Avatar.svelte';
   import Photo from './Photo.svelte';
   import { forgetPhotos } from './photos';
@@ -158,7 +158,7 @@
     return x < -PIN_W || y < -16 || x > size.w + PIN_W || y > size.h + 120 ? null : { x, y };
   }
 
-  const close = () => (sheets.friends = false);
+  const close = () => (cards.friends = false);
 
   // a friend accepted or removed changes whose meals are on the map
   const friendIds = $derived(friends.list.filter((f) => f.status === 'friend').map((f) => f.id).join());
@@ -173,7 +173,7 @@
     if (status === 'offline') return { text: t.social.mapOffline };
     if (status === 'nogl') return { text: t.social.noGl };
     if (status === 'failed') return { text: t.social.mapFailed, action: t.social.retry, run: () => void start() };
-    if (mealsError === 'auth') return { text: t.social.signedOut, action: t.social.signIn, run: () => (sheets.signin = true) };
+    if (mealsError === 'auth') return { text: t.social.signedOut, action: t.social.signIn, run: () => (cards.signin = true) };
     if (mealsError && mealsError !== 'offline') return { text: t.social.mapFailed, action: t.social.retry, run: () => void loadMeals() };
     if (note === 'off') return { text: t.social.locateOff };
     return null;
@@ -281,8 +281,8 @@
   <FriendsPanel bind:lowered bind:raised empty={status === 'ready' && !mealsError && !pins.length} onfriend={(f) => (friend = f)} />
 </div>
 
-<PinSheet bind:meals={pinMeals} {whoOf} {me} />
-<FriendSheet bind:friend />
+<PinCard bind:meals={pinMeals} {whoOf} {me} />
+<FriendCard bind:friend />
 
 <style>
   /* MapLibre's attribution sits above the lowered friends panel, in the theme's colours */

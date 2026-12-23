@@ -3,13 +3,14 @@
      Cardio only, or no training, with a gain goal: Minimal 2 days, for the two strength sessions a week (F10). -->
 <script lang="ts">
   import { collapse } from '$ui/haptics';
-  import Card from '$ui/Card.svelte';
-  import CardHead from '$ui/CardHead.svelte';
+  import Box from '$ui/Box.svelte';
+  import BoxHead from '$ui/BoxHead.svelte';
   import Button from '$ui/Button.svelte';
-  import { changeProgram, undoToast } from '$data/actions';
+  import { changeProgram } from '$data/actions';
   import { TEMPLATES, suggestTemplate, type TrainKind } from '$core/tables/templates';
   import { prefs } from '$data/prefs.svelte';
   import { num } from '$core/format';
+  import { undoToast } from '$ui/toast.svelte';
   import * as t from '$words';
   import type { Experience, Goal } from '$core/engine';
   import type { Session } from '$core/records';
@@ -38,13 +39,13 @@
 
 {#if tpl}
   <div in:collapse out:collapse={{ leave: true }}>
-  <Card data-testid="train-suggest">
+  <Box data-testid="train-suggest">
     <!-- U3: a status card, the suggestion its subject and the program its title -->
-    <CardHead eyebrow={t.suggest.title} title={tpl.name} line="{adds ? t.suggest.gainLine : t.suggest.line(num(tpl.daysPerWeek))} {t.train.suits[tpl.id]}" />
+    <BoxHead eyebrow={t.suggest.title} title={tpl.name} line="{adds ? t.suggest.gainLine : t.suggest.line(num(tpl.daysPerWeek))} {t.train.suits[tpl.id]}" />
     <div class="mt-4 -mb-2 flex flex-wrap items-center gap-x-2">
       <Button size="sm" onclick={use} data-testid="suggest-use">{t.suggest.use}</Button>
       <Button variant="plain" size="sm" onclick={() => (prefs.suggestOff = true)} data-testid="suggest-later">{t.suggest.later}</Button>
     </div>
-  </Card>
+  </Box>
   </div>
 {/if}

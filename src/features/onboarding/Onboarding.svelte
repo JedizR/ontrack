@@ -33,7 +33,7 @@
   import { tick as settled } from 'svelte';
   import { prefs, topColour } from '$data/prefs.svelte';
   import { db } from '$data/store.svelte';
-  import { sheets } from '$ui/sheets.svelte';
+  import { cards } from '$ui/cards.svelte';
   import Wheel from '$ui/Wheel.svelte';
   import { C, V, type Experience, type Goal, type Neat, type Sex } from '$core/engine';
   import type { TrainKind } from '$core/tables/templates';
@@ -41,7 +41,7 @@
   import { num } from '$core/format';
   import { dur, haptic, reducedMotion } from '$ui/haptics';
   import * as t from '$words';
-  import { AIMS, LIMITS, START, flagged, fresh, progress, soFar, step, upgrade, type Aim, type Draft, type Screen, type Screening } from './draft';
+  import { AIMS, LIMITS, START, flagged, fresh, progress, soFar, step, upgrade, type Aim, type Draft, type Screen, type Screening } from '$core/draft';
   import { settle } from './settle';
 
   type Icon = Component<{ size?: number; strokeWidth?: number }>;
@@ -90,7 +90,7 @@
     set({ saved: true });
     // signed in: written now, or once this session's first pull lands (App settles it then)
     if (db.ready) settle();
-    else sheets.signin = true;
+    else cards.signin = true;
   }
 
   // ----- the single choice questions: a tap selects (the answer is saved, so the number grows), Continue moves on -----

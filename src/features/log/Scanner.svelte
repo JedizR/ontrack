@@ -13,7 +13,7 @@
   import Segmented from '$ui/Segmented.svelte';
   import Camera from '@lucide/svelte/icons/camera';
   import ScanBarcode from '@lucide/svelte/icons/scan-barcode';
-  import { barcodeDetector, cameraProblem, ultraWide, type Detector } from '$data/camera';
+  import { barcodeDetector, cameraProblem, ultraWide, type Detector } from '$data/lens';
   import { productCode } from '$data/barcode';
   import { haptic } from '$ui/haptics';
   import { isIOS } from '$data/platform';

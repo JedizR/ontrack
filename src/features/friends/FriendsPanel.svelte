@@ -2,17 +2,17 @@
      "Search for friends" (and "2 friend requests" when any wait). Raised: you or the profile setup, requests, friends,
      requests sent; or, while typing, people by handle with where you stand with each. -->
 <script lang="ts">
-  import { toast } from 'svelte-sonner';
+  import { toast } from '$ui/toast.svelte';
   import SearchIcon from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
   import Button from '$ui/Button.svelte';
   import Row from '$ui/Row.svelte';
-  import CardHead from '$ui/CardHead.svelte';
+  import BoxHead from '$ui/BoxHead.svelte';
   import Skeleton from '$ui/Skeleton.svelte';
   import * as t from '$words';
   import { num } from '$core/format';
   import { db } from '$data/store.svelte';
-  import { sheets } from '$ui/sheets.svelte';
+  import { cards } from '$ui/cards.svelte';
   import { friends, refreshFriends } from '$data/friends.svelte';
   import { acceptFriend, declineFriend, findPeople, requestFriend, removeFriend, syncNow, type SocialError } from '$data/actions';
   import type { Friend, Person } from '$data/backend/types';
@@ -69,7 +69,7 @@
   }
   function add(p: Person) {
     // the server knows only people with a profile: set one up first, then the request goes once it has synced
-    if (!social) return void (sheets.profile = { then: () => add(p) });
+    if (!social) return void (cards.profile = { then: () => add(p) });
     // twice: a round already running may have started before the profile was saved
     void act(p, async () => { if (db.pending) await syncNow(); if (db.pending) await syncNow(); return requestFriend(p.id); }, t.social.sentTo(p.name));
   }
@@ -189,11 +189,11 @@
     {:else}
       {#if social}
         {#snippet me()}<Avatar name={social.name} local={social.photo ?? null} size="row" />{/snippet}
-        <Row title={social.name} caption={t.social.handle(social.handle)} leading={me} onclick={() => { sheets.profile = {}; }} testid="panel-me" />
+        <Row title={social.name} caption={t.social.handle(social.handle)} leading={me} onclick={() => { cards.profile = {}; }} testid="panel-me" />
       {:else}
         <div data-testid="panel-setup">
-          <CardHead level={3} title={t.social.setup} line={t.social.setupLine} />
-          <Button class="mt-3" onclick={() => { sheets.profile = {}; }} data-testid="panel-setup-open">{t.social.setupAction}</Button>
+          <BoxHead level={3} title={t.social.setup} line={t.social.setupLine} />
+          <Button class="mt-3" onclick={() => { cards.profile = {}; }} data-testid="panel-setup-open">{t.social.setupAction}</Button>
         </div>
       {/if}
 

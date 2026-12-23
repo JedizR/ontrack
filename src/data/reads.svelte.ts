@@ -1,0 +1,132 @@
+// A plate being read. It is on Today the moment the shutter goes; the numbers land when they land. The photo waits on
+// this phone until then, so a lost connection or a closed tab costs nothing: it is read the next time there is one.
+import { db } from './store.svelte';
+import { analyzeMeal, logReviewed, saveMeal, type Analyzed } from './actions';
+import { base64, preparePhoto } from './photo';
+import { foodKey, itemFor, loadFoods, withMine } from '$core/tables/foods';
+import { MAX_TEXT, type AnalysisItem, type AnalyzeRequest } from '$core/analysis';
+import { today } from '$core/dates';
+import type { Meal, MealItem } from '$core/records';
+
+export type ReadError = Exclude<Analyzed, { ok: true }>['error'];
+export type Read = { id: string; date: string; at: string; kind: 'photo' | 'text'; text?: string; state: 'reading' | ReadError; free?: boolean; limit?: number };
+type Kept = Omit<Read, 'state'> & { photo?: ArrayBuffer; thumb?: ArrayBuffer };
+/** what the reader also said, kept while the app is open: other guesses for each item, and what to read again with a note */
+export type Extra = { alts: Record<number, { foodId: string; name: string; kcal: number }[]>; text?: string; photo?: Blob; original?: Blob };
+
+const OIL = 'oil-vegetable';
+const RAW_MAX = 8000; // the reader's reply is kept with the meal for evaluation, unless it is oddly large
+const jpeg = (b?: ArrayBuffer) => (b ? new Blob([b], { type: 'image/jpeg' }) : undefined);
+
+class Reads {
+  list = $state<Read[]>([]);
+  /** the picture on a row before it is a meal */
+  pics = $state<Record<string, string>>({});
+  /** the meal whose numbers just landed: its row counts them in */
+  fresh = $state<string | null>(null);
+  /** free readings left today, once the server has said; null on Pro or before */
+  left = $state<number | null>(null);
+  extra = new Map<string, Extra>();
+  #kept = new Map<string, Kept>();
+  #hooked = false;
+
+  /** A photo just taken. Answers with its id as soon as it is safe on this phone. */
+  async photo(file: Blob, date: string, at: string, id: string = crypto.randomUUID()) {
+    this.pics[id] = URL.createObjectURL(file);
+    this.list.unshift({ id, date, at, kind: 'photo', state: 'reading' });
+    const p = await preparePhoto(file).catch(() => null);
+    if (!p) return void this.#set(id, { state: 'bad_request' });
+    const k: Kept = { id, date, at, kind: 'photo', photo: await p.photo.arrayBuffer(), thumb: await p.thumb.arrayBuffer() };
+    this.extra.set(id, { alts: {}, photo: p.photo, original: file });
+    await this.#start(k);
+  }
+  /** A meal in words; over a photo that could not be read, the photo stays with it. */
+  async text(text: string, date: string, at: string, over?: string) {
+    const was = over ? this.#kept.get(over) : undefined;
+    const k: Kept = { ...(was ?? { id: crypto.randomUUID(), date, at }), kind: 'text', text };
+    if (was) this.#set(k.id, { kind: 'text', text, state: 'reading' });
+    else this.list.unshift({ id: k.id, date, at, kind: 'text', text, state: 'reading' });
+    this.extra.set(k.id, { alts: {}, text });
+    await this.#start(k);
+  }
+  retry(id: string) { const k = this.#kept.get(id); if (k) void this.#read(k); }
+  drop(id: string) {
+    if (this.pics[id]) URL.revokeObjectURL(this.pics[id]);
+    delete this.pics[id];
+    this.#kept.delete(id);
+    this.list = this.list.filter((r) => r.id !== id);
+    void db.unkeep(id).catch(() => undefined);
+  }
+  /** What was waiting when the app last closed, read now. */
+  async resume() {
+    for (const k of await db.kept<Kept>().catch(() => [])) {
+      if (!k?.id || this.#kept.has(k.id)) continue;
+      this.#kept.set(k.id, k);
+      const pic = jpeg(k.thumb);
+      if (pic) this.pics[k.id] = URL.createObjectURL(pic);
+      this.extra.set(k.id, { alts: {}, text: k.text, photo: jpeg(k.photo) });
+      this.list.push({ id: k.id, date: k.date, at: k.at, kind: k.kind, text: k.text, state: 'reading' });
+      void this.#read(k);
+    }
+    if (this.#hooked) return;
+    this.#hooked = true;
+    addEventListener('online', () => { for (const r of this.list) if (r.state === 'offline') this.retry(r.id); });
+  }
+  /** "It was brown rice": a logged meal read again with the note. Its items are replaced in place. */
+  async fix(id: string, note: string): Promise<ReadError | null> {
+    const x = this.extra.get(id), m = db.get('meal', id);
+    if (!x || !m) return 'bad_request';
+    const r = await analyzeMeal(x.photo ? { kind: 'photo', image: await base64(x.photo), hint: note.slice(0, 300), localDate: today(), locale: 'en' } : { kind: 'text', text: `${x.text}. Correction: ${note}`.slice(0, MAX_TEXT), localDate: today(), locale: 'en' });
+    if (!r.ok) return r.error;
+    const { items, alts, ai } = await this.#mealOf(r);
+    x.alts = alts;
+    saveMeal({ ...m, title: r.analysis.title, items, ai }, id);
+    return null;
+  }
+
+  #set(id: string, p: Partial<Read>) { const r = this.list.find((x) => x.id === id); if (r) Object.assign(r, p); }
+  async #start(k: Kept) {
+    this.#kept.set(k.id, k);
+    await db.keep(k.id, k).catch(() => undefined); // a phone with no room still reads it now
+    void this.#read(k);
+  }
+  async #read(k: Kept) {
+    this.#set(k.id, { state: 'reading' });
+    const photo = k.kind === 'photo' ? jpeg(k.photo) : undefined;
+    const req: Extract<AnalyzeRequest, { kind: 'photo' | 'text' }> = photo ? { kind: 'photo', image: await base64(photo), localDate: today(), locale: 'en' } : { kind: 'text', text: (k.text ?? '').slice(0, MAX_TEXT), localDate: today(), locale: 'en' };
+    const r = await analyzeMeal(req);
+    if (this.#kept.get(k.id) !== k) return; // taken off the day while it was read
+    if (!r.ok) {
+      const u = 'usage' in r ? r.usage : undefined;
+      if (u?.plan === 'free') this.left = 0;
+      return this.#set(k.id, { state: r.error, limit: u?.limit, free: u?.plan === 'free' });
+    }
+    if (r.usage) this.left = r.usage.plan === 'free' ? Math.max(0, r.usage.limit - r.usage.usedToday) : null;
+    const { items, alts, ai } = await this.#mealOf(r);
+    const x = this.extra.get(k.id);
+    if (x) x.alts = alts;
+    const meal: Meal = { date: k.date, at: k.at, title: r.analysis.title, method: k.kind, items, ...(ai ? { ai } : {}) };
+    // the row turns into the meal in place: same id, so nothing jumps
+    const ok = await logReviewed(meal, jpeg(k.thumb) ?? null, undefined, k.id).then(() => true, () => false);
+    if (!ok) return this.#set(k.id, { state: 'provider_error' });
+    this.fresh = k.id;
+    this.drop(k.id);
+  }
+  /** What the reader named and weighed, as a meal: the user's own numbers for a food win, and food that hides oil brings a teaspoon of it. */
+  async #mealOf(r: Extract<Analyzed, { ok: true }>) {
+    const { analysis: a } = r;
+    const alts: Extra['alts'] = {};
+    const items = a.items.map((i, n) => { if (i.alternatives?.length) alts[n] = i.alternatives; return mine(toItem(i)); });
+    if (a.items.some((i) => i.hiddenFat) && items.length < 30 && !items.some((i) => i.foodId === OIL)) {
+      const oil = (await loadFoods().catch(() => [])).find((f) => f.id === OIL);
+      const tsp = oil?.portions.find((p) => p.label === '1 tsp');
+      if (oil && tsp) items.push(itemFor(oil, tsp.grams));
+    }
+    return { items, alts, ai: JSON.stringify(a.raw).length > RAW_MAX ? { model: a.model } : { model: a.model, raw: a.raw } };
+  }
+}
+const toItem = (i: AnalysisItem): MealItem => ({ name: i.name, grams: i.grams, kcal: i.kcal, protein: i.protein, carbs: i.carbs, fat: i.fat, source: i.source, confidence: i.confidence, ...(i.foodId ? { foodId: i.foodId } : {}) });
+/** An item with the numbers this person corrected for its food before, when there are any. */
+export const mine = (i: MealItem) => { const m = i.grams ? db.get('food', foodKey(i)) : undefined; return m ? withMine(i, m.per100) : i; };
+
+export const reads = new Reads();

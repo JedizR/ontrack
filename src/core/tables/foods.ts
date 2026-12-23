@@ -3,7 +3,6 @@
 // offline.
 import type { FoodMemory, MealItem } from '../records';
 import { compact, fold, norm } from '../text';
-import { prefs } from '$data/prefs.svelte';
 
 export type FoodTag = 'dense' | 'protein' | 'drink' | 'oil' | 'staple' | 'thai';
 export type FoodSet = 'usda-sr-legacy' | 'usda-fndds' | 'sg-foodid' | 'thai-fcd' | 'thai-fcd-owner' | 'recipe';
@@ -63,7 +62,6 @@ function score(f: Food, q: { raw: string; fold: string; words: string[]; compact
  * wrong guess only changes the order. */
 /** Thai dishes first: the phone's languages include Thai, unless Settings says otherwise (M9a) */
 export const thaiByLanguage = () => typeof navigator !== 'undefined' && (navigator.languages ?? [navigator.language]).some((l) => /^th\b|-TH\b/i.test(l));
-export const thaiFirst = () => prefs.thai ?? thaiByLanguage();
 
 /** Scored match over name and aliases: a whole match beats prefix beats word start beats substring, then Thai dishes when
  * `thai`, then shorter names. No library. */

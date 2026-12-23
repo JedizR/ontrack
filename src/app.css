@@ -1,375 +1,81 @@
 @import "tailwindcss";
-@import "../design/tokens.css";
-@import "./fonts.css";
+@import "./ui/tokens.css";
+
+/* One family, Latin and Thai (OFL, github.com/googlefonts/googlesans), cut to the glyphs the app uses. Thai loads only
+   where Thai is on screen */
+@font-face { font-family: "Google Sans"; font-weight: 400 700; font-display: swap; src: url("./ui/fonts/google-sans.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2190-2193, U+2212; }
+@font-face { font-family: "Google Sans"; font-weight: 400 700; font-display: swap; src: url("./ui/fonts/google-sans-thai.woff2") format("woff2"); unicode-range: U+0E00-0E7F; }
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+/* the shortest phones: an iPhone SE under Safari's bars */
+@custom-variant short (@media (max-height: 600px));
 
-/* Only tokens exist: Tailwind's default colours, fonts, sizes, radii and shadows are wiped.
-   Spacing keeps Tailwind's 4 px step, which is the token grid (p-4 = --s-4 = 16px = --gutter, p-6 = --inset). */
+/* Only the tokens exist: Tailwind's own colours, sizes, radii and shadows are gone */
 @theme {
-  --color-*: initial;
-  --font-*: initial;
-  --text-*: initial;
-  --radius-*: initial;
-  --shadow-*: initial;
-
-  /* a wrong code: the boxes shake once */
+  --color-*: initial; --font-*: initial; --text-*: initial; --radius-*: initial; --shadow-*: initial;
   --animate-shake: shake 360ms var(--ease-out);
-  @keyframes shake {
-    20%, 60% { transform: translateX(-8px); }
-    40%, 80% { transform: translateX(8px); }
-  }
+  --animate-breathe: breathe 1.6s ease-in-out infinite alternate;
+  @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+  @keyframes breathe { from { opacity: 0.35; } }
 }
-
-/* Theme names differ from token names on purpose: a theme variable with the same name as its token would be circular. */
 @theme inline {
   --color-transparent: transparent;
-  --color-action: var(--action);
-  --color-action-press: var(--action-press);
-  --color-on-action: var(--on-action);
-  --color-accent: var(--accent);
-  --color-accent-ink: var(--accent-ink);
-  --color-progress: var(--progress);
-  --color-accent-press: var(--accent-press);
-  --color-on-accent: var(--on-accent);
-  --color-on-accent-pick: var(--on-accent-pick);
-  --color-accent-soft: var(--accent-soft);
-  --color-on-accent-soft: var(--on-accent-soft);
-  --color-success: var(--success);
-  --color-success-ink: var(--success-ink);
-  --color-success-soft: var(--success-soft);
-  --color-canvas: var(--canvas);
-  --color-surface: var(--surface);
-  --color-surface-2: var(--surface-2);
-  --color-surface-3: var(--surface-3);
-  --color-ink: var(--ink);
-  --color-ink-2: var(--ink-2);
-  --color-ink-3: var(--ink-3);
-  --color-line: var(--line);
-  --color-line-strong: var(--line-strong);
-  --color-track: var(--track-bg);
-  --color-control-edge: var(--control-edge);
-  --color-surround: var(--surround);
-  --color-attention: var(--attention);
-  --color-attention-soft: var(--attention-soft);
-  --color-danger: var(--danger);
-  --color-danger-soft: var(--danger-soft);
-  --color-on-danger: var(--on-danger);
-  --color-toast: var(--toast-bg);
-  --color-toast-ink: var(--toast-ink);
+  --color-canvas: var(--canvas); --color-surface: var(--surface); --color-surface-2: var(--surface-2); --color-surface-3: var(--surface-3); --color-surround: var(--surround);
+  --color-ink: var(--ink); --color-ink-2: var(--ink-2); --color-ink-3: var(--ink-3);
+  --color-line: var(--line); --color-line-strong: var(--line-strong); --color-edge: var(--edge); --color-track: var(--track);
+  --color-action: var(--action); --color-action-press: var(--action-press); --color-on-action: var(--on-action);
+  --color-done: var(--done); --color-done-ink: var(--done-ink); --color-done-soft: var(--done-soft); --color-on-done: var(--on-done);
+  --color-alert: var(--alert); --color-alert-soft: var(--alert-soft);
   --color-scrim: var(--scrim);
-  --color-night: var(--night);
-  --color-on-night: var(--on-night);
-  --color-lavender: var(--lavender);
-  --color-sand: var(--sand);
-  --color-steel: var(--steel);
-  --color-snow: var(--snow);
-  --color-coral: var(--coral);
-  --color-clay: var(--clay);
-  --color-peach: var(--peach);
-  --color-mist: var(--mist);
-  --color-heather: var(--heather);
+  --color-night: #0d0e10; --color-snow: #ffffff;   /* over a photo or the camera, the same in both themes */
 
-  --font-sans: var(--font-ui);
-  --font-condensed: var(--font-display);
+  --font-sans: var(--font);
 
-  /* DESIGN.md section 5: size / line, weight, tracking. The four display styles and the eyebrow take the condensed
-     face below; capitals come only from CSS, never from the words */
-  --text-hero: var(--t-hero);
-  --text-hero--line-height: 1;
-  --text-hero--font-weight: 500;
-  --text-hero--letter-spacing: -0.04em;
-  --text-display: var(--t-display);
-  --text-display--line-height: 0.9;
-  --text-display--font-weight: 900;
-  --text-display--letter-spacing: -0.05em;
-  --text-title: var(--t-title);
-  --text-title--line-height: 1;
-  --text-title--font-weight: 900;
-  --text-title--letter-spacing: -0.05em;
-  --text-heading: var(--t-heading);
-  --text-heading--line-height: 1;
-  --text-heading--font-weight: 900;
-  --text-heading--letter-spacing: -0.03em;
-  --text-eyebrow: var(--t-eyebrow);
-  --text-eyebrow--line-height: 1;
-  --text-eyebrow--font-weight: 900;
-  --text-lead: var(--t-lead);
-  --text-lead--line-height: 1.5;
-  --text-lead--letter-spacing: -0.01em;
-  /* U3: a card's title or status, a stat tile's figure, a sheet's total; Lead's size, set as a title */
-  --text-subhead: var(--t-lead);
-  --text-subhead--line-height: 1.33;
-  --text-subhead--font-weight: 600;
-  --text-subhead--letter-spacing: -0.02em;
-  --text-body: var(--t-body);
-  --text-body--line-height: 1.5;
-  --text-body--letter-spacing: -0.02em;
-  --text-callout: var(--t-callout);
-  --text-callout--line-height: 1.5;
-  --text-callout--letter-spacing: -0.01em;
-  /* the landing page's three (L1): the hero headline, section headlines, and the big body text with inline pills */
-  --text-poster: var(--t-poster);
-  --text-poster--line-height: 0.9;
-  --text-poster--font-weight: 900;
-  --text-poster--letter-spacing: -0.04em;
-  --text-section: var(--t-section);
-  --text-section--line-height: 0.95;
-  --text-section--font-weight: 900;
-  --text-section--letter-spacing: -0.04em;
-  --text-statement: var(--t-statement);
-  --text-statement--line-height: 1.3;
-  --text-statement--letter-spacing: -0.03em;
-  --text-pill: var(--t-pill);
-  --text-pill--line-height: 1;
-  --text-caption: var(--t-caption);
-  --text-caption--line-height: 1.5;
-  --text-caption--font-weight: 500;
+  /* size, line, weight, tracking. Sentence case everywhere; size and space carry the order, not weight */
+  --text-hero: calc(64px * var(--fsd)); --text-hero--line-height: 1; --text-hero--font-weight: 500; --text-hero--letter-spacing: -0.045em;
+  --text-display: calc(44px * var(--fsd)); --text-display--line-height: 1.05; --text-display--font-weight: 500; --text-display--letter-spacing: -0.035em;
+  --text-title: calc(30px * var(--fsd)); --text-title--line-height: 1.12; --text-title--font-weight: 500; --text-title--letter-spacing: -0.03em;
+  --text-heading: calc(22px * var(--fsd)); --text-heading--line-height: 1.2; --text-heading--font-weight: 500; --text-heading--letter-spacing: -0.02em;
+  --text-subhead: calc(18px * var(--fs)); --text-subhead--line-height: 1.3; --text-subhead--font-weight: 500; --text-subhead--letter-spacing: -0.015em;
+  --text-body: calc(16px * var(--fs)); --text-body--line-height: 1.45; --text-body--letter-spacing: -0.006em;
+  --text-callout: calc(14px * var(--fs)); --text-callout--line-height: 1.45;
+  --text-caption: calc(12.5px * var(--fs)); --text-caption--line-height: 1.4;
 
-  --radius-xs: var(--r-xs);
-  --radius-sm: var(--r-sm);
-  --radius-control: var(--r-control);
-  --radius-md: var(--r-md);
-  --radius-lg: var(--r-lg);
-  --radius-sheet: var(--r-sheet);
-  --radius-xl: var(--r-xl);
-  --radius-full: var(--r-full);
+  --radius-xs: var(--r-xs); --radius-sm: var(--r-sm); --radius-md: var(--r-md); --radius-lg: var(--r-lg); --radius-xl: var(--r-xl); --radius-full: var(--r-full);
+  --shadow-float: var(--float);
 }
 
-/* The condensed display face. In the components layer, so `num` (a utility) can put a number back in Geist. */
-@layer components {
-  .text-display, .text-title, .text-heading, .text-eyebrow, .text-poster, .text-section {
-    font-family: var(--font-display);
-    font-variant-numeric: tabular-nums;
-  }
-  .text-title, .text-heading, .text-eyebrow, .text-poster, .text-section { text-transform: uppercase; }
-  /* D2: the one big number in a card is Geist 500, not bold, as OneFin's "$ 4,025.08" and "2M+" */
-  .text-hero { font-family: var(--font-ui); font-variant-numeric: tabular-nums; }
-}
-
-/* Geist with tabular figures, for numbers in rows, steppers and wheels. */
-@utility num {
-  font-family: var(--font-ui);
-  font-variant-numeric: tabular-nums;
-}
-/* Cards in light mode: OneFin's soft stats card shadow. Dark mode draws a hairline ring instead. */
-@utility shadow-card {
-  box-shadow: var(--shadow-card);
-}
-/* Things that float over content: the dock, toasts, a dragged row. */
-@utility shadow-float {
-  box-shadow: var(--shadow-float);
-}
-/* The action (OneFin's "Withdraw"): a flat ink fill, white on dark, a soft drop and nothing else. */
-@utility shadow-pill {
-  box-shadow: var(--shadow-action);
-}
-/* An icon tile: flat lavender with an ink glyph. Violet tiles (bg-accent) and white ones are plain classes. */
-@utility tile {
-  background: var(--accent-soft);
-  color: var(--on-accent-soft);
-}
-/* The hero's one gradient region: the photo haze. One per screen, never on a button, row or text. P1: secondary words on
-   it take its tint (ink at 73 percent, which is ink-2 on white), so they keep 4.5 to 1 across the photo */
-@utility haze {
-  background: var(--grad-hero);
-  --ink-2: var(--haze-ink-2);
-}
-/* A text field: 56 high on surface-2 at radius 16, a 2 px ink ring on focus. */
-@utility input-field {
-  background: var(--surface-2);
-  border-radius: var(--r-sm);
-  min-height: 56px;
-  padding-inline: 20px;
-  outline: none;
+@utility num { font-variant-numeric: tabular-nums; }
+@utility no-scrollbar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+/* a text field: 52 high on the touch grey, a 2 px ink ring on focus */
+@utility field {
+  background: var(--surface-2); border-radius: var(--r-md); min-height: 52px; padding-inline: 16px; outline: none; width: 100%; min-width: 0;
   &::placeholder { color: var(--ink-3); }
   &:focus-visible { box-shadow: 0 0 0 2px var(--ink); }
 }
-/* The Bento style (the owner, 20 Nov) has no glass: what is glass in Tray is a plain solid fill with no blur, rim or glow.
-   `liquid` (the dock, the map's buttons, the landing bar) is the surface with a hairline, since things pass under it;
-   `liquid-clear` (chips and actions over colour) is the surface alone. `--liquid-tint` tints either one. */
-.liquid, .liquid-clear {
-  background-color: color-mix(in srgb, var(--liquid-tint, transparent) var(--liquid-tint-share, 0%), var(--surface));
-}
-.liquid { box-shadow: 0 0 0 1px var(--line); }
-/* Tray: Liquid Glass. callstack/liquid-glass wraps iOS 26's UIGlassEffect: `effect` regular, clear or none, a `tintColor`,
-   a `colorScheme`, `interactive`, and a container that merges nearby glass. The web version, light enough for a phone
-   without a GPU: one backdrop filter per glass and no SVG filter, so nothing is redrawn while the page scrolls but the
-   blur itself.
-   - regular: blurs and tints what is behind; for the bar, which anything scrolls under, so its words always read
-   - clear: lifts what is behind (a little blur, more saturation and light) with no frosted fill, for chips and cards
-     whose words already read over what is under them (the owner)
-   - both catch the light at the rim: bright at the top, faint at the foot, an inner glow at the edges
-   - `--liquid-tint` tints either one, as tintColor does; `data-theme` on a glass is its colorScheme */
-[data-look="tray"] :is(.liquid, .liquid-clear) {
-  box-shadow: var(--liquid-rim), var(--shadow-liquid);
-  background-color: color-mix(in srgb, var(--liquid-tint, transparent) var(--liquid-tint-share, 0%), var(--liquid-base));
-}
-[data-look="tray"] .liquid {
-  --liquid-base: var(--liquid-fill);
-  -webkit-backdrop-filter: var(--liquid-blur);
-  backdrop-filter: var(--liquid-blur);
-}
-[data-look="tray"] .liquid-clear {
-  --liquid-base: transparent;
-  -webkit-backdrop-filter: var(--liquid-clear);
-  backdrop-filter: var(--liquid-clear);
-}
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  [data-look="tray"] :is(.liquid, .liquid-clear) { --liquid-base: var(--liquid-solid); }
-}
-/* U2: a row whose pressed grey runs edge to edge. In a list card (Card's `list`, 4 px above and below its rows) the first
-   and last rows carry their fill 4 px further, into that padding, so the grey meets the card's edge and the card's clip
-   gives it the card's own corners rather than a square cut by the curve. Drawn by a pseudo element, so nothing moves. */
-@utility bleed {
-  position: relative;
-  &:first-child:is([data-list] > *, [data-list] > :first-child > *, [data-list] > :first-child > * > *)::before,
-  &:last-child:is([data-list] > *, [data-list] > :last-child > *, [data-list] > :last-child > * > *)::after {
-    content: '';
-    position: absolute;
-    inset-inline: 0;
-    height: var(--s-1);
-    background-color: inherit;
-  }
-  &::before { top: calc(-1 * var(--s-1)); }
-  &::after { bottom: calc(-1 * var(--s-1)); }
-}
-/* 19 Nov, the owner: no fades under headers or above footers; bars meet content edge to edge */
-/* U1b, the owner's request: the screen's one featured card (the Add sheet's Photo) */
-@utility feature {
-  background: var(--grad-feature);
-}
-/* a scroller with no visible bar (the week strip: it slides and snaps, the bar would only add noise) */
-@utility no-scrollbar {
-  scrollbar-width: none;
-  &::-webkit-scrollbar { display: none; }
-}
-/* Fade in and up once, on the first paint of a session (Today's cards). Reduced motion shows the end state. */
-@utility appear {
-  animation: appear var(--d-appear) var(--spring-appear) backwards;
-  animation-delay: calc(var(--i, 0) * 40ms);
-}
-@keyframes appear {
-  from { opacity: 0; translate: 0 8px; }
-}
-/* O2: onboarding's entrance, as the landing page's own: a settle with a short blur, in order by --i, once. `backwards`
-   leaves no layer behind when it ends. Reduced motion collapses it to the end state (the rule at the foot of this file). */
-@utility rise {
-  animation: rise var(--d-appear) var(--spring-appear) backwards;
-  animation-delay: calc(var(--i, 0) * 70ms);
-}
-@keyframes rise {
-  from { opacity: 0; translate: 0 14px; filter: blur(10px); }
-}
-/* O2: a block that settles in as it scrolls into view (inview.ts sets data-inview), as the landing page's sections do.
-   Without motion (reduced, or before the script runs) it is simply there. */
-@utility reveal {
-  opacity: 0;
-  translate: 0 24px;
-  filter: blur(8px);
-  transition: opacity var(--d-appear) var(--ease-out), translate var(--d-appear) var(--spring-appear), filter var(--d-appear) var(--ease-out);
-  &[data-inview] { opacity: 1; translate: 0 0; filter: none; }
-  @media (prefers-reduced-motion: reduce) { opacity: 1; translate: none; filter: none; }
-}
-/* U1c: a photo being read. A flat lavender band with a bright edge sweeps down and back; no gradient (DESIGN.md
-   section 8). Under reduced motion it is not drawn at all: a looping animation would keep running */
-@utility scan-sweep {
-  position: absolute;
-  inset-inline: 0;
-  top: 0;
-  height: 30%;
-  background: color-mix(in srgb, var(--lavender) 28%, transparent);
-  border-bottom: 2px solid var(--lavender);
-  animation: sweep var(--d-sweep) var(--ease-framer) infinite alternate;
-  pointer-events: none;
-  @media (prefers-reduced-motion: reduce) { display: none; }
-}
-@keyframes sweep {
-  from { translate: 0 -100%; }
-  to { translate: 0 233%; }
-}
-/* U1c, on arriving at Progress: a fill grows from nothing, a bar from the baseline, a line draws from the left */
-@utility fill-in {
-  animation: fill-in var(--d-move) var(--ease-out) both;
-}
-@keyframes fill-in {
-  from { width: 0; }
-}
-@utility grow-up {
-  transform-box: fill-box;
-  transform-origin: bottom;
-  animation: grow-up var(--d-move) var(--ease-out) both;
-  animation-delay: calc(var(--i, 0) * 40ms);
-}
-@keyframes grow-up {
-  from { scale: 1 0; }
-}
-@utility draw-in {
-  stroke-dasharray: 1;
-  animation: draw-in var(--d-appear) var(--ease-out) both;
-}
-@keyframes draw-in {
-  from { stroke-dashoffset: 1; }
-}
-/* U1c: a track reaching its zone swells once and sends a green ring out */
-@keyframes reach {
-  40% { scale: 1 1.35; box-shadow: 0 0 0 2px color-mix(in srgb, var(--success) 45%, transparent); }
-  100% { scale: 1 1; box-shadow: 0 0 0 10px transparent; }
-}
+/* pressed: what a finger lands on gives a little */
+@utility press { transition: scale var(--d-press), background-color var(--d-press), opacity var(--d-press); &:active { scale: 0.97; } }
+/* comes in once, one after another by --i */
+@utility rise { animation: rise var(--d-move) var(--spring) backwards; animation-delay: calc(var(--i, 0) * 50ms); }
+@keyframes rise { from { opacity: 0; translate: 0 16px; } }
+/* a bar from its foot, a fill from its left, a line from its start: Progress, on arriving */
+@utility grow-up { transform-box: fill-box; transform-origin: bottom; animation: grow-up var(--d-move) var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 30ms); }
+@keyframes grow-up { from { scale: 1 0; } }
+@utility draw-in { stroke-dasharray: 1; animation: draw-in var(--d-count) var(--ease-out) backwards; }
+@keyframes draw-in { from { stroke-dashoffset: 1; } }
 
 @layer base {
-  html {
-    -webkit-text-size-adjust: 100%;
-    -webkit-tap-highlight-color: transparent;
-    /* Safari tints its toolbars from the page background */
-    background: var(--canvas);
-  }
-  body {
-    margin: 0;
-    font-family: var(--font-ui);
-    font-size: var(--t-body);
-    line-height: 1.5;
-    letter-spacing: -0.02em;
-    color: var(--ink);
-    background: var(--canvas);
-    -webkit-font-smoothing: antialiased;
-  }
-  /* wide screens: the 480 px column sits on the surround colour (after body, so it wins) */
-  @media (min-width: 481px) {
-    html, body { background: var(--surround); }
-  }
+  html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; background: var(--canvas); }
+  body { margin: 0; font: 400 var(--text-body)/1.45 var(--font); letter-spacing: -0.006em; color: var(--ink); background: var(--canvas); -webkit-font-smoothing: antialiased; }
+  @media (min-width: 481px) { html, body { background: var(--surround); } }
   button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
-  /* iOS zooms into inputs under 16 px */
-  input, textarea, select { font-size: max(16px, var(--t-body)); }
-  /* kills double-tap zoom on rapid taps; pinch zoom still works */
-  *, *::before, *::after { touch-action: manipulation; }
+  input, textarea, select { font-size: max(16px, var(--text-body)); }   /* iOS zooms into anything smaller */
+  *, *::before, *::after { touch-action: manipulation; }                /* no double tap zoom; pinch still works */
   button { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  [tabindex="-1"]:focus-visible { outline: none; }
 }
-
-/* svelte-sonner on phones: pin the toaster 16 px from both edges. R5: the toast hugs its words, centred in it. */
-@media (max-width: 600px) {
-  [data-sonner-toaster] { width: auto !important; left: 16px !important; right: 16px !important; transform: none !important; }
-}
-[data-sonner-toaster] [data-sonner-toast] { left: 0 !important; right: 0 !important; width: fit-content !important; margin-inline: auto; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
-
-/* The Add composer's example line: the next one rises in as the last lifts away, both in one grid cell. */
-@keyframes swap-in { from { opacity: 0; translate: 0 70%; } }
-@keyframes swap-out { to { opacity: 0; translate: 0 -70%; } }
-.swap-in { animation: swap-in var(--d-move) var(--ease-out) both; }
-.swap-out { animation: swap-out var(--d-move) var(--ease-out) both; }
-
-/* R2: a meal just logged lands with a violet glow that fades (Today), so the eye finds the new row */
-@keyframes landed { from { background-color: color-mix(in srgb, var(--accent-soft) 70%, var(--surface)); } }
-.landed { animation: landed 1.6s var(--ease-out); }
-
-/* R2: Today's session box turning the action's ink after Done, as a circle growing from the button (--x, --y) */
-@keyframes ink-in { from { clip-path: circle(0 at var(--x) var(--y)); } to { clip-path: circle(150% at var(--x) var(--y)); } }
-.ink-in { animation: ink-in 560ms var(--ease-out) both; }
-/* and Undo, the same circle closing back into the button */
-@keyframes ink-out { from { clip-path: circle(150% at var(--x) var(--y)); } to { clip-path: circle(0 at var(--x) var(--y)); } }
-.ink-out { animation: ink-out 380ms var(--ease-out) both; }

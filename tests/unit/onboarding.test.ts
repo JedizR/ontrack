@@ -6,7 +6,7 @@ import { dayMacros, dayTarget, plan, type PlanNumbers } from '$core/engine';
 import { kgPerWeek, targetParts, targetWith, trainingDayEee } from '$core/day';
 import { cmToFtIn, ftInToCm, kgToLb, lbToKg } from '$core/units';
 import { weekdayOf } from '$core/dates';
-import { complete, goalWeightOf, inputOf, paceChoices, progress, programOf, route, sessionsFor, soFar, toRecords, upgrade, type Draft } from '$features/onboarding/draft';
+import { complete, goalWeightOf, inputOf, paceChoices, progress, programOf, route, sessionsFor, soFar, toRecords, upgrade, type Draft } from '$core/draft';
 
 const YEAR = 2026;
 const A: Draft = {

@@ -1,7 +1,6 @@
 // Every change a user makes goes through here (TECH-SPEC section 4): validate with zod, write to the store (which
 // stamps updatedAt, persists and queues sync). Deletes return an undo function. Components never touch the store,
 // the backend or IndexedDB directly.
-import { toast } from 'svelte-sonner';
 import * as t from '$words';
 import { db } from './store.svelte';
 import { sync } from './sync.svelte';
@@ -188,7 +187,7 @@ async function sharedProduct(code: string): Promise<Product | null> {
  * effort: the user's own copy never waits on it, and a failure says nothing. */
 export function shareProduct(code: string, p: Product) {
   const { lastG: _, ...rest } = p;
-  void online((b) => b.products.add(code, { ...rest, source: 'label' })).then((r) => r.ok && r.value && toast(t.scan.shared));
+  return online((b) => b.products.add(code, { ...rest, source: 'label' })).then((r) => r.ok && r.value);
 }
 const kept = (p: Program) => p.sessions.map(({ exercises: _, ...s }) => s);
 /**
@@ -348,8 +347,7 @@ async function analyze<R extends { ok: true }>(req: AnalyzeRequest): Promise<R |
  * the photo was taken, to put it on the food map (F17), rounded like `shareMeal`; only a meal with its photo goes on.
  * Returns the undo.
  */
-export async function logReviewed(m: Meal, thumb: Blob | null, share?: Position) {
-  const id = uid();
+export async function logReviewed(m: Meal, thumb: Blob | null, share?: Position, id: string = uid()) {
   // a thumbnail the phone cannot store must not cost the meal
   const kept = thumb ? await saveMealThumb(id, thumb).then(() => true, () => false) : false;
   saveMeal(kept ? { ...m, thumb: true, ...(share ? { share: roundPosition(share) } : {}) } : m, id);
@@ -499,14 +497,3 @@ export async function deleteAccount(): Promise<Result> {
 }
 
 // ----- undo -----
-/** One undo at a time: a new undo toast replaces the last, so Undo is never ambiguous. */
-let undoId: string | number | undefined;
-/** Closes the undo toast only: a bare toast.dismiss() would also close the update toast. */
-export function dismissUndo() {
-  if (undoId !== undefined) toast.dismiss(undoId);
-  undoId = undefined;
-}
-export function undoToast(message: string, onUndo: () => void, duration = 5000) {
-  dismissUndo();
-  undoId = toast(message, { duration, action: { label: t.toast.undo, onClick: onUndo } });
-}

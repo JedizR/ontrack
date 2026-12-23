@@ -2,7 +2,7 @@
      before anything is saved. The sheet pins `label()` as its action and calls `save()`. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { toast } from 'svelte-sonner';
+  import { toast } from '$ui/toast.svelte';
   import Row from '$ui/Row.svelte';
   import Segmented from '$ui/Segmented.svelte';
   import Options from './Options.svelte';
@@ -17,7 +17,7 @@
   import { addDays, yearOf } from '$core/dates';
   import { ftInToCm, heightText, kgToLb, lbToKg, weightText } from '$core/units';
   import { goalsFor, moves, nextPlan, pacesFor, targetsOf } from '$core/replan';
-  import { LIMITS, weightWheel } from '$features/onboarding/draft';
+  import { LIMITS, weightWheel } from '$core/draft';
   import type { Profile } from '$core/records';
 
   let { mode, done }: { mode: 'profile' | 'goal'; done: () => void } = $props();

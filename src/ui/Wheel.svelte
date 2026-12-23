@@ -80,7 +80,7 @@
 </script>
 
 <div bind:this={box} class="group relative w-full select-none" style="height: calc(5 * var(--wheel-row))" data-testid={testid}>
-  {#if band}<div class="bg-surface-2 ring-ink absolute inset-x-0 top-[calc(2*var(--wheel-row))] h-[var(--wheel-row)] rounded-sm group-has-[[role=slider]:focus-visible]:ring-2" aria-hidden="true"></div>{/if}
+  {#if band}<div class="bg-surface-2 ring-ink absolute inset-x-0 top-[calc(2*var(--wheel-row))] h-[var(--wheel-row)] rounded-md group-has-[[role=slider]:focus-visible]:ring-2" aria-hidden="true"></div>{/if}
   <div class="relative flex h-full items-stretch justify-center">
     {#if decimals}
       <WheelColumn
@@ -93,7 +93,7 @@
         textOf={(i) => text(join(lo + i, parts.tenth, min, max))}
         ontype={type}
       />
-      <span class="num text-ink self-center font-semibold" style="font-size: var(--t-heading)" aria-hidden="true">.</span>
+      <span class="num text-ink self-center font-medium" style="font-size: var(--text-heading)" aria-hidden="true">.</span>
       <WheelColumn
         labels={TENTHS}
         bind:index={() => parts.tenth, (i) => set(join(parts.whole, i, min, max))}
@@ -116,7 +116,7 @@
         ontype={type}
       />
     {/if}
-    {#if unit}<span class="text-ink-2 self-center pl-1 font-semibold" style="font-size: var(--t-body)" aria-hidden="true">{unit}</span>{/if}
+    {#if unit}<span class="text-ink-2 self-center pl-1 font-medium" style="font-size: var(--text-body)" aria-hidden="true">{unit}</span>{/if}
   </div>
   {#if typing}
     <input
@@ -127,9 +127,9 @@
       autocomplete="off"
       aria-label={label}
       value={decimals ? value.toFixed(1) : String(value)}
-      class="bg-surface-2 num outline-ink absolute inset-x-0 top-[calc(2*var(--wheel-row))] h-[var(--wheel-row)] rounded-sm text-center font-semibold outline-2"
-      style="font-size: max(16px, var(--t-heading))"
-      data-vaul-no-drag
+      class="bg-surface-2 num outline-ink absolute inset-x-0 top-[calc(2*var(--wheel-row))] h-[var(--wheel-row)] rounded-md text-center font-medium outline-2"
+      style="font-size: max(16px, var(--text-heading))"
+      data-no-drag
       onkeydown={(e) => {
         if (e.key === 'Enter') { e.preventDefault(); done(true); }
         else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelled = true; done(false); }

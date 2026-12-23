@@ -10,7 +10,7 @@
   import { kgToLb, lbToKg, weightText } from '$core/units';
   import { V, weightAtBmi } from '$core/engine';
   import * as t from '$words';
-  import { LIMITS, minGoalWeightKg, weightWheel, type Draft } from './draft';
+  import { LIMITS, minGoalWeightKg, weightWheel, type Draft } from '$core/draft';
 
   let { d, next, back, progress }: {
     d: Draft;

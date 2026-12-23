@@ -8,7 +8,7 @@
   import { Tween } from 'svelte/motion';
   import { cubicOut } from 'svelte/easing';
   import Step from './Step.svelte';
-  import Card from '$ui/Card.svelte';
+  import Box from '$ui/Box.svelte';
   import Row from '$ui/Row.svelte';
   import Button from '$ui/Button.svelte';
   import Switch from '$ui/Switch.svelte';
@@ -22,7 +22,7 @@
   import { db } from '$data/store.svelte';
   import { ms } from '$ui/haptics';
   import * as t from '$words';
-  import { LIMITS, START, goalWeightOf, inputOf, minGoalWeightKg, paceChoices, weightWheel, type Draft } from './draft';
+  import { LIMITS, START, goalWeightOf, inputOf, minGoalWeightKg, paceChoices, weightWheel, type Draft } from '$core/draft';
   const tray = $derived(prefs.tray);
 
   let { d, year, set, back, onsave }: {
@@ -115,14 +115,14 @@
 <Step title={t.plan.title} onback={back} top testid="your-plan">
   <div class="-mt-4 flex flex-col gap-4">
     {#if g.doctorCard}
-      <Card class="bg-attention-soft!" data-testid="plan-doctor">
+      <Box class="bg-attention-soft!" data-testid="plan-doctor">
         <p class="text-body font-semibold">{t.plan.doctor}</p>
         <p class="text-callout mt-1">{t.plan.doctorBody(num(V.doctorBmi))}</p>
-      </Card>
+      </Box>
     {/if}
 
     <!-- the screen's hero: the target on the haze panel, protein on a grey stat tile beneath, as the "Withdraw" card -->
-    <Card hero data-testid="plan-hero" class="rise" style="--i: 0">
+    <Box hero data-testid="plan-hero" class="rise" style="--i: 0">
       <!-- Bento: onboarding's page is the gradient, so its cards are white, as the choices. Tray: the haze panel in the
            white shell, its corners 40 (48 less the 8 gap), corners facing each other 24 (U1b) -->
       <div class="p-6 {tray ? 'haze rounded-t-sheet rounded-b-md' : 'bg-surface shadow-card rounded-md'}">
@@ -140,15 +140,15 @@
           </div>
         {/each}
       </div>
-    </Card>
+    </Box>
 
     <!-- the goal weight, its own section (O2) -->
     <div class="reveal" use:inview>
-      <Card list class="bg-surface shadow-card mx-0! rounded-lg" aria-label={t.plan.goalWeight}>
+      <Box list class="bg-surface shadow-card mx-0! rounded-lg" aria-label={t.plan.goalWeight}>
         {@const goal = goalWeightOf(d)}
         <!-- the unit one level down (DESIGN.md section 5, rule 5) -->
         <Row title={t.plan.goalWeight} caption={t.plan.goalWeightHint} value={goal ? num(d.units === 'metric' ? goal : kgToLb(goal), 1) : t.plan.noneYet} unit={goal ? (d.units === 'metric' ? t.after.kg : t.after.lb) : undefined} chevron onclick={askGoalWeight} testid="tune-goalweight" />
-      </Card>
+      </Box>
     </div>
 
     {#if c.options.length}
@@ -169,11 +169,11 @@
     </div>
 
     <div class="reveal" use:inview>
-      <Card list class="bg-surface shadow-card mx-0! rounded-lg">
+      <Box list class="bg-surface shadow-card mx-0! rounded-lg">
         <Row title={t.plan.even}>
           {#snippet trailing()}<Switch checked={!!d.even} label={t.plan.even} onchange={(even) => set({ even })} testid="tune-even" />{/snippet}
         </Row>
-      </Card>
+      </Box>
     </div>
     {#each flags as f (f)}<p class="text-callout text-attention" data-testid="plan-flag">{f}</p>{/each}
     {#if !db.ready}<p class="text-caption text-ink-2 mt-2 text-center" data-testid="plan-save-line">{t.plan.saveLine}</p>{/if}

@@ -12,7 +12,7 @@ export interface SwipeOpts {
 }
 
 // things that own horizontal gestures themselves
-const BLOCKED = 'input, textarea, select, [role="slider"], .overflow-x-auto, [data-no-swipe], [data-vaul-drawer]';
+const BLOCKED = 'input, textarea, select, [role="slider"], .overflow-x-auto, [data-no-swipe]';
 
 export const swipe: Action<HTMLElement, SwipeOpts> = (node, initial) => {
   let opts = initial;
@@ -24,7 +24,7 @@ export const swipe: Action<HTMLElement, SwipeOpts> = (node, initial) => {
     if (mode === 'h') opts.onCancel(); // a second finger mid-drag must not leave the page shifted
     mode = 'off';
     if (e.touches.length !== 1) return;
-    if (document.querySelector('[data-vaul-drawer][data-state="open"], [data-onboarding]')) return;
+    if (document.querySelector('#float > *, [data-onboarding]')) return;
     // an element that owns its horizontal gesture blocks swipes on the ones around it, but not its own
     const owner = (e.target as Element | null)?.closest?.(BLOCKED);
     if (owner && owner !== node) return;

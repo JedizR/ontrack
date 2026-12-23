@@ -1,36 +1,25 @@
 export const add = {
   title: 'Add a meal',
   prompt: 'What did you eat?',
-  /** the pinned supplements before they are set up, short enough for one line at 375 wide */
-  pinned: { whey: 'Whey', creatine: 'Creatine' },
-  /** the composer's line turns through these; the Thai first locale starts at the second */
-  examples: ['Two eggs, toast with butter and a latte', 'Pad kra pao with rice and a fried egg', 'Greek yogurt with berries and honey', 'Chicken rice bowl with a side salad', 'Oats with a banana and peanut butter'],
-  listLabel: 'Meals to add again',
-  photo: 'Photo',
-  photoLine: 'Snap your plate',
-  describe: 'Describe',
-  describeLine: 'Say what you ate',
-  search: 'Search',
-  searchLine: 'Foods and portions',
-  quick: 'Quick add',
-  quickLine: 'Type the calories',
-  scan: 'Scan',
-  scanLine: 'Barcode on the pack',
   library: 'Photos',
+  write: 'Type',
+  listLabel: 'Meals to add again',
   recent: 'Recent',
   saved: 'Saved',
   again: (title: string) => `Add ${title} again`,
+  /** beside the clock, before anything has been logged */
+  again0: 'Again',
+  supplement: 'Whey',
+  supplementAnother: 'Supplement',
   noRecent: 'Meals you log show here, ready to add again in one tap.',
   logged: (title: string) => `Added ${title}`,
-  /** R7: under Recent's five, to every meal ever logged */
-  allRecent: (n: string) => `All ${n} meals you logged`,
 };
 
 export const describe = {
   title: 'Describe',
   field: 'What did you eat?',
-  hint: 'Two eggs, toast with butter and a latte',
-  hintThai: 'Pad kra pao with rice and a fried egg',
+  hint: 'Two eggs, toast and a latte',
+  hintThai: 'Pad kra pao, rice, fried egg',
   analyse: 'Find the foods',
   speak: 'Speak',
   stop: 'Stop',
@@ -51,8 +40,11 @@ export const review = {
   steps: ['Finding each food', 'Estimating the grams', 'Looking up the food table'],
   reading: 'Reading what you wrote',
   fix: 'Something off?',
-  fixHint: 'It was brown rice, 2 eggs',
+  fixHint: 'Not right? Say what it was',
   fixSend: 'Fix',
+  fixing: 'Fixing',
+  waiting: 'Waiting for a connection. It is read as soon as you are back.',
+  typeIt: 'Type it',
   oil: 'Cooked with oil?',
   oilNone: 'None',
   oilTsp: '1 tsp',
@@ -107,6 +99,7 @@ export const quick = {
   fat: 'Fat',
   name: 'Name',
   optional: 'Optional',
+  nameHint: 'What was it? (optional)',
   tooMuch: (n: string) => `Enter up to ${n} kcal at a time.`,
   tooMuchGrams: (n: string) => `Enter up to ${n} g.`,
 };
@@ -267,4 +260,13 @@ export const supplement = {
   takenChip: (name: string) => `${name}, taken. Edit`,
   delete: 'Delete',
   deleted: (name: string) => `${name} deleted`,
+};
+
+/** the one field for words, numbers and barcodes */
+export const write = {
+  read: 'Read this meal',
+  code: 'Find this product',
+  codeLine: 'That looks like a barcode.',
+  none: 'Nothing in the food list by that name. Read this meal can still work it out.',
+  hint: 'A sentence, a food, or just the calories.',
 };

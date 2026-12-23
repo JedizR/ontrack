@@ -9,7 +9,7 @@
   import Wheel from '$ui/Wheel.svelte';
   import { cmToFtIn, ftInToCm, heightText, kgToLb, lbToKg, weightText, type Units } from '$core/units';
   import * as t from '$words';
-  import { LIMITS, START, weightWheel, type Draft } from './draft';
+  import { LIMITS, START, weightWheel, type Draft } from '$core/draft';
 
   let { d, set, next, back, progress }: {
     d: Draft;

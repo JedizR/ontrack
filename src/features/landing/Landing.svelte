@@ -28,9 +28,9 @@
   import { prefs } from '$data/prefs.svelte';
   import { interactive, lean, overDark } from './glass';
   import { followEdges } from './edge';
-  import { sheets } from '$ui/sheets.svelte';
+  import { cards } from '$ui/cards.svelte';
   import * as t from '$words';
-  import { fresh, step } from '$features/onboarding/draft';
+  import { fresh, step } from '$core/draft';
   import Footer from './Footer.svelte';
   import Phone from './Phone.svelte';
   import { inview, live, onscreen } from './inview';
@@ -60,7 +60,7 @@
     prefs.draft = { ...d, at: step(d, yearOf(today()), 1) };
     scrollTo({ top: 0 });
   }
-  const signin = () => (sheets.signin = true);
+  const signin = () => (cards.signin = true);
 
   // L4: each chapter's sticker colour, from the owner's palette (decoration only)
   const CHAPTER = ['bg-coral', 'bg-steel', 'bg-peach', 'bg-mist', 'bg-sand', 'bg-lavender'];

@@ -3,7 +3,7 @@
      recommendations with their sources, cardio minutes against the guideline, and how to arrange days with both
      lifting and cardio. -->
 <script lang="ts">
-  import { sheets } from '$ui/sheets.svelte';
+  import { cards } from '$ui/cards.svelte';
   import { prefs } from '$data/prefs.svelte';
   import type { Component } from 'svelte';
   import Repeat from '@lucide/svelte/icons/repeat';
@@ -18,10 +18,11 @@
   import { fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import Burst from '$ui/Burst.svelte';
+  import { undoToast } from '$ui/toast.svelte';
   import * as t from '$words';
   import { collapse } from '$ui/haptics';
-  import Card from '$ui/Card.svelte';
-  import CardHead from '$ui/CardHead.svelte';
+  import Box from '$ui/Box.svelte';
+  import BoxHead from '$ui/BoxHead.svelte';
   import Facts from '$ui/Facts.svelte';
   import Button from '$ui/Button.svelte';
   import Disclosure from '$ui/Disclosure.svelte';
@@ -34,7 +35,7 @@
   import EmptyState from '$ui/EmptyState.svelte';
   import { db } from '$data/store.svelte';
   import { view } from '$ui/view.svelte';
-  import { changeProgram, undoToast } from '$data/actions';
+  import { changeProgram } from '$data/actions';
   import { planFor } from '$core/day';
   import { addDays, weekdayOf } from '$core/dates';
   import { weekLevels } from '$core/workout';
@@ -42,9 +43,9 @@
   import { analyseProgram, eeeByWeekday, MUSCLES, sessionKcal, U, V, type Finding, type HybridPoint, type SourceId } from '$core/engine';
   import { LIBRARY } from '$core/tables/exercises';
   import { SOURCES } from '$core/tables/sources';
-  import SessionSheet from './SessionSheet.svelte';
-  import TemplatesSheet from './TemplatesSheet.svelte';
-  import ProgramAiSheet from './ProgramAiSheet.svelte';
+  import SessionCard from './SessionCard.svelte';
+  import TemplatesCard from './TemplatesCard.svelte';
+  import ProgramAiCard from './ProgramAiCard.svelte';
   import Sparkles from '@lucide/svelte/icons/sparkles';
   import Suggestion from './Suggestion.svelte';
   import Experience from './Experience.svelte';
@@ -165,7 +166,7 @@
 
 
 {#snippet programCard()}
-  <Card data-testid="train-summary">
+  <Box data-testid="train-summary">
     {#if sessions.length}
       <p class="text-eyebrow text-ink-2" data-testid="train-program">{program.name || t.train.ownProgram}</p>
       {#snippet sessionsFact()}<span class="num" data-testid="train-sessions">{num(sessions.length)}</span> {t.after.sessionsWeek(num(sessions.length))}{/snippet}
@@ -179,7 +180,7 @@
     {:else}
       <EmptyState text={t.today.noProgram} action={t.train.pick} onaction={() => (templates = true)} />
     {/if}
-  </Card>
+  </Box>
 {/snippet}
 
 <section aria-label={t.tabs.train} data-testid="tab-train" class="flex flex-col gap-3 pt-2 [@media(max-height:620px)]:pt-0">
@@ -305,7 +306,7 @@
       <h2 class="text-heading mt-2">{t.train.analysis}</h2>
       {#if analysis.hasExercises}
         <!-- R1: ten rows are detail, so the card says how many muscles are in the range and opens on a tap -->
-        <Card aria-label={t.train.balance} data-testid="train-balance">
+        <Box aria-label={t.train.balance} data-testid="train-balance">
           <Disclosure title={t.train.balance} line={t.train.balanceOf(num(MUSCLES.filter((m) => analysis.muscles[m].band === 'inRange').length), num(MUSCLES.length), num(V.setsRange), num(V.setsHigh))}>
             <p class="text-callout text-ink-2">{t.train.balanceLine(num(V.setsRange), num(V.setsHigh))}</p>
             {#each groups as g (g.key)}
@@ -322,15 +323,15 @@
               </div>
             {/each}
           </Disclosure>
-        </Card>
+        </Box>
       {:else}
-        <Card data-testid="train-balance-empty">
+        <Box data-testid="train-balance-empty">
           <EmptyState text={t.train.noExercises} action={t.train.listExercises} onaction={() => (sessions[0] ? edit(sessions[0]) : add(todayIs))} />
-        </Card>
+        </Box>
       {/if}
 
-      <Card list aria-label={t.train.suggestions} data-testid="train-recs">
-        <CardHead level={3} class="pt-5 pb-4" title={t.train.suggestions} line={t.train.suggestionsLine} />
+      <Box list aria-label={t.train.suggestions} data-testid="train-recs">
+        <BoxHead level={3} class="pt-5 pb-4" title={t.train.suggestions} line={t.train.suggestionsLine} />
         <div class="border-line border-t">
           {#each recs as f (`${f.kind}${f.muscle ?? ''}`)}
             {@render point(`${f.kind}${f.muscle ?? ''}`, sentence(f), f.source, 'rec')}
@@ -338,28 +339,28 @@
             <p class="text-body text-ink-2 flex items-center gap-3 py-4"><Check class="text-success-ink flex-none" size={20} strokeWidth={2.5} aria-hidden="true" />{t.train.allGood}</p>
           {/each}
         </div>
-      </Card>
+      </Box>
 
-      <Card aria-label={t.train.cardio} data-testid="train-cardio">
-        <CardHead level={3} title={t.train.cardio} line={t.train.cardioLine(num(analysis.aerobicMinutes), num(V.aerobicMinutes.min), num(V.aerobicMinutes.max))} />
+      <Box aria-label={t.train.cardio} data-testid="train-cardio">
+        <BoxHead level={3} title={t.train.cardio} line={t.train.cardioLine(num(analysis.aerobicMinutes), num(V.aerobicMinutes.min), num(V.aerobicMinutes.max))} />
         <div class="mt-4">
           <Track value={analysis.aerobicMinutes} target={V.aerobicMinutes.max} zone={[V.aerobicMinutes.min, V.aerobicMinutes.max]} label="{t.train.cardio} {t.train.cardioLine(num(analysis.aerobicMinutes), num(V.aerobicMinutes.min), num(V.aerobicMinutes.max))}" />
         </div>
         {#each analysis.notes as n (n.kind)}<p class="text-callout text-ink-2 mt-3">{sentence(n)}</p>{/each}
-      </Card>
+      </Box>
 
       {#if analysis.hybrid.length}
-        <Card list aria-label={t.train.hybrid} data-testid="train-hybrid">
-          <CardHead level={3} class="pt-5 pb-4" title={t.train.hybrid} line={t.train.hybridLine} />
+        <Box list aria-label={t.train.hybrid} data-testid="train-hybrid">
+          <BoxHead level={3} class="pt-5 pb-4" title={t.train.hybrid} line={t.train.hybridLine} />
           <div class="border-line border-t">
             {#each analysis.hybrid as p (p.kind)}{@render point(`hybrid-${p.kind}`, hybridSentence(p), p.source, 'hybrid-point')}{/each}
           </div>
-        </Card>
+        </Box>
       {/if}
     {/if}
 
-    <SessionSheet bind:editing {program} weightKg={plan.weightKg} />
-    <TemplatesSheet bind:open={templates} goal={plan.goal} experience={profile.experience} />
-    <ProgramAiSheet bind:open={aiOpen} {program} goal={plan.goal} experience={profile.experience} today={view.today} />
+    <SessionCard bind:editing {program} weightKg={plan.weightKg} />
+    <TemplatesCard bind:open={templates} goal={plan.goal} experience={profile.experience} />
+    <ProgramAiCard bind:open={aiOpen} {program} goal={plan.goal} experience={profile.experience} today={view.today} />
   {/if}
 </section>

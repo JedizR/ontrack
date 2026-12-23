@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, test } from 'vitest';
 import { checkDigitOk, expandUpcE, productCode } from '$data/barcode';
-import { cameraProblem } from '$data/camera';
+import { cameraProblem } from '$data/lens';
 
 describe('product codes', () => {
   test('the GS1 check digit', () => {

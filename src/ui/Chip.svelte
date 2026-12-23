@@ -1,20 +1,9 @@
-<!-- DESIGN.md section 7, Chip: OneFin's tab cell, 44 high at radius 16. Selected is an ink fill with canvas text. -->
+<!-- A chip: a small choice. Picked is ink. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { haptic } from './haptics';
 
-  let { selected, onclick, children }: { selected?: boolean; onclick: () => void; children: Snippet } = $props();
+  let { selected, onclick, children, testid }: { selected?: boolean; onclick: () => void; children: Snippet; testid?: string } = $props();
 </script>
 
-<button
-  type="button"
-  class="group inline-grid min-h-[var(--tap)] flex-none place-items-center"
-  aria-pressed={selected}
-  onclick={() => { if (selected !== undefined) haptic(); onclick(); }}
->
-  <span
-    class="text-callout inline-flex h-11 items-center rounded-sm px-4 font-semibold whitespace-nowrap transition-[transform,background-color,color] duration-[var(--d-ui)] ease-[var(--spring-default)] group-active:scale-[0.97] {selected ? 'bg-ink text-canvas' : 'bg-surface-2 text-ink group-active:bg-surface-3'}"
-  >
-    {@render children()}
-  </span>
-</button>
+<button type="button" class="press text-callout inline-flex min-h-11 flex-none items-center rounded-full px-4 font-medium whitespace-nowrap {selected ? 'bg-ink text-canvas' : 'bg-surface-2 active:bg-surface-3'}" aria-pressed={selected} onclick={() => { if (selected !== undefined) haptic(); onclick(); }} data-testid={testid}>{@render children()}</button>

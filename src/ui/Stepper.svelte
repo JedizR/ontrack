@@ -73,7 +73,7 @@
   {@const Icon = d === 1 ? Plus : Minus}
   <button
     type="button"
-    class="bg-action text-on-action active:bg-action-press disabled:bg-surface-2 disabled:text-ink-3 grid size-11 flex-none place-items-center rounded-sm transition-[transform,background-color] duration-[var(--d-press)] select-none active:scale-[0.97]"
+    class="press bg-surface-2 active:bg-surface-3 disabled:text-ink-3 grid size-11 flex-none place-items-center rounded-full select-none disabled:opacity-50"
     aria-label={d === 1 ? t.stepper.more(label) : t.stepper.less(label)}
     disabled={d === 1 ? value !== null && value >= max : value === null || value <= min}
     onpointerdown={(e) => { if (e.button === 0) hold(d); }}
@@ -83,7 +83,7 @@
     oncontextmenu={(e) => e.preventDefault()}
     onclick={() => tap(d)}
   >
-    <Icon size={24} strokeWidth={2} />
+    <Icon size={20} strokeWidth={2.25} />
   </button>
 {/snippet}
 
@@ -97,15 +97,15 @@
       autocomplete="off"
       aria-label={label}
       value={String(value ?? '')}
-      class="num h-11 min-w-11 bg-transparent {column || unit ? 'text-right' : 'text-center'} font-semibold outline-none focus-visible:underline"
-      style="width: {(editing || column ? longest : Math.max(String(value ?? '').length, 1)) + 0.5}ch; font-size: max(16px, var(--t-heading))"
-      data-vaul-no-drag
+      class="num h-11 min-w-11 bg-transparent {column || unit ? 'text-right' : 'text-center'} font-medium outline-none focus-visible:underline"
+      style="width: {(editing || column ? longest : Math.max(String(value ?? '').length, 1)) + 0.5}ch; font-size: max(16px, var(--text-heading))"
+      data-no-drag
       onfocus={(e) => { editing = true; e.currentTarget.select(); }}
       onkeydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
       onchange={(e) => typed(e.currentTarget)}
       onblur={(e) => { editing = false; typed(e.currentTarget); }}
     />
-    {#if unit || column}<span class="text-ink-2 text-callout font-semibold {column ? 'w-[2.4em]' : ''}" aria-hidden="true">{unit}</span>{/if}
+    {#if unit || column}<span class="text-ink-2 text-callout font-medium {column ? 'w-[2.4em]' : ''}" aria-hidden="true">{unit}</span>{/if}
   </label>
   {@render key(1)}
 </div>

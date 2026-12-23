@@ -130,6 +130,16 @@ export class Store {
     this.#queueFlush();
   }
 
+  // ----- things on this phone only, never synced: a plate still being read -----
+  async keep(key: string, value: unknown) { if (this.#idb) await set(`keep:${key}`, value, this.#idb); }
+  async unkeep(key: string) { if (this.#idb) await del(`keep:${key}`, this.#idb); }
+  async kept<T>(): Promise<T[]> {
+    const idb = this.#idb;
+    if (!idb) return [];
+    const all = ((await keys(idb)) as string[]).filter((k) => k.startsWith('keep:'));
+    return (await getMany<T>(all, idb)).filter((v) => v !== undefined);
+  }
+
   // ----- thumbnails: blob:<mealId>, and blobq for the ones waiting to upload -----
   // Kept as bytes: WebKit refuses Blobs in IndexedDB in private browsing (and in Playwright's WebKit).
   async saveThumb(mealId: string, blob: Blob, upload = true) {

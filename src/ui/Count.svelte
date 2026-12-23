@@ -4,7 +4,7 @@
   import type { Snippet } from 'svelte';
   import { untrack } from 'svelte';
   import { Tween } from 'svelte/motion';
-  import { cubicOut } from 'svelte/easing';
+  import { quintOut } from 'svelte/easing';
   import { num } from '$core/format';
   import { dur } from './haptics';
 
@@ -22,7 +22,7 @@
     children?: Snippet<[string]>;
   } = $props();
 
-  const shown = new Tween(untrack(() => from ?? value), { duration: () => dur('--d-count'), easing: cubicOut });
+  const shown = new Tween(untrack(() => from ?? value), { duration: () => dur('--d-count'), easing: quintOut });
   $effect(() => { shown.target = value; });
   const text = $derived(format(shown.current));
 </script>

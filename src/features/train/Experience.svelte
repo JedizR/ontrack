@@ -3,8 +3,8 @@
      selects, Save keeps it (Not now leaves it as it is), and the card goes; it is asked once per phone. -->
 <script lang="ts">
   import { collapse } from '$ui/haptics';
-  import Card from '$ui/Card.svelte';
-  import CardHead from '$ui/CardHead.svelte';
+  import Box from '$ui/Box.svelte';
+  import BoxHead from '$ui/BoxHead.svelte';
   import Chip from '$ui/Chip.svelte';
   import Button from '$ui/Button.svelte';
   import * as t from '$words';
@@ -34,8 +34,8 @@
 
 {#if shown}
   <div in:collapse out:collapse={{ leave: true }}>
-  <Card data-testid="train-experience">
-    <CardHead title={t.experience.q} line={t.experience.trainLine} />
+  <Box data-testid="train-experience">
+    <BoxHead title={t.experience.q} line={t.experience.trainLine} />
     <div class="mt-3 flex flex-wrap gap-2" role="group" aria-label={t.experience.q}>
       {#each LEVELS as level (level)}
         <Chip selected={picked === level} onclick={() => (picked = level)}>{t.experience[level]}</Chip>
@@ -45,6 +45,6 @@
       <Button size="sm" disabled={!picked} onclick={save} data-testid="experience-save">{t.experience.save}</Button>
       <Button variant="plain" size="sm" onclick={() => (prefs.liftAsked = true)} data-testid="experience-later">{t.suggest.later}</Button>
     </div>
-  </Card>
+  </Box>
   </div>
 {/if}

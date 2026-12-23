@@ -14,7 +14,7 @@
   import { num } from '$core/format';
   import { dur } from '$ui/haptics';
   import * as t from '$words';
-  import type { soFar } from './draft';
+  import type { soFar } from '$core/draft';
 
   let { now }: { now: NonNullable<ReturnType<typeof soFar>> } = $props();
 

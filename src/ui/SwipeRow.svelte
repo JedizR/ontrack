@@ -14,7 +14,7 @@
   import { collapse, dur, haptic } from './haptics';
   import * as t from '$words';
 
-  let { ondelete, testid, children, class: cls = '' }: { ondelete: () => void; testid?: string; children: Snippet; class?: string } = $props();
+  let { ondelete, testid, children, surface = false }: { ondelete: () => void; testid?: string; children: Snippet; /** on a floating card, not the page */ surface?: boolean } = $props();
 
   const me = Symbol();
   const ACTION = 88; // the open Delete button: wide enough for its word at the largest text
@@ -72,7 +72,7 @@
 <!-- the hairline between swipe rows sits on the wrapper, inset to where the row text starts (inset, tile, gap). No clip
      here: the card's own clip and corners cut the action, and the first and last rows' action fills the card's padding -->
 <div
-  class="relative -mx-6 [&+&]:before:bg-line [&+&]:before:absolute [&+&]:before:top-0 [&+&]:before:right-0 [&+&]:before:left-22 [&+&]:before:z-10 [&+&]:before:h-px"
+  class="relative -mx-5 overflow-clip"
   data-no-swipe
   data-testid={testid}
   data-open={dx < 0 || undefined}
@@ -84,7 +84,7 @@
 >
   <!-- capture: a tap on an open row closes it before the row's own button sees it -->
   <div
-    class="relative bg-[var(--row-bg,var(--surface))] px-6 {cls}"
+    class="relative {surface ? 'bg-surface' : 'bg-canvas'} px-5"
     style="transform: translateX({dx}px); transition: {dragging ? 'none' : 'transform var(--d-settle) var(--ease-out)'}"
     onclickcapture={close}
   >
@@ -94,7 +94,7 @@
        stays drawn at no width when closed, so it shrinks with the row as it slides back, and comes after the row in the
        document, so the row's own button is the first one there -->
   <div
-    class="bg-danger text-on-danger absolute inset-y-0 right-0 z-20 overflow-hidden [:first-child>&]:-top-1 [:last-child>&]:-bottom-1"
+    class="bg-alert text-canvas absolute inset-y-0 right-0 z-20 overflow-hidden"
     style="width: {Math.max(0, -dx)}px; transition: {dragging ? 'none' : 'width var(--d-settle) var(--ease-out)'}"
     inert={dx !== -ACTION}
     aria-hidden={dx !== -ACTION}
@@ -102,7 +102,7 @@
     <!-- only while open: closed, at no width, the button would sit past the screen's edge -->
     {#if dx < 0}<button
       type="button"
-      class="text-callout absolute inset-y-0 grid w-22 place-items-center content-center gap-0.5 font-semibold transition-[left] duration-[var(--d-settle)] ease-[var(--ease-out)]"
+      class="text-callout absolute inset-y-0 grid w-22 place-items-center content-center gap-0.5 font-medium transition-[left] duration-[var(--d-settle)] ease-[var(--ease-out)]"
       style="left: {armed || gone ? 0 : Math.max(0, -dx - ACTION)}px"
       onclick={remove}
       data-testid="swipe-delete"
