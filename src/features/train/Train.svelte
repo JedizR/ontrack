@@ -1,6 +1,7 @@
 <!-- The week's training: seven days, the chosen day's sessions marked done, what the week trains, and ways to change it.
      Training is marked Done, never logged set by set. The week runs Sunday to Saturday; weekdays are stored Monday first. -->
 <script lang="ts">
+  import { tick } from 'svelte';
   import Check from '@lucide/svelte/icons/check';
   import { fly } from 'svelte/transition';
   import { cards } from '$ui/cards.svelte';
@@ -110,7 +111,8 @@
   const MAX_SESSIONS = 28; // the record schema's limit
   let editing = $state<{ session: Session; isNew: boolean } | null>(null);
   let editOpen = $state(false), templates = $state(false), daysOpen = $state(false), aiOpen = $state(false), changing = $state(false);
-  const next = (open: () => void) => { changing = false; open(); };
+  // once the first card has given the focus back, so the second can too
+  const next = (open: () => void) => { changing = false; void tick().then(tick).then(open); };
   function edit(s: Session) {
     editing = { session: $state.snapshot(s) as Session, isNew: false };
     editOpen = true;

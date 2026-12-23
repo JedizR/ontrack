@@ -1,6 +1,15 @@
 <!-- A number: one figure over a line of ticks. The line is a native scroller, so a flick glides as iOS glides, and the dot
      stays in the middle while the line passes under it. Tapping the figure types it; a typed value is kept inside min and
      max. For assistive tech the line is a slider with arrow keys. -->
+<script lang="ts" module>
+  let refused = -Infinity;   // when a typed number was last brought inside its range
+  /** Before a number is kept: takes in one still being typed. False when that has only just been changed for them, by this same
+      tap or key: they see what it became, and why, before it is saved. */
+  export function taken() {
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+    return performance.now() - refused > 700;
+  }
+</script>
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { count, indexOf, parse, parseWhole, snap, valueAt } from './ruler';
@@ -58,11 +67,13 @@
   function place(i: number, glide = false) {
     if (!line) return;
     if (Math.abs(line.scrollLeft - i * GAP) < 0.6) return;
-    const smooth = glide && !reducedMotion();
+    // far away it is simply there: Chrome glides on for over a second, and what passed by would be read as answers
+    const smooth = glide && !reducedMotion() && Math.abs(line.scrollLeft - i * GAP) < 600;
     ignore = performance.now() + (smooth ? 600 : 80);
     line.scrollTo({ left: i * GAP, behavior: smooth ? 'smooth' : 'instant' });
   }
   function set(i: number) {
+    if (line?.closest('[inert]')) return;   // its page is leaving: a flick still gliding is not an answer to the next question
     at = i;
     const v = valueAt(i, min, by);
     if (v === value) return;
@@ -125,7 +136,9 @@
     if (!Number.isNaN(v)) {
       set(indexOf(snap(v, min, max, by), min, by));
       place(at, true);
-      if (v < min || v > max) onclamp?.(v);
+      const out = v < min || v > max;
+      refused = out ? performance.now() : -Infinity;
+      if (out) onclamp?.(v);
     }
     field.value = text(value);
     typing = undefined;

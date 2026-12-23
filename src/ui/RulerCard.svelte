@@ -3,7 +3,7 @@
   import { untrack } from 'svelte';
   import Floating from './Floating.svelte';
   import Button from './Button.svelte';
-  import Ruler from './Ruler.svelte';
+  import Ruler, { taken } from './Ruler.svelte';
   import { picker } from './picker.svelte';
   import { haptic } from './haptics';
   import * as t from '$words';
@@ -20,7 +20,7 @@
     <div class="mt-2"><Ruler bind:value min={o.min} max={o.max} step={o.step} decimals={o.decimals} unit={o.unit} label={o.title} testid="picker-ruler" onchange={() => (clamped = null)} onclamp={(v) => (clamped = v)} {...o.ruler} /></div>
   {/if}
   {#snippet footer()}
-    <Button variant="primary" size="lg" full onclick={() => { haptic(); picker.finish(value); }} data-testid="picker-save">{o?.saveLabel ? o.saveLabel(value) : t.picker.save}</Button>
+    <Button variant="primary" size="lg" full onclick={() => { if (!taken()) return; haptic(); picker.finish(value); }} data-testid="picker-save">{o?.saveLabel ? o.saveLabel(value) : t.picker.save}</Button>
     {#if o?.clearable}<Button variant="plain" full class="mt-1" onclick={() => picker.finish(0)} data-testid="picker-clear">{t.picker.clear}</Button>{/if}
   {/snippet}
 </Floating>

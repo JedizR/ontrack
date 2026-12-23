@@ -1,7 +1,7 @@
 // A barcode read by the camera, end to end. Chromium plays tests/fixtures/barcodes/scan.y4m (Mama tom yum,
 // 8850987101021, from scripts/barcode-fixtures.ts) as its camera; Open Food Facts answers from the mock backend.
 import { expect, test, type Page } from '@playwright/test';
-import { open, vision } from './helpers';
+import { open, openDraft, rulerType, vision } from './helpers';
 
 /** A reader that never finds a code: the fake camera plays a barcode, which would be read before any tap. */
 const blind = (page: Page) => page.addInitScript(() => {
@@ -77,4 +77,10 @@ test('Speak records, Stop sends the clip, and the words land in the field', asyn
   await mic.click();
   await expect(page.getByTestId('write-field')).toHaveValue('ข้าวมันไก่ with soup');
   await expect(page.getByTestId('write-read')).toBeEnabled();
+});
+
+test('a number typed far from the last one stays as typed: Chrome glides there slowly, past others', async ({ page }) => {
+  await openDraft(page, { goal: 'gain', sex: 'male', birthYear: 2001, heightCm: 175, weightKg: 57, at: 'weight' });
+  await rulerType(page, 'ruler-weight', '120');
+  for (let i = 0; i < 12; i++) { await page.waitForTimeout(120); expect(await page.getByRole('slider').getAttribute('aria-valuenow')).toBe('120'); }
 });

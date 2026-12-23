@@ -9,7 +9,7 @@
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import Button from '$ui/Button.svelte';
   import Count from '$ui/Count.svelte';
-  import Ruler from '$ui/Ruler.svelte';
+  import Ruler, { taken } from '$ui/Ruler.svelte';
   import Segmented from '$ui/Segmented.svelte';
   import Words, { type Option } from '$ui/Words.svelte';
   import { cards } from '$ui/cards.svelte';
@@ -23,7 +23,7 @@
   import { today, yearOf } from '$core/dates';
   import { weightText, type Units } from '$core/units';
   import { num } from '$core/format';
-  import { AIMS, flagged, fresh, progress, sessionsFor, soFar, step, upgrade, type Aim, type Draft, type Screen, type Screening } from '$core/draft';
+  import { AIMS, flagged, fresh, goalWeightOf, progress, sessionsFor, soFar, step, upgrade, type Aim, type Draft, type Screen, type Screening } from '$core/draft';
   import * as t from '$words';
   import Line from './Line.svelte';
   import Plan from './Plan.svelte';
@@ -56,6 +56,7 @@
     ticks = { ...NONE };
   }
   function onward() {
+    if (asked && !taken()) return;
     if (ready) return go(1, asked ? { [KEPT[asked]]: kept } : d.at === 'screening' ? { screening: { ...ticks } } : {});
     // nothing chosen yet: the answers shake a little, and that says it
     haptic();
@@ -118,7 +119,7 @@
   // ----- the questions answered with a number: what the ruler shows lives here until Continue -----
   let live = $state<number | undefined>();
   const asked = $derived(d.at in KEPT ? (d.at as Asked) : null);
-  const kept = $derived(asked ? (live ?? d[KEPT[asked]] ?? first(asked, d, year)) : 0);
+  const kept = $derived(asked ? (live ?? (asked === 'goalWeight' ? goalWeightOf(d) : d[KEPT[asked]]) ?? first(asked, d, year)) : 0);
   const n = $derived(asked ? ruler(asked, d, year, kept) : null);
   const shown = $derived(healthy(d));
 

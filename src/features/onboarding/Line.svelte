@@ -86,9 +86,9 @@
 
   $effect(() => { void draw; void stage; untrack(() => go()); });
   onMount(() => {
-    // the page changed size: it is simply there
+    // the page changed size: at rest it is simply there, on its way it heads for the new place
     let w = 0, h = 0;
-    const size = new ResizeObserver(() => { const b = stage && room(stage); if (!b || (b.w === w && b.h === h)) return; const first = !w; w = b.w; h = b.h; if (!first && !frame) go(true); });
+    const size = new ResizeObserver(() => { const b = stage && room(stage); if (!b || (b.w === w && b.h === h)) return; const first = !w; w = b.w; h = b.h; if (!first) go(!frame); });
     if (host) size.observe(host);
     return () => { size.disconnect(); cancelAnimationFrame(frame); };
   });

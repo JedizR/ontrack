@@ -218,6 +218,57 @@ test('under 18 there is no plan, and a wrong year can be put right', async ({ pa
   await expect(page.getByTestId('landing')).toBeVisible();
 });
 
+test('a number is what was typed, never what was passed, and one out of range is shown before it is kept', async ({ page }) => {
+  const at = (id: string) => page.getByTestId(id).getByRole('slider');
+  await openDraft(page, { ...A, goal: 'lose', heightCm: 160, weightKg: 82, goalWeightKg: 50, at: 'height' });
+  // still gliding when Continue is tapped: the next page keeps its own answer
+  await page.evaluate(() => {
+    const line = document.querySelector('[data-testid=ruler-height] [role=slider]')!;
+    const glide = () => { line.scrollLeft += 12; if (line.isConnected) requestAnimationFrame(glide); };
+    glide();
+  });
+  await page.getByTestId('continue').click();
+  await expect(at('ruler-weight')).toHaveAttribute('aria-valuenow', '82');
+  await page.waitForTimeout(400);
+  await expect(at('ruler-weight')).toHaveAttribute('aria-valuenow', '82');
+  // pressed without leaving the field, as a screen reader does
+  await page.getByTestId('back').click();
+  await expect(page.getByTestId('step-height')).toBeVisible();
+  await page.getByTestId('ruler-height').getByRole('textbox').fill('185');
+  await page.getByTestId('continue').dispatchEvent('click');
+  await expect(page.getByTestId('step-weight')).toBeVisible();
+  expect(await draft(page)).toMatchObject({ heightCm: 185, weightKg: 82 });
+  // 820 for 82.0: the same tap does not save the 300 it became
+  await page.getByTestId('ruler-weight').getByRole('textbox').fill('820');
+  await page.getByTestId('continue').click();
+  await expect(page.getByRole('alert')).toContainText('Enter a weight from');
+  await expect(at('ruler-weight')).toHaveAttribute('aria-valuenow', '300');
+  await rulerType(page, 'ruler-weight', '82');
+  await page.getByTestId('continue').click();
+  // 50 kg is too light for 185 cm, so what is shown is a new start, and what is shown is kept
+  await expect(page.getByTestId('step-goal-weight')).toBeVisible();
+  const shown = Number(await at('ruler-goal-weight').getAttribute('aria-valuenow'));
+  expect(shown).toBeGreaterThan(63);
+  await page.getByTestId('continue').click();
+  await expect(page.getByTestId('step-move')).toBeVisible();
+  expect((await draft(page))!.goalWeightKg).toBeCloseTo(shown, 1);
+});
+
+test('the line finds its place again when the keyboard goes', async ({ page }) => {
+  await openDraft(page, { ...A, at: 'height' });
+  const line = () => page.locator('[data-testid=line] [data-ink]').getAttribute('d');
+  await page.setViewportSize({ width: 390, height: 420 });
+  await rulerType(page, 'ruler-height', '185');
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.waitForTimeout(1300);
+  const after = await line();
+  await page.reload();
+  await expect(page.getByTestId('ruler-height')).toBeVisible();
+  await rulerType(page, 'ruler-height', '185');
+  await page.waitForTimeout(1300);
+  expect(after).toBe(await line());
+});
+
 test('feet and pounds are kept in cm and kg, and Google brings the draft back signed in', async ({ page }) => {
   await openDraft(page, { ...A, goal: 'lose', at: 'height' });
   await page.getByRole('radio', { name: 'Imperial' }).click();

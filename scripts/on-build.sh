@@ -8,5 +8,6 @@ out=test-results/build port=${E2E_PORT:-5297}
 pnpm exec vite preview --outDir $out --host 127.0.0.1 --port "$port" --strictPort >/dev/null 2>&1 &
 server=$!
 trap 'kill $server 2>/dev/null' EXIT
-until curl -fs "http://127.0.0.1:$port" >/dev/null; do sleep 0.3; done
+until curl -fs "http://127.0.0.1:$port" >/dev/null; do kill -0 $server; sleep 0.3; done
+kill -0 $server # another program on the port would answer too
 E2E_BASE_URL="http://127.0.0.1:$port" pnpm exec playwright test "$@"
