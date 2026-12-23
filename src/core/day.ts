@@ -76,7 +76,7 @@ export function dayView({ plan, sex, mode, date, sessions, logs, meals }: DayInp
   const today = (plan.sessions ?? sessions).filter((s) => s.weekday === weekday);
   const status = (key: string) => logs.find((l) => l.date === date && l.sessionKey === key)?.status;
   const skipped = today.length > 0 && today.every((s) => status(s.key) === 'skipped');
-  // R5: an activity added on the day adds its own energy, in either mode, to that day only
+  // an activity added on the day adds its own energy, in either mode, to that day only
   const extras = logs.filter((l) => l.date === date && l.extra).map((l) => l.extra!);
   const added = extras.reduce((a, s) => a + sessionKcal(s, plan.weightKg), 0);
   const eee = (mode === 'even' ? evenEee(plan) : skipped ? 0 : plan.eeeByWeekday[weekday]) + added;
@@ -89,7 +89,7 @@ export function dayView({ plan, sex, mode, date, sessions, logs, meals }: DayInp
     macros: dayMacros(plan, target),
     eaten,
     status: calorieStatus(plan.goal, eaten.kcal, target, sex),
-    /** R5: the day counts toward consistency (in the band, or past it in the goal's direction) */
+    /** the day counts toward consistency (in the band, or past it in the goal's direction) */
     counts: dayCounts(plan.goal, eaten.kcal, target, sex),
     training: (today.length > 0 && !skipped) || extras.length > 0,
     sessions: [...today.map((s) => ({ session: s, status: status(s.key) })), ...extras.map((s) => ({ session: s, status: 'done' as const, extra: true }))],

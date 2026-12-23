@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A protein shaker for supplements (N2): a lidded cup with a fill line, drawn like a Lucide icon. Lucide has none.
+  // A protein shaker for supplements: a lidded cup with a fill line, drawn like a Lucide icon. Lucide has none.
   let { size = 24, strokeWidth = 2 }: { size?: number; strokeWidth?: number } = $props();
 </script>
 

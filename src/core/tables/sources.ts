@@ -31,7 +31,7 @@ export const SOURCES: Partial<Record<SourceId, { short: string; cite: string }>>
   S25: { short: 'Wilson and others, 2012', cite: 'Wilson JM, Marin PJ, Rhea MR, et al. Concurrent training: a meta-analysis examining interference of aerobic and resistance exercises. J Strength Cond Res. 2012;26(8):2293-2307' },
 };
 
-/** The food tables foods.json is built from (TECH-SPEC section 9), cited under a food in Search. SG FoodID's licence
+/** The food tables foods.json is built from (docs/FOOD-AI.md), cited under a food in Search. SG FoodID's licence
  * asks for the source, the date it was read and a link to its terms wherever its data shows. A Thai FCD page read
  * online links to that page instead (the food's `source.url`). */
 export const FOOD_SOURCES: Record<FoodSet, { name: string; terms?: string }> = {

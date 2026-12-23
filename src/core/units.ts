@@ -1,4 +1,4 @@
-// Stored in kg and cm; shown and typed in the user's units (TECH-SPEC section 11). Conversions are exact definitions.
+// Stored in kg and cm; shown and typed in the user's units (docs/ARCHITECTURE.md). Conversions are exact definitions.
 import { num } from './format';
 import * as t from '$words';
 
@@ -13,7 +13,7 @@ export function regionUnits(): Units {
   const tag = typeof navigator === 'undefined' ? '' : navigator.language;
   return /-(US|LR|MM)\b/i.test(tag) ? 'imperial' : 'metric';
 }
-/** A US cup, the volume the food table weighs its "1 cup" portion at: millilitres to grams for a drink (O1). */
+/** A US cup, the volume the food table weighs its "1 cup" portion at: millilitres to grams for a drink. */
 export const ML_PER_CUP = 236.6;
 
 export const kgToLb = (kg: number) => kg / KG_PER_LB;

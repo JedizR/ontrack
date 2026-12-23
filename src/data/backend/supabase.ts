@@ -42,7 +42,7 @@ export function createSupabaseBackend(sb: SupabaseClient, settingsUrl?: string, 
   let google: Promise<boolean> | null = null;
   /** null for an object that is missing or not the caller's to read: storage answers 400 or 404 for both */
   const download = async (path: string) => {
-    // no-store: a friend's photo must not outlive the friendship in the browser's cache (S1b, M9a)
+    // no-store: a friend's photo must not outlive the friendship in the browser's cache
     const r = await sb.storage.from(BUCKET).download(path, {}, { cache: 'no-store' });
     if (r.error) {
       const status = (r.error as { status?: number; statusCode?: string }).status ?? Number((r.error as { statusCode?: string }).statusCode);

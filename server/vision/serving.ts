@@ -1,4 +1,4 @@
-// The food table's usual serving for a food, which the prompt prints and the resolver checks grams against (docs/AI-THAI.md).
+// The food table's usual serving for a food, which the prompt prints and the resolver checks grams against (docs/FOOD-AI.md).
 import foods from '../../src/core/tables/foods.json' with { type: 'json' };
 
 const MEASURE = /^(g|ml|oz|tbsp|tsp)\b/;

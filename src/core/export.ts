@@ -1,4 +1,4 @@
-// Settings' exports (PRD F12): every record as JSON, and meals as CSV with one line per food. Pure: the caller passes
+// Settings' exports: every record as JSON, and meals as CSV with one line per food. Pure: the caller passes
 // the records in and shares the text.
 import { timeOf } from './dates';
 import type { Collection, Meal } from './records';

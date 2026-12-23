@@ -1,5 +1,5 @@
-// Development only: an account with four weeks of realistic logs whose check-in today reaches a chosen outcome
-// (BUILD-PLAN M8). The account is plan A of docs/SCIENCE.md, the hardgainer, with the check-in due today. 'raise' is
+// Development only: an account with four weeks of realistic logs whose check-in today reaches a chosen outcome.
+// The account is plan A of docs/SCIENCE.md, the hardgainer, with the check-in due today. 'raise' is
 // vector F and 'adherence' vector G: 12 complete days in the 21 day window at a mean of 2,300 or 2,050 kcal, and
 // weigh-ins on a line rising 0.010 kg a day. Their noise is symmetric about the window's middle, which leaves the
 // slope exact. The mock backend fills an account signed in as <outcome>@seed.test; end to end tests push it themselves.

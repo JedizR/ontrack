@@ -1,4 +1,4 @@
-// Supplements (N2, PRD F21): the presets, and what a logged amount puts on the day. Ontrack logs what the user takes; it
+// Supplements: the presets, and what a logged amount puts on the day. Ontrack logs what the user takes; it
 // never suggests a supplement or an amount. Every number comes from the tub's label or the food table.
 import { itemFor, type Food } from './tables/foods';
 import { per100From, scaleTo, type LabelMacros } from './products';
@@ -9,7 +9,7 @@ import type { FoodMemory, MealItem, Supplement } from './records';
 export type Kind = Supplement['kind'];
 /** The setup's list, in its order: the two the food table has first. */
 export const KINDS: Kind[] = ['whey', 'plant', 'casein', 'gainer', 'creatine', 'other'];
-/** The list for a goal (O1): gaining puts whey and mass gainer first. An order, never a recommendation. */
+/** The list for a goal: gaining puts whey and mass gainer first. An order, never a recommendation. */
 export const kindsFor = (goal?: Goal): Kind[] => (goal === 'gain' ? ['whey', 'gainer', 'plant', 'casein', 'creatine', 'other'] : KINDS);
 /** The food table's food a preset starts from, where USDA has one. The others start at 0 and ask for the label. */
 export const PRESET_FOOD: Partial<Record<Kind, string>> = { whey: 'whey-protein', plant: 'soy-protein-powder' };
@@ -32,7 +32,7 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 export const scoopOf = (f?: Food) => f?.portions.find((p) => p.label === '1 scoop')?.grams ?? 0;
 
 /** A preset's values for one scoop of this many grams: the food's values per 100 g, scaled; a label's macro it did not
- * show stays null (M9a). */
+ * show stays null. */
 export function perScoopOf<M extends LabelMacros>(f: { per100: M } | undefined, grams: number): M | Supplement['perScoop'] {
   return f ? scaleTo(f.per100, grams) : { kcal: 0, protein: 0, carbs: 0, fat: 0 };
 }
@@ -60,10 +60,10 @@ export function scoopsIn(serving?: string) {
   return n > 0 && n <= 20 ? n : 1;
 }
 /**
- * A tub's label or Open Food Facts entry as the setup's starting point (B1), in the label's own terms (owner, after N2):
+ * A tub's label or Open Food Facts entry as the setup's starting point, in the label's own terms (owner, after N2):
  * the serving as printed, the scoops in it, and values per 100 g (`base`) that the serving's values follow. A label that
  * prints a serving with no weight gives that serving's values directly (`own`) and leaves its weight unknown (0). A
- * macro the label did not show stays null in both (M9a).
+ * macro the label did not show stays null in both.
  */
 export function fromServing(o: { per100?: LabelMacros | null; perServing?: LabelMacros | null; servingG?: number | null; scoops?: number | null }) {
   const scoops = o.scoops && o.scoops > 0 ? o.scoops : 1;

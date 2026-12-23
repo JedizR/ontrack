@@ -101,4 +101,4 @@ Needs macOS (`sips`), the Supabase CLI login and the Gemini key file. Calls cost
 
 Keep photos and replies outside the repo. Run it after any change to the prompt, schema or resolver, and record the result here. Unit tests (`resolve`, `vision-prompt`, `foods`, `analyze`, `gemini`) cover the code without a model.
 
-The photo sets used so far are Wikimedia Commons photos, listed with licences in [EVAL-NOTES.md](EVAL-NOTES.md).
+The photo sets used so far are Wikimedia Commons photos, listed with their licences in git: `git show v2.7.0:docs/EVAL-NOTES.md`.

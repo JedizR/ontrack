@@ -4,7 +4,7 @@ import { nowIso, timeOf, today } from '$core/dates';
 
 class View {
   today = $state(today());
-  /** the time of day, HH:MM, to the minute: the evening cards follow it (M9a) */
+  /** the time of day, HH:MM, to the minute: the evening cards follow it */
   time = $state(timeOf(nowIso()));
   #picked = $state<string | null>(null);
 

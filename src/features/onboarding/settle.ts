@@ -1,4 +1,4 @@
-// The hand over from onboarding to the account (TECH-SPEC section 4). Once a signed in phone has pulled in this
+// The hand over from onboarding to the account (docs/ARCHITECTURE.md). Once a signed in phone has pulled in this
 // session: an account that already has a profile keeps it and the draft is discarded; otherwise a saved draft becomes
 // the records. An older pull is not enough: the account may have been set up on another phone since.
 import { prefs } from '$data/prefs.svelte';
@@ -21,7 +21,7 @@ export function settle() {
   try {
     finishOnboarding(toRecords(d, today(), nowIso()));
     prefs.draft = null;
-    // R5, the owner: the plans sheet follows Save the plan, once, on the phone that saved it
+    // the plans sheet follows Save the plan, once, on the phone that saved it
     prefs.paywallDue = true;
   } catch (e) {
     // nothing was written; back to Your plan rather than a Today with no plan

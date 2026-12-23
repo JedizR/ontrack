@@ -16,7 +16,7 @@ export async function open(page: Page, path = '/', records?: Seed[]) {
   return s;
 }
 
-/** R5: the plan of every account in a mock space that has none of its own. */
+/** the plan of every account in a mock space that has none of its own. */
 export const setPlan = (page: Page, s: string, plan: 'free' | 'pro') =>
   page.request.post('/__mock/plan', { headers: { 'x-mock-space': s }, data: { pro: plan === 'pro' } }).then((r) => expect(r.ok()).toBe(true));
 
@@ -27,7 +27,7 @@ export const vision = (page: Page, s: string | undefined, o: { fixture?: string 
 /** The dev server compiles the lazy onboarding chunk on first request, which is slow with every worker asking at once. */
 const FIRST_PAINT = 15_000;
 
-/** Wait for the landing page (L1), the first screen of a signed out browser. */
+/** Wait for the landing page, the first screen of a signed out browser. */
 export const toLanding = (page: Page) => expect(page.getByTestId('landing')).toBeVisible({ timeout: FIRST_PAINT });
 
 /** Open the app signed out, in a fresh browser: the landing page. */
@@ -129,7 +129,7 @@ export const MEALS: Seed[] = [
   { collection: 'saved', id: 'sv1', updatedAt: 1, data: { title: 'Usual breakfast', items: [{ name: 'Oats', grams: 80, kcal: 303, protein: 10.5, carbs: 54, fat: 5.5, source: 'db' }], uses: 3, lastUsedAt: at('2026-11-09', '08:00') } },
 ];
 
-/** N2: whey (a 32 g scoop, 120 kcal) and creatine, each logged on TODAY: whey 2 scoops with 250 g whole milk, creatine taken. */
+/** whey (a 32 g scoop, 120 kcal) and creatine, each logged on TODAY: whey 2 scoops with 250 g whole milk, creatine taken. */
 export const SUPPLEMENTS: Seed[] = [
   { collection: 'supplement', id: 'sup-whey', updatedAt: 1, data: { name: 'Whey protein', kind: 'whey', scoopG: 32, perScoop: { kcal: 120, protein: 24, carbs: 3, fat: 1.5 }, lastScoops: 2, lastMix: { foodId: 'milk-whole', grams: 250 } } },
   { collection: 'supplement', id: 'sup-creatine', updatedAt: 1, data: { name: 'Creatine', kind: 'creatine', scoopG: 5, perScoop: { kcal: 0, protein: 0, carbs: 0, fat: 0 }, lastScoops: 1 } },
@@ -145,7 +145,7 @@ export async function seedAccount(page: Page, o: { space?: string; email?: strin
   const s = o.space ?? space('seed');
   const email = o.email ?? EMAIL;
   const headers = { 'x-mock-space': s };
-  // R5: a seeded account is on Pro unless the test asks for the free plan, so the AI works as before the paywall
+  // a seeded account is on Pro unless the test asks for the free plan, so the AI works as before the paywall
   await setPlan(page, s, o.plan ?? 'pro');
   const session = (await (await page.request.post('/__mock/auth/verify', { headers, data: { email, code: '123456' } })).json()) as { token: string; userId: string };
   // the mock takes at most 100 records a push, as the sync engine sends them
@@ -275,5 +275,5 @@ export async function onboard(page: Page, a: Answers) {
   if (a.pace !== undefined && goal !== 'maintain' && goal !== 'recomp') await page.getByTestId('plan-pace').getByRole('radio', { name: PACE[goal][a.pace as 0.5] }).click();
 }
 
-/** R2: Progress's chart shows one thing at a time; pick it (the segmented control above the chart). */
+/** Progress's chart shows one thing at a time; pick it (the segmented control above the chart). */
 export const showMetric = (page: Page, name: 'Weight' | 'Calories' | 'Protein' | 'Training') => page.getByRole('radio', { name, exact: true }).click();

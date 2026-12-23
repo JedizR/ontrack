@@ -44,7 +44,7 @@ export const C = {
     'The 3,500 kcal per pound rule; it overstates the energy of weight change for leaner people. The check-in absorbs the error'),
   losePace: k({ gentle: 0.25, steady: 0.5, faster: 0.75 }, 'percent of body weight per week', 'S9', 'verified', 'Source band 0.5 to 1; gentle is below it'),
   gainPace: k({ lean: 0.25, standard: 0.5 }, 'percent of body weight per week', 'S7', 'verified', 'Advanced lifters: 0.25'),
-  // The faster gain pace (T1, PRD F19). No source recommends more than 0.5 a week for anyone (S7), so it is provisional
+  // The faster gain pace. No source recommends more than 0.5 a week for anyone (S7), so it is provisional
   gainPaceFaster: k(0.75, 'percent of body weight per week', 'S20', 'provisional',
     'Middle of the 0.7 to 0.8 a week the large surplus group aimed for in S20 (trained lifters), whose extra gain was mostly fat. The surplus cap still applies'),
   fasterGainMaxBmi: k(20, 'kg/m2', 'OT', 'assumption',
@@ -58,14 +58,14 @@ export const C = {
   floor: k({ female: 1200, male: 1500, unspecified: 1350 }, 'kcal/day', 'S14', 'assumption',
     'The guide recommends 1,000 to 1,200 for women and 1,200 to 1,600 for men on a low calorie diet; Ontrack keeps the higher floors'),
   targetStep: k(10, 'kcal', 'OT', 'assumption', 'Targets are rounded to this step'),
-  // Gain mode's easy adds (PRD F10): offered from this hour while more than this share of the day's target is left
-  easyAdds: k({ fromHour: 18, minShare: 0.25 }, 'hour of the day, and share of the day target left', 'OT', 'assumption', 'PRD F10'),
+  // Gain mode's easy adds: offered from this hour while more than this share of the day's target is left
+  easyAdds: k({ fromHour: 18, minShare: 0.25 }, 'hour of the day, and share of the day target left', 'OT', 'assumption', 'Product rule'),
 
   // Macros, section 8
   atwater: k({ protein: 4, carbs: 4, fat: 9 }, 'kcal/g', 'S19', 'verified'),
   // Labels and Open Food Facts that give energy only in kilojoules (B1)
   kjPerKcal: k(4.184, 'kJ per kcal', 'S19', 'verified', 'Section 3.1: 1 kcal = 4.184 kJ'),
-  // Photo analysis: checks on the model's own estimate when a food is not in the table (TECH-SPEC section 8)
+  // Photo analysis: checks on the model's own estimate when a food is not in the table (docs/FOOD-AI.md)
   estimateKcalMax: k(900, 'kcal per 100 g', 'OT', 'assumption', 'Pure fat is about 884'),
   estimateKcalTolerance: k(0.25, 'share of the energy from the macros', 'OT', 'assumption',
     'A model estimate further from 4p + 4c + 9f is recomputed from its macros; alcohol is not counted'),
@@ -115,17 +115,17 @@ export const C = {
   vigorousFactor: k(2, 'moderate minutes per vigorous minute', 'S13', 'verified', 'Implied by the paired 150 to 300 and 75 to 150 minute ranges'),
   restDays: k(1, 'days per week with no hard session', 'OT', 'assumption'),
   longSession: k(120, 'minutes', 'OT', 'assumption'),
-  // Lifting and cardio in one week (T1, PRD F20)
+  // Lifting and cardio in one week
   hybridGapHours: k(6, 'hours between lifting and cardio on the same day', 'S23', 'verified',
     'Less than 6 h apart dulled strength gains; 24 h did not. A gap of 3 h or more spared explosive strength in S24'),
 
   // Guardrails, section 12
-  minAge: k(18, 'years', 'OT', 'assumption', 'Product rule, PRD section 7'),
+  minAge: k(18, 'years', 'OT', 'assumption', 'Product rule'),
   underweightBmi: k(18.5, 'kg/m2', 'S15', 'verified'),
   gentleOnlyBmi: k(20, 'kg/m2', 'OT', 'assumption'),
   doctorBmi: k(16, 'kg/m2', 'S15', 'verified', 'Severe thinness'),
 
-  // AI resolver, R5 (docs/AI-THAI.md): checks on the model's reply against the food table's own numbers
+  // AI resolver, R5 (docs/FOOD-AI.md): checks on the model's reply against the food table's own numbers
   rowKcalGap: k({ estimateShare: 0.35, kcal: 25 }, 'share of the model estimate, or kcal per 100 g if more', 'OT', 'assumption',
     'A table row further than this from the model estimate swaps to a closer sibling plate, else its confidence drops to low'),
   rowFatGap: k(5, 'g of fat per 100 g', 'OT', 'assumption', 'Model fat this far above the row keeps the oil question on'),

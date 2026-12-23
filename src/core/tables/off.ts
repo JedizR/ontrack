@@ -1,4 +1,4 @@
-// Open Food Facts (B1, F22): a packaged food by its barcode, read straight from the browser. Free, no key, open data
+// Open Food Facts: a packaged food by its barcode, read straight from the browser. Free, no key, open data
 // under the ODbL (credited wherever it shows). Reads are limited to 15 a minute per IP address, which from the browser
 // is each phone's own; from a shared server address they would be everyone's. A browser cannot set User-Agent, so the
 // app names itself in X-User-Agent, which Open Food Facts accepts for this. docs/DECISIONS.md, B1.

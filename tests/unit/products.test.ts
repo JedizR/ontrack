@@ -62,7 +62,7 @@ describe('the label reader', () => {
     expect(toLabel(labelOutput.parse(fixture('label-snack')))).toEqual({ name: 'Rice crackers, seaweed', unit: 'g', servingG: 25, scoops: null, servingsPerPack: 2, perServing: { kcal: 120, protein: 2, carbs: 18, fat: 4.5 }, per100: null });
     const kj = toLabel({ is_label: true, name: '', unit: 'g', serving_size: null, scoops_per_serving: null, servings_per_pack: null, per_serving: null, per_100: { kcal: null, kj: 1674, protein_g: 8, carbs_g: null, fat_g: 20 } });
     expect(kj?.per100).toEqual({ kcal: 400, protein: 8, carbs: null, fat: 20 });
-    // M9a: the SunnyD read in docs/EVAL-NOTES.md, a photo cut off below the fat line; a printed 0 stays 0
+    // the SunnyD read in docs/FOOD-AI.md, a photo cut off below the fat line; a printed 0 stays 0
     expect(toLabel(labelOutput.parse(fixture('label-drink')))).toEqual({ name: 'Orange drink', unit: 'ml', servingG: 240, scoops: null, servingsPerPack: 1, perServing: { kcal: 80, protein: null, carbs: null, fat: 0 }, per100: null });
   });
   test('no label, or no energy in any column, is not a label', () => {
@@ -105,7 +105,7 @@ describe('the product sheet', () => {
     expect(labelProblem(20, v)).toBe('heavy');
     expect(labelProblem(25, { ...v, kcal: 1200 })).toBe('kcal');
     expect(per100From(v, 25)).toEqual({ kcal: 480, protein: 8, carbs: 72, fat: 18 });
-    // M9a: a macro left empty waits for the user, after the serving; scaling keeps it empty
+    // a macro left empty waits for the user, after the serving; scaling keeps it empty
     const cut = { kcal: 80, protein: null, carbs: null, fat: 0 };
     expect(labelProblem(240, cut)).toBe('missing');
     expect(labelProblem(0, cut)).toBe('serving');
@@ -116,7 +116,7 @@ describe('the product sheet', () => {
   });
 });
 
-describe('a supplement from its tub (B1)', () => {
+describe('a supplement from its tub', () => {
   const whey = { kcal: 120, protein: 24, carbs: 3, fat: 1.5 };
   test('the scoops in a printed serving', () => {
     expect(scoopsIn('2 scoops (60 g)')).toBe(2);
@@ -140,7 +140,7 @@ describe('a supplement from its tub (B1)', () => {
   test('Open Food Facts values per 100 g with its serving', () => {
     expect(fromServing({ per100: { kcal: 395, protein: 79, carbs: 9.9, fat: 4.9 }, servingG: 30.4, scoops: 1 })).toMatchObject({ servingG: 30.4, own: null });
   });
-  test('a label that did not show a macro leaves it empty in the setup (M9a)', () => {
+  test('a label that did not show a macro leaves it empty in the setup', () => {
     const cut = { kcal: 80, protein: null, carbs: null, fat: 0 };
     expect(fromServing({ perServing: cut, servingG: 240, scoops: null }).base).toEqual({ kcal: 33.33, protein: null, carbs: null, fat: 0 });
     expect(fromServing({ perServing: cut, servingG: null }).own).toEqual(cut);

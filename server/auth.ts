@@ -19,7 +19,7 @@ export async function caller(request: Request, db: SupabaseClient): Promise<Call
   const billing = billingSchema.safeParse(data.user.app_metadata?.billing);
   return { id: data.user.id, email: data.user.email, billing: billing.success ? billing.data : FREE };
 }
-/** R5: keeps the plan on the user, beside the provider fields app_metadata already holds (GoTrue merges the keys). */
+/** keeps the plan on the user, beside the provider fields app_metadata already holds (GoTrue merges the keys). */
 export async function saveBilling(db: SupabaseClient, id: string, billing: Billing) {
   const { error } = await db.auth.admin.updateUserById(id, { app_metadata: { billing } });
   if (error) throw new Error(error.message);

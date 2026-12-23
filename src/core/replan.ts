@@ -1,4 +1,4 @@
-// Settings' plan edits (M9a, SCREENS.md section 11): a changed profile, goal or pace becomes the plan from tomorrow, as a
+// Settings' plan edits: a changed profile, goal or pace becomes the plan from tomorrow, as a
 // program change and an accepted check-in do. Pure, so the page can show the new target before it is saved.
 import { bmi, guardrails, paceOptions, plan, planFromBaseline, type Goal, type Pace, type PlanNumbers } from './engine';
 import { evenEee, targetWith, trainingDayEee } from './day';
@@ -49,7 +49,7 @@ export function targetsOf(p: Plan, sex: Profile['sex'], mode: Profile['calorieMo
   return { every: targetWith(p, sex, mode === 'even' ? evenEee(p) : 0) };
 }
 
-/** The goals Settings offers at this weight: the guardrails of onboarding (SCREENS.md section 4). */
+/** The goals Settings offers at this weight: the guardrails of onboarding. */
 export const goalsFor = (heightCm: number, weightKg: number) => guardrails({ age: 0, heightCm, weightKg }).goals;
 
 /**

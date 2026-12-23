@@ -1,4 +1,4 @@
-// Every change a user makes goes through here (TECH-SPEC section 4): validate with zod, write to the store (which
+// Every change a user makes goes through here (docs/ARCHITECTURE.md): validate with zod, write to the store (which
 // stamps updatedAt, persists and queues sync). Deletes return an undo function. Components never touch the store,
 // the backend or IndexedDB directly.
 import * as t from '$words';
@@ -43,7 +43,7 @@ export const saveProfile = (p: Profile) => write('profile', ids.profile(), p);
 /** A new plan never replaces an old one: the plan for a date is the newest with effectiveFrom on or before it. */
 export const savePlan = (p: Plan) => write('plan', uid(), p).id;
 export const saveProgram = (p: Program) => write('program', ids.program(), p);
-/** R1: the goal weight on the plan in effect on a day, in place; it moves no target. Null clears it. */
+/** the goal weight on the plan in effect on a day, in place; it moves no target. Null clears it. */
 export function setGoalWeight(date: string, kg: number | null) {
   const recs = db.live('plan');
   const rec = recs.find((r) => r.data === planFor(recs, date));
@@ -87,7 +87,7 @@ export function logSaved(id: string, date: string, at: string) {
  * remembered. */
 export function rememberFoods(items: MealItem[]) {
   for (const i of items) {
-    // a scanned product's numbers belong to the product: the next scan uses them, labelled Yours (B1)
+    // a scanned product's numbers belong to the product: the next scan uses them, labelled Yours
     const product = i.barcode ? db.get('product', i.barcode) : undefined;
     if (product) {
       const per100 = per100Of(i);
@@ -100,13 +100,13 @@ export function rememberFoods(items: MealItem[]) {
 }
 /** Forgets the user's numbers for a food: it goes back to the table's or the model's. */
 export const forgetFood = (key: string) => remove('food', key);
-/** R1: the saved meal that holds a meal's foods, if any (the same foods in the same order), so Save can be a toggle. */
+/** the saved meal that holds a meal's foods, if any (the same foods in the same order), so Save can be a toggle. */
 export function savedFor(m: Pick<Meal, 'items'>): string | null {
   const sig = (items: MealItem[]) => JSON.stringify(items.map((i) => [i.name, Math.round(i.kcal), i.grams ?? 0]));
   return db.live('saved').find((r) => sig(r.data.items) === sig(m.items))?.id ?? null;
 }
 export const saveAsMeal = (m: Meal, title: string) => saveSaved({ title, items: m.items, uses: 0, lastUsedAt: m.at });
-/** A supplement set up from its label, or changes to one (N2, F21). Returns its id. */
+/** A supplement set up from its label, or changes to one. Returns its id. */
 export const saveSupplement = (s: Supplement, id: string = uid()) => write('supplement', id, s).id;
 /** Removes a supplement; what was logged from it keeps its numbers. Returns the undo. */
 export const removeSupplement = (id: string) => remove('supplement', id);
@@ -131,7 +131,7 @@ export function logSupplement(id: string, scoops: number, milk: { food: Food; gr
     saveSupplement(was, id);
   };
 }
-/** A product kept under its barcode (B1, F22): confirmed from its label, corrected, or logged from Open Food Facts. */
+/** A product kept under its barcode: confirmed from its label, corrected, or logged from Open Food Facts. */
 export const saveProduct = (p: Product, code: string) => write('product', code, p).id;
 /**
  * A scanned product logged on a day at an amount. The product is kept under its barcode with that amount as the next
@@ -269,7 +269,7 @@ export function finishOnboarding(r: { profile: Profile; program: Program; plan: 
   logWeight(r.weight.date, r.weight.kg);
   saveProfile(r.profile); // last: a profile is what tells the app onboarding is done
 }
-// ----- settings (M9a) -----
+// ----- settings -----
 /** A Settings edit: the profile, and the plan from tomorrow when the edit moves a number (`nextPlan` in model/replan). */
 export function saveSettings(profile: Profile, next?: Plan) {
   SCHEMAS.profile.parse(profile);
@@ -312,11 +312,11 @@ export async function mealThumb(mealId: string): Promise<Blob | null> {
   return remote ?? null;
 }
 
-/** Photo or text analysis on the server (TECH-SPEC section 7). Never throws; no connection is `offline`. */
+/** Photo or text analysis on the server (docs/FOOD-AI.md). Never throws; no connection is `offline`. */
 type Failed = Extract<AnalyzeResponse, { ok: false }> | { ok: false; error: 'offline'; usage?: undefined };
 export type Analyzed = Extract<AnalyzeResponse, { ok: true }> | Failed;
 export const analyzeMeal = (req: Extract<AnalyzeRequest, { kind: 'photo' | 'text' }>) => analyze<Extract<AnalyzeResponse, { ok: true }>>(req);
-/** A pack's nutrition label read by the vision provider (B1): printed values only. Never throws. */
+/** A pack's nutrition label read by the vision provider: printed values only. Never throws. */
 export type LabelResult = Extract<LabelResponse, { ok: true }> | Failed;
 export async function readLabel(file: Blob, localDate: string): Promise<LabelResult> {
   if (!navigator.onLine) return { ok: false, error: 'offline' };
@@ -324,7 +324,7 @@ export async function readLabel(file: Blob, localDate: string): Promise<LabelRes
   if (!photo) return { ok: false, error: 'bad_request' };
   return analyze<Extract<LabelResponse, { ok: true }>>({ kind: 'label', image: photo.image, localDate, locale: 'en' });
 }
-/** R7: a voice clip written down by the provider, for the Describe field. Never throws. */
+/** a voice clip written down by the provider, for the Describe field. Never throws. */
 export type Transcribed = Extract<VoiceResponse, { ok: true }> | Failed;
 export async function transcribe(audio: Uint8Array): Promise<Transcribed> {
   return analyze<Extract<VoiceResponse, { ok: true }>>({ kind: 'voice', audio: await base64(new Blob([audio as BlobPart], { type: 'audio/wav' })), locale: 'en' });
@@ -397,7 +397,7 @@ export async function saveSocial(p: { handle: string; name: string; showProgram:
     await saveMealThumb(name, square);
   }
   write('social', ids.social(), { ...data, ...(name ? { photo: name } : {}) });
-  if (was?.photo && was.photo !== name) void db.dropThumb(was.photo); // a replaced or removed picture leaves storage (M9a)
+  if (was?.photo && was.photo !== name) void db.dropThumb(was.photo); // a replaced or removed picture leaves storage
   return 'ok';
 }
 export const handleFree = (typed: string) => online((b) => b.social.handleFree(handleOf(typed)));
@@ -470,7 +470,7 @@ export async function signOut(force = false): Promise<'ok' | 'unsent'> {
   session.leaving = true;
   sync.stop();
   try {
-    // pictures waiting to leave storage go now, best effort: the queue is wiped with the phone's data (M9a)
+    // pictures waiting to leave storage go now, best effort: the queue is wiped with the phone's data
     for (const d of db.dropQueue()) if (!db.thumbUsed(d.id)) await session.backend?.dropThumb(d.id).catch(() => undefined);
     await session.backend?.auth.signOut().catch(() => undefined);
     await db.wipe();
@@ -478,12 +478,12 @@ export async function signOut(force = false): Promise<'ok' | 'unsent'> {
     // the session is gone either way; a fresh start shows the signed out app
     prefs.lastUser = null;
     prefs.lastEmail = null;
-    // the account's first days and its dismissed suggestion (O1) are not the next account's
+    // the account's first days and its dismissed suggestion are not the next account's
     prefs.paywallDue = false;
     prefs.suggestOff = false;
     prefs.liftAsked = false;
     prefs.guideHidden = false;
-    // the next account answers the location notice for itself (M9a)
+    // the next account answers the location notice for itself
     prefs.locationOk = false;
     location.reload();
   }

@@ -1,5 +1,5 @@
 // The onboarding draft: which screens apply, the program it creates, the guardrails it applies, and the records it
-// becomes (SCREENS.md section 4, PRD section 7). Vector A of docs/SCIENCE.md is the hardgainer below.
+// becomes. Vector A of docs/SCIENCE.md is the hardgainer below.
 import { describe, expect, test } from 'vitest';
 import { SCHEMAS } from '$core/records';
 import { dayMacros, dayTarget, plan, type PlanNumbers } from '$core/engine';
@@ -249,7 +249,7 @@ test('units convert both ways', () => {
   expect(weekdayOf('2026-11-15')).toBe(6);
 });
 
-describe('"What do you train?" (O1, F20)', () => {
+describe('"What do you train?"', () => {
   const shape = (kind: 'lifting' | 'cardio' | 'both', days: number) => sessionsFor(kind, days).map((s) => [s.weekday, s.type, s.minutes]);
   test('lifting: an hour of strength on each day, spread over the week', () => {
     expect(shape('lifting', 3)).toEqual([[0, 'strength', 60], [2, 'strength', 60], [4, 'strength', 60]]);

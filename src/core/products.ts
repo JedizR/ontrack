@@ -1,4 +1,4 @@
-// Scanned products (B1, F22): what an amount of one puts on the day, its portion chips, and the label step's numbers.
+// Scanned products: what an amount of one puts on the day, its portion chips, and the label step's numbers.
 // Every value comes from Open Food Facts, the pack's label or the user; nothing is estimated.
 import type { MealItem, Product } from './records';
 import type { LabelMacros } from './analysis';

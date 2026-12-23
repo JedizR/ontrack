@@ -79,7 +79,7 @@ Server and browser values are set in Vercel (`vercel env ls`). Anything starting
 
 Code defaults can be overridden in Vercel, so check there for the live value.
 
-Tests and tools only: `SUPABASE_TEST_EMAIL`, `E2E_BASE_URL`, `E2E_PORT`, `VERCEL_AUTOMATION_BYPASS_SECRET`, `LANDING_SHOTS`, `LANDING_SEED`, `LANDING_PHOTOS`, `E2E_REAL_TILES`, `TASK_VIDEO`, `NO_HMR`.
+Tests and tools only: `SUPABASE_TEST_EMAIL`, `E2E_BASE_URL`, `E2E_PORT`, `VERCEL_AUTOMATION_BYPASS_SECRET`, `LOOK_PORT`, `NO_HMR`.
 
 `vercel env add NAME <env> < file` takes the value from stdin. Confirm with `vercel env pull` into a scratch file, never into `.env.local`.
 
@@ -114,7 +114,6 @@ The owner uses the app daily with real data. Every release must keep it intact.
 - **`live-env.sh`** needs a Supabase CLI login. Without the Gemini key file, photos silently go to the mock.
 - **`pnpm test:live`** runs must be 5 minutes apart (sign in rate limit).
 - **Permissions-Policy** in [`vercel.json`](../vercel.json) must allow camera, microphone and location. Dev and tests never send it, so only production would block a feature.
-- **`smoke-prod.sh` and `bundle-report.mjs` look for chunks by name** (`SettingsSheet-`). No component has that name now, so both checks fail until the scripts are updated.
 - **Playwright:** never two runs at once, and do not edit files during a run. A stuck port: `lsof -ti :5199 | xargs kill`. The test date is frozen at 2026-11-11.
 - **WebKit headless draws no blur**, and CI must stay on `ubuntu-24.04`.
 - **Watching a deploy:** match the deployment URL, not the "Production deployments" header line.

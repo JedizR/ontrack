@@ -1,4 +1,4 @@
-// Who is signed in, and opening the store and starting sync for them (TECH-SPEC sections 4, 5 and 11).
+// Who is signed in, and opening the store and starting sync for them (docs/ARCHITECTURE.md).
 // Start: the last user's store opens from IndexedDB at once, then the backend loads and restores the session.
 // A store with no session is an expired session: the data stays and the app asks to sign in again.
 import { db } from './store.svelte';

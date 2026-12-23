@@ -1,4 +1,4 @@
-// The capture before upload (TECH-SPEC section 8): drawn to a canvas at 1024 px on the longest edge and exported as
+// The capture before upload (docs/FOOD-AI.md): drawn to a canvas at 1024 px on the longest edge and exported as
 // JPEG at quality 0.8, which also drops location data; the 320 px thumbnail at 0.7 comes from the same canvas.
 const EDGE = 1024;
 const THUMB_EDGE = 320;

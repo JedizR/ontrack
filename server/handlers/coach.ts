@@ -26,7 +26,7 @@ export type Deps = {
 
 // the app waits 25 s (src/data/coach.ts): two tries must fit inside it
 const TIMEOUT_MS = 10_000;
-/** a whole week of sessions takes the model longer than a few sentences (R2) */
+/** a whole week of sessions takes the model longer than a few sentences */
 const PROGRAM_TIMEOUT_MS = 25_000;
 
 export const liveDeps = (): Deps => {

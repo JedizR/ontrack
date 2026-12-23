@@ -1,4 +1,4 @@
-// R1, the owner: "the iOS keyboard pushes the UI up, or covers the bottom drawer". iOS does not resize the page for the
+// "the iOS keyboard pushes the UI up, or covers the bottom drawer". iOS does not resize the page for the
 // keyboard: it overlays the bottom of the layout viewport and, to show the focused field, pans the visual viewport. So
 // anything pinned to the bottom (a sheet, the onboarding action bar) sat under the keyboard. This publishes how much of
 // the layout viewport the keyboard covers (--kb) and how tall the visible part is (--vvh) while a field has focus, and

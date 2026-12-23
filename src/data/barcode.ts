@@ -1,4 +1,4 @@
-// Barcodes on packaged food (B1, F22): EAN-13, EAN-8, UPC-A and UPC-E, GS1 numbers that end in a check digit.
+// Barcodes on packaged food: EAN-13, EAN-8, UPC-A and UPC-E, GS1 numbers that end in a check digit.
 
 /** The GS1 check digit: weights 3 and 1 alternate leftwards from the digit before it. */
 export function checkDigitOk(code: string) {

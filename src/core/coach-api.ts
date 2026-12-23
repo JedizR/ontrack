@@ -1,4 +1,4 @@
-// POST /api/coach on the wire (TECH-SPEC section 7b). The handler validates requests with this schema; the app builds
+// POST /api/coach on the wire (docs/SERVER.md). The handler validates requests with this schema; the app builds
 // them and reads the response types. The model never writes a digit: it refers to a number as `{{slot}}`, one of the
 // request's fact ids, and the app fills each slot from the engine's own value.
 import * as z from 'zod/mini';

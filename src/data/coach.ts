@@ -1,4 +1,4 @@
-// R2: the AI coach from the app's side (TECH-SPEC section 7b). `askCoach` sends the facts that src/lib/model/coach.ts
+// the AI coach from the app's side (docs/SERVER.md). `askCoach` sends the facts that src/lib/model/coach.ts
 // built, gets text with `{{slot}}` where each number goes, and fills the slots from the same facts, so the model cannot
 // change a number. It never throws and always answers: when the coach cannot (offline, over the daily limit, signed out,
 // an error), the answer is a template from the catalog, marked `source: 'template'` so "Written by AI" shows only on text

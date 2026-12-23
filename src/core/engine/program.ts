@@ -25,7 +25,7 @@ export type Finding = {
 };
 
 /**
- * How to arrange a week with both lifting and cardio (PRD F20), for the weekdays given. liftFirst: lift before cardio
+ * How to arrange a week with both lifting and cardio, for the weekdays given. liftFirst: lift before cardio
  * on a day with both (S22). spaceOut: leave `value` hours between them, or use separate days (S23). legDayCardio: on a
  * day with legs, cycling rather than running (S25).
  */
@@ -132,7 +132,7 @@ export function analyseProgram(
     muscleFindings.sort((a, b) => b.change! - a.change!);
   }
   const rest: Finding[] = restDays < V.restDays ? [{ kind: 'restDay', value: restDays, change: V.restDays - restDays, source: 'OT' }] : [];
-  // With a gain goal, too few strength sessions is the first recommendation (PRD F10).
+  // With a gain goal, too few strength sessions is the first recommendation.
   const recommendations =
     o.goal === 'gain'
       ? [...strength, ...muscleFindings, ...frequency, ...removeSets, ...rest]

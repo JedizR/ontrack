@@ -38,7 +38,7 @@ export const LABEL_JSON_SCHEMA = jsonSchema;
 const r1 = (x: number) => Math.round(x * 10) / 10;
 const grams = (x: number | null) => (x == null ? null : r1(Math.min(1000, Math.max(0, x))));
 /** A column as the app takes it: kcal from kilojoules when only those are printed, a macro not printed (or cut off in
- * the photo) as null, so the app asks for it rather than logging 0 (M9a, the SunnyD read in docs/EVAL-NOTES.md). */
+ * the photo) as null, so the app asks for it rather than logging 0 (M9a, the SunnyD read in docs/FOOD-AI.md). */
 function columnOf(c: z.infer<typeof column>): LabelMacros | null {
   const kcal = c?.kcal ?? (c?.kj != null ? c.kj / V.kjPerKcal : null);
   if (!c || kcal == null || kcal < 0 || kcal > 5000) return null;

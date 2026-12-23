@@ -1,4 +1,4 @@
-// Thai dishes and variants: from dish, protein and extras to the food table's plate, deterministically (docs/AI-THAI.md).
+// Thai dishes and variants: from dish, protein and extras to the food table's plate, deterministically (docs/FOOD-AI.md).
 import foods from '../../src/core/tables/foods.json' with { type: 'json' };
 import { V } from '../../src/core/engine/constants.js';
 import { compact, fold, norm } from '../../src/core/text.js';

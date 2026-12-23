@@ -1,4 +1,4 @@
-// R6: the first-week guide is read from the account's records: its span, each step, the finished day and the check-in date.
+// the first-week guide is read from the account's records: its span, each step, the finished day and the check-in date.
 import { expect, test } from 'vitest';
 import { firstWeek, type GuideInput } from '$core/guide';
 import { checkinDueOn } from '$core/progress';

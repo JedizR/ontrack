@@ -1,4 +1,4 @@
-// The bundled exercise library (TECH-SPEC section 10). Muscles drive the program analysis: a set counts 1 for each
+// The bundled exercise library (docs/ARCHITECTURE.md). Muscles drive the program analysis: a set counts 1 for each
 // primary muscle and 0.5 for each secondary one.
 import type { Muscle } from '../engine';
 

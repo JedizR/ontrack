@@ -1,4 +1,4 @@
-<!-- A list row that deletes on a swipe to the left, as iOS Mail does (SCREENS.md section 6, U1c). The row follows the
+<!-- A list row that deletes on a swipe to the left, as iOS Mail does. The row follows the
      finger over a red action that fills the space it leaves, full height and clipped by the card, so no edge shows. Let go
      past a short swipe and it stays open on a Delete button; past half the row the action takes over, and letting go
      deletes with a haptic: the row slides out, collapses, and ondelete offers Undo. A tap on an open row closes it.

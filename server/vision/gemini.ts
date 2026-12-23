@@ -24,7 +24,7 @@ export function geminiProvider(apiKey: string, model: string, fallback = '', thi
       const u = res.usage;
       if (u) console.info('gemini', { model: res.model, thinking: thinking || 'minimal', prompt: u.promptTokenCount, cached: u.cachedContentTokenCount, thoughts: u.thoughtsTokenCount, out: u.candidatesTokenCount });
       const out = JSON.parse(res.text ?? 'null');
-      // the fallback's portions and dishes were never checked (docs/EVAL-NOTES.md): it is never "high"
+      // the fallback's portions and dishes were never checked (docs/FOOD-AI.md): it is never "high"
       if (res.model !== model && Array.isArray(out?.items)) for (const it of out.items) if (it?.confidence === 'high') it.confidence = 'medium';
       return out;
     },

@@ -25,7 +25,7 @@ export function failure(e: unknown) {
 
 /**
  * `call(model)`, or `call(fallback)` when the model is spent (429) or busy (503): the fallback (Flash-Lite) has its own
- * free daily quota, docs/EVAL-NOTES.md 13 November. A busy (503) model is tried once more after a moment first, so a
+ * free daily quota, docs/FOOD-AI.md 13 November. A busy (503) model is tried once more after a moment first, so a
  * blip does not hand the user a weaker model; a spent one is not, it stays spent. Any other failure is thrown. Gives
  * the model that answered.
  */

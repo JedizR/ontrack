@@ -1,4 +1,4 @@
-// The camera's barcode reader (B1, F22). Chrome's own BarcodeDetector where it reads these formats (Android); otherwise,
+// The camera's barcode reader. Chrome's own BarcodeDetector where it reads these formats (Android); otherwise,
 // Safari among them, zxing-cpp compiled to WebAssembly through the barcode-detector ponyfill (MIT, on zxing-wasm, MIT).
 // Both load only when the scanner opens, and the WebAssembly is served from this site rather than the package's CDN, so
 // it is cached for offline use after the first scan (vite.config.ts).

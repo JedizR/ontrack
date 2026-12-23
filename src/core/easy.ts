@@ -1,4 +1,4 @@
-// Gain mode's easy adds (PRD F10, SCREENS.md section 6): in the evening, three calorie dense foods sized so that
+// Gain mode's easy adds: in the evening, three calorie dense foods sized so that
 // together they close the day's gap, each logged in one tap. Pure: Today passes the foods and the meals in.
 import { V } from './engine';
 import { itemFor, type Food } from './tables/foods';

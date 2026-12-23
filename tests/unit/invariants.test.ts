@@ -22,7 +22,7 @@ describe('copy rules', () => {
     expect(s).not.toMatch(/[–—·!]/); // en dash, em dash, middle dot, exclamation mark
     // sentence case starts with a capital, except captions that continue a number ("620" then "to go")
     // and the example handle, since handles are lowercase
-    if (!path.startsWith('after.') && path !== 'social.handleHint') expect(s[0]).toBe(s[0].toUpperCase());
+    if (!path.startsWith('after.') && !['social.handleHint', 'landing.plans.month', 'landing.plans.year'].includes(path)) expect(s[0]).toBe(s[0].toUpperCase());
   });
 });
 

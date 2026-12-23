@@ -1,4 +1,4 @@
-// M9a: Settings' plan edits, the exports and gain mode's easy adds, pure.
+// Settings' plan edits, the exports and gain mode's easy adds, pure.
 import { describe, expect, test } from 'vitest';
 import { moves, nextPlan, pacesFor, targetsOf } from '$core/replan';
 import { allJson, mealsCsv } from '$core/export';
@@ -12,7 +12,7 @@ const profile: Profile = { sex: 'male', birthYear: 2001, heightCm: 175, neat: 's
 const base: Plan = { effectiveFrom: '2026-11-11', goal: 'gain', ratePctPerWeek: 0.5, weightKg: 60, bmr: 1573.75, baseline: 1888.5, eeeByWeekday: [240, 0, 240, 0, 240, 240, 0], delta: 330, proteinG: 108, fatG: 66, flags: [], tdeeSource: 'measured', engineVersion: 1, source: 'onboarding' };
 const o = { weightKg: 62, sessions: [], year: 2026, from: '2026-11-12' };
 
-describe('a Settings plan edit (M9a)', () => {
+describe('a Settings plan edit', () => {
   test('a pace change keeps the baseline, measured too, and starts tomorrow', () => {
     const n = nextPlan(base, profile, { profile, goal: 'gain', rate: 0.25 }, o);
     expect(n).toMatchObject({ effectiveFrom: '2026-11-12', source: 'edit', tdeeSource: 'measured', baseline: 1888.5, weightKg: 60, ratePctPerWeek: 0.25 });

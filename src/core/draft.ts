@@ -1,4 +1,4 @@
-// Onboarding answers and what they become (SCREENS.md section 4, TECH-SPEC section 4). Pure: the flow keeps the
+// Onboarding answers and what they become (docs/ARCHITECTURE.md). Pure: the flow keeps the
 // draft in prefs so it survives the Google redirect, and actions.finishOnboarding writes what toRecords returns.
 import {
   defaultPace, guardrails, paceOptions, plan, V,
@@ -16,7 +16,7 @@ export type Screen =
   | 'welcome' | 'goal' | 'screening' | 'advice' | 'sex' | 'born' | 'young' | 'body' | 'goalWeight' | 'move' | 'days' | 'kind' | 'experience' | 'plan';
 
 /**
- * The two goals behind "Not what you're looking for?" (U1a), each an engine goal with one rule: Gain weight is the gain
+ * The two goals behind "Not what you're looking for?", each an engine goal with one rule: Gain weight is the gain
  * goal leading with the faster pace where it is offered; the in-between goal is a cut held at the gentle pace, the
  * smallest deficit, with the cut's protein (SCIENCE.md section 6).
  */
@@ -37,7 +37,7 @@ export type Draft = {
   neat?: Neat;
   /** training days a week; 0 is "Not yet" */
   days?: number;
-  /** "What do you train?" (O1) */
+  /** "What do you train?" */
   kind?: TrainKind;
   experience?: Experience;
   /** percent of body weight a week, chosen on Your plan among the paces offered */
@@ -49,7 +49,7 @@ export type Draft = {
   saved?: true;
 };
 
-export const fresh = (): Draft => ({ at: 'welcome', units: 'metric' }); // O2, the owner: metric first, whatever the region
+export const fresh = (): Draft => ({ at: 'welcome', units: 'metric' }); // metric first, whatever the region
 
 type Before = Omit<Draft, 'at'> & { at: Screen | 'train' | 'pace'; train?: { kind: 'custom'; days: number; type: string } | { kind: 'template'; id: string } | { kind: 'later' } };
 /** A draft saved before O1 (its training step and pace screen), in O1's terms: the answers kept, the screen moved on. */
@@ -105,7 +105,7 @@ export function route(d: Draft, year: number): Screen[] {
   r.push('sex', 'born');
   if (d.birthYear && ageOf(d, year) < V.minAge) return [...r, 'young'];
   r.push('body');
-  // R2, the owner: a goal weight as its own step when the goal is to change weight
+  // a goal weight as its own step when the goal is to change weight
   // unanswered counts as yes, so the step count can only shrink as answers come in
   if ((d.goal ?? 'gain') !== 'maintain' && !flagged(d)) r.push('goalWeight');
   r.push('move', 'days');
@@ -137,7 +137,7 @@ const SPREAD = [[], [0], [0, 3], [0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 3, 4], [0, 1
 
 /** Session defaults for "What do you train?": interface defaults from the onboarding research, not science. */
 const KIND_DEFAULTS = { strength: { minutes: 60, intensity: 'moderate' }, cardio: { minutes: 30, intensity: 'moderate' } } as const;
-/** The week an answer to "What do you train?" and n days make (O1): lifting or cardio each day, or both on every one of
+/** The week an answer to "What do you train?" and n days make: lifting or cardio each day, or both on every one of
  *  the n days, lifting first and cardio after it (the owner, 27 Nov: "4 days, both" reads as 4 days of each). */
 export function sessionsFor(kind: TrainKind, days: number): Session[] {
   const one = (weekday: number, type: 'strength' | 'cardio', key: string): Session => ({ key, weekday, name: t.train.types[type], type, ...KIND_DEFAULTS[type] });
@@ -183,8 +183,8 @@ export function inputOf(d: Draft, year: number): PlanInput {
 }
 
 /**
- * "Your number so far" (O1): the breakdown's rows the answers have reached, on a maintenance plan so the goal comes last,
- * as the same rounded parts the breakdown shows. Null until screening and the body are answered (PRD section 7).
+ * "Your number so far": the breakdown's rows the answers have reached, on a maintenance plan so the goal comes last,
+ * as the same rounded parts the breakdown shows. Null until screening and the body are answered.
  */
 export function soFar(d: Draft, year: number) {
   if (!d.screening || !d.sex || !d.birthYear || !d.heightCm || !d.weightKg) return null;
@@ -196,7 +196,7 @@ export function soFar(d: Draft, year: number) {
   return { row: 'training' as const, value: p.bmr + p.movement + p.training, added: p.training };
 }
 
-/** The lowest goal weight offered: BMI 18.5 at this height (PRD section 7), and never under what the field accepts. */
+/** The lowest goal weight offered: BMI 18.5 at this height, and never under what the field accepts. */
 export const minGoalWeightKg = (d: Draft) => Math.max(guardrails({ age: 0, heightCm: d.heightCm ?? 0, weightKg: d.weightKg ?? 0 }).minGoalWeightKg, LIMITS.weightKg[0]);
 /** The goal weight, unless a later change of height put it below the minimum. */
 export const goalWeightOf = (d: Draft) => (d.goalWeightKg && d.goalWeightKg >= minGoalWeightKg(d) ? d.goalWeightKg : undefined);

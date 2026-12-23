@@ -1,4 +1,4 @@
-// The one interface both backends implement (TECH-SPEC section 5). The sync engine and the actions only see this.
+// The one interface both backends implement (docs/ARCHITECTURE.md). The sync engine and the actions only see this.
 import type { Product, Program, Rec } from '$core/records.ts';
 
 export type User = { userId: string; email?: string };
@@ -10,7 +10,7 @@ export type Friend = Person & { status: 'friend' | 'incoming' | 'outgoing' };
 /** A map box in degrees. A west edge east of the east edge crosses the 180th meridian. */
 export type Box = { south: number; west: number; north: number; east: number };
 /** A meal on the food map (F17) as its owner and their friends see it: its own nutrition, never a day's total, a target
- * or a weight (PRD section 7). takenAt is ISO, photo a storage path for `photo()`. */
+ * or a weight. takenAt is ISO, photo a storage path for `photo()`. */
 export type SharedMeal = { owner: string; mealId: string; lat: number; lng: number; takenAt: string; title: string; kcal: number; protein: number; carbs: number; fat: number; photo: string | null };
 /** At most this many people per search and meals per map box. */
 export const SEARCH_MAX = 20;
@@ -31,7 +31,7 @@ export interface Backend {
   pull(cursor: string | null): Promise<{ records: Rec[]; cursor: string }>;
   putThumb(mealId: string, blob: Blob): Promise<void>;
   getThumb(mealId: string): Promise<Blob | null>;
-  /** a deleted meal's thumbnail or a replaced profile photo (M9a); deleting one that is gone succeeds */
+  /** a deleted meal's thumbnail or a replaced profile photo; deleting one that is gone succeeds */
   dropThumb(mealId: string): Promise<void>;
   accessToken(): Promise<string | null>; // for /api calls
   /**

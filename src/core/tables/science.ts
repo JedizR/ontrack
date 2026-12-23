@@ -1,4 +1,4 @@
-// The science screen (SCREENS.md, Settings): every constant in C, grouped as constants.ts and docs/SCIENCE.md are, in
+// The science screen (Settings): every constant in C, grouped as constants.ts and docs/SCIENCE.md are, in
 // display order. Headings and plain names are in t.science; citations in SOURCES. tests/unit/science.test.ts checks
 // that every key appears once.
 import type { C } from '../engine';

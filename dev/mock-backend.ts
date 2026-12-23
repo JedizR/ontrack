@@ -18,7 +18,7 @@ import { fixture, isFixture, mockProvider } from '../server/vision/mock.ts';
 import { mockCoach } from '../server/coach/mock.ts';
 import { isOutcome, seedRecords } from './seed.ts';
 import { lastWeek, today } from '../src/core/dates.ts';
-// Open Food Facts answers for the scanner (B1), as read on 12 November 2026 (open data under the ODbL); one is made up
+// Open Food Facts answers for the scanner, as read on 12 November 2026 (open data under the ODbL); one is made up
 import mama from '../tests/fixtures/off/8850987101021.json' with { type: 'json' };
 import dutchMill from '../tests/fixtures/off/8851717040016.json' with { type: 'json' };
 import whey from '../tests/fixtures/off/0748927028669.json' with { type: 'json' };
@@ -36,7 +36,7 @@ type Row = { userId: string; rec: Rec; ts: number };
 type Published = { profiles: Map<string, Person & { showProgram: boolean }>; programs: Map<string, unknown>; shared: Map<string, SharedMeal>; friends: Map<string, { requester: string; addressee: string; accepted: boolean; yesAt?: number }>; /** 0008_shared_weeks.sql */ weeks: Map<string, string[]> };
 /** vision: the fixture every analysis returns until cleared; ai: analyses per user and day, aiFrom where a count starts.
  * thumbs are keyed by storage path, `<userId>/<name>.jpg` */
-/** billing (R5): each user's plan; `pro` is the plan of a user with none yet (tests seed Pro, the dev server starts free) */
+/** billing: each user's plan; `pro` is the plan of a user with none yet (tests seed Pro, the dev server starts free) */
 type Space = Published & { demo: boolean; epoch: number; rows: Map<string, Row>; thumbs: Map<string, ArrayBuffer>; lastTs: number; vision: string | null; ai: Map<string, number>; aiFrom: number; billing: Map<string, Billing>; pro: boolean; barcodes: Map<string, unknown> };
 type Token = { u: string; e: string; ep: number; s: string };
 
@@ -74,7 +74,7 @@ const publishable = (r: Rec) =>
 const round = (n: number, places: number) => Math.round(n * 10 ** places) / 10 ** places;
 
 const planOf = (space: Space, userId: string): Billing => space.billing.get(userId) ?? (space.pro ? { tier: 'pro' } : FREE);
-/** Stripe in memory (R5): Checkout comes straight back paid, as the 0 THB preview does, into the trial. Only the calls server/handlers/billing.ts makes. */
+/** Stripe in memory: Checkout comes straight back paid, as the 0 THB preview does, into the trial. Only the calls server/handlers/billing.ts makes. */
 function fakeStripe(space: Space, userId: string): StripeCall {
   const sub = (interval: string, cancel = false) => ({
     id: `sub_mock_${userId}`, status: 'trialing', customer: `cus_mock_${userId}`, cancel_at_period_end: cancel,
@@ -204,7 +204,7 @@ export function createMockServer() {
       return json(200, { ok: true });
     }
     if (path === '/plan') {
-      // tests: { pro } sets the plan of every user in the space without one of their own (R5)
+      // tests: { pro } sets the plan of every user in the space without one of their own
       const b = await body(planBody);
       if (!b.success) return fail(400, 'bad_request');
       space.pro = b.data.pro;

@@ -174,7 +174,7 @@ export class Store {
     this.#blobq = this.#blobq.filter((id) => id !== mealId);
     if (this.#idb) await set('blobq', [...this.#blobq], this.#idb);
   }
-  // M9a: thumbnails to delete here and on the server (a deleted meal's, a replaced profile photo), kept with when they
+  // thumbnails to delete here and on the server (a deleted meal's, a replaced profile photo), kept with when they
   // were asked so a sync round sends them once Undo has had its time, and only if nothing uses them again
   async dropThumb(mealId: string) {
     if (!this.#idb) return;

@@ -25,7 +25,7 @@ export type PlanInput = {
   maintainOnly?: boolean;
 };
 
-/** The numbers a stored plan carries (TECH-SPEC Plan, without dates and provenance). */
+/** The numbers a stored plan carries (docs/ARCHITECTURE.md Plan, without dates and provenance). */
 export type PlanNumbers = {
   goal: Goal;
   ratePctPerWeek: number;

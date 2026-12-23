@@ -39,7 +39,7 @@
   <Row title={l.label} value={signed(l.value, i === 0)} unit={t.after.kcal} onclick={() => (opened = opened === l.key ? null : l.key)} testid="line-{l.key}">
     <!-- one line closed (the first source), every citation and its status open -->
     {#snippet caption()}
-      <!-- U2: the citations open in place of the short source, each growing or shrinking, so the row eases to its new height -->
+      <!-- the citations open in place of the short source, each growing or shrinking, so the row eases to its new height -->
       {#if opened === l.key}
         <span class="block" in:collapse out:collapse={{ leave: true }}>
           {#each l.basis as b (b.source)}<span class="block pt-1">{SOURCES[b.source]?.cite}</span>{/each}

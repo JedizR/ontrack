@@ -1,4 +1,4 @@
-// Library and template validity (TECH-SPEC section 10).
+// Library and template validity (docs/ARCHITECTURE.md).
 import { describe, expect, test } from 'vitest';
 import { analyseProgram, MUSCLES, type Experience, type Goal } from '$core/engine';
 import { EXERCISES, LIBRARY } from '$core/tables/exercises';
@@ -26,7 +26,7 @@ describe('exercise library', () => {
 });
 
 describe('templates', () => {
-  test('the four programs named in the PRD and two that mix strength and cardio (F20)', () => {
+  test('the four programs and two that mix strength and cardio', () => {
     expect(TEMPLATES.map((t) => t.name)).toEqual([
       'Full body 3 days', 'Upper lower 4 days', 'Push pull legs 6 days', 'Minimal 2 days',
       'Full body and cardio 3 days', 'Upper lower and cardio 5 days',

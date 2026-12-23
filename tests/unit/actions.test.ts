@@ -142,7 +142,7 @@ test('supplements: two scoops with milk become the day\'s items; the last amount
   expect(entry.data).toMatchObject({ date: '2026-11-12', title: 'Whey', items: [{ kcal: 240, protein: 48, scoops: 2, supplementId: id }, { foodId: 'milk-whole', grams: 300, kcal: 183 }] });
   expect(db.get('supplement', id)).toMatchObject({ lastScoops: 2, lastMix: { foodId: 'milk-whole', grams: 300 } });
 
-  // corrected later: the same day at the time given (M9a), water now, from the current label; the next start stays the
+  // corrected later: the same day at the time given, water now, from the current label; the next start stays the
   // last logged
   saveSupplement({ ...db.get('supplement', id)!, perScoop: { ...whey.perScoop, kcal: 130 } }, id);
   const back = logSupplement(id, 1, null, '2026-11-20', '2026-11-12T01:15:00.000Z', entry.id)!;
@@ -165,7 +165,7 @@ test('supplements: two scoops with milk become the day\'s items; the last amount
   expect(() => saveSupplement({ ...whey, lastScoops: 0 })).toThrow();
 });
 
-test('products (B1): the saved one first, then Open Food Facts; logging keeps it with the amount, and undo puts it back', async () => {
+test('products: the saved one first, then Open Food Facts; logging keeps it with the amount, and undo puts it back', async () => {
   const off = readFileSync('tests/fixtures/off/8850987101021.json', 'utf8');
   const fetch = vi.fn(async (url: string) => (url.includes('8850987101021') ? new Response(off) : url.includes('8851234567898') ? new Response(readFileSync('tests/fixtures/off/8851234567898.json', 'utf8')) : url.includes('0000000000000') ? new Response('', { status: 503 }) : new Response('{"status":0}', { status: 404 })));
   vi.stubGlobal('fetch', fetch);
@@ -202,7 +202,7 @@ test('products (B1): the saved one first, then Open Food Facts; logging keeps it
   }
 });
 
-test('products (B1): a label confirmed is kept under its barcode and found offline', async () => {
+test('products: a label confirmed is kept under its barcode and found offline', async () => {
   const p: Product = { name: 'Rice crackers', source: 'label', unit: 'g', per100: { kcal: 480, protein: 8, carbs: 72, fat: 18 }, servingG: 25, packG: 50 };
   saveProduct(p, '8850999220017');
   vi.stubGlobal('navigator', { onLine: false });
@@ -296,7 +296,7 @@ test('social (S1): the profile saves through the store with its handle checked o
     expect(await saveSocial({ handle: 'nan_t', name: 'Nan T', showProgram: false }, null)).toBe('offline');
     expect(await saveSocial({ handle: 'nan_eats', name: 'Nan T', showProgram: false }, null)).toBe('ok');
     expect(db.get('social', 'social')).toEqual({ handle: 'nan_eats', name: 'Nan T' });
-    expect(db.dropQueue().map((d) => d.id)).toContain(mine.photo); // the removed picture leaves storage (M9a)
+    expect(db.dropQueue().map((d) => d.id)).toContain(mine.photo); // the removed picture leaves storage
     expect(await listFriends()).toEqual({ ok: false, error: 'offline' });
   } finally {
     vi.unstubAllGlobals();
@@ -318,7 +318,7 @@ test('social (S1): the profile saves through the store with its handle checked o
   expect(db.live('meal').find((r) => r.data.title === 'Described')?.data.share).toBeUndefined();
 });
 
-test('a deleted meal\'s thumbnail leaves the phone and storage once Undo has had its time; an undone delete keeps it (M9a)', async () => {
+test('a deleted meal\'s thumbnail leaves the phone and storage once Undo has had its time; an undone delete keeps it', async () => {
   const server = createMockServer();
   const b = createMockBackend({ base: 'http://mock', fetch: (u, i) => server(new Request(u, i)), space: 'actions-drop' });
   await b.auth.sendEmailCode('drop@example.com');
@@ -365,7 +365,7 @@ test('a plain Done keeps the sets logged that day, and Skipped clears them', () 
   expect(db.get('slog', id)?.workout).toBeUndefined();
 });
 
-test("a program change also reaches a plan already waiting for a later day, keeping that plan's own numbers (R2)", () => {
+test("a program change also reaches a plan already waiting for a later day, keeping that plan's own numbers", () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2026, 10, 17, 10)); // Tuesday 17 November, local
   const sessions: Session[] = [0, 2, 4].map((weekday, i) => ({ key: `w${i}`, weekday, name: 'Strength', type: 'strength', minutes: 60, intensity: 'moderate' }));

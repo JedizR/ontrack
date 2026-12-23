@@ -1,4 +1,4 @@
-// The prompt's size and claims, and the schema's shape (R5, docs/AI-THAI.md).
+// The prompt's size and claims, and the schema's shape (R5, docs/FOOD-AI.md).
 import { describe, expect, test } from 'vitest';
 import foods from '$core/tables/foods.json';
 import { CATALOG, FAMILY_LINES, SYSTEM_PROMPT } from '../../server/vision/prompt';

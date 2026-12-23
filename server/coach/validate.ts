@@ -33,7 +33,7 @@ export function slotProblem(s: string, slots: ReadonlySet<string>, digits = fals
 }
 
 /**
- * Ask's plain numbers (R8) are for general facts only: never a calorie amount to aim for, and never one of the user's own
+ * Ask's plain numbers are for general facts only: never a calorie amount to aim for, and never one of the user's own
  * numbers copied out of its slot (two or more digits, so "2 eggs" is fine). Null when the line is fine.
  */
 export function askNumberProblem(s: string, facts: CoachRequest['facts']) {

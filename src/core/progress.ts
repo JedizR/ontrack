@@ -1,4 +1,4 @@
-// Progress and the weekly check-in, from the stored records (SCREENS.md sections 9 and 10, SCIENCE.md section 10):
+// Progress and the weekly check-in, from the stored records (SCIENCE.md section 10):
 // each day's numbers as Today shows them, weeks of them, the weight trend, and the check-in's input. Pure: callers
 // pass the records in, so the same code runs on the store, the seeder and the tests.
 import {
@@ -43,7 +43,7 @@ export type DayStats = {
   sessions: Planned[];
 };
 /**
- * Progress's training card (PRD F20) for a week, from the done and skipped marks: sessions planned, done and skipped;
+ * Progress's training card for a week, from the done and skipped marks: sessions planned, done and skipped;
  * strength sessions done (against `V.strengthSessions`); moderate-equivalent cardio minutes done, against the WHO range.
  */
 export type TrainingStats = { planned: number; done: number; skipped: number; strength: number; cardioMinutes: number; cardioBand: AerobicBand };
@@ -138,7 +138,7 @@ export function account(r: Records) {
 
   /**
    * The check-in on `date`. A program change or a Settings edit made that day waits in tomorrow's plan; a raise or a
-   * lower keeps its exercise energy, goal and pace (M9a), so accepting never undoes either.
+   * lower keeps its exercise energy, goal and pace, so accepting never undoes either.
    */
   function checkinOn(date: string): CheckinResult | null {
     const input = checkinInput(date);

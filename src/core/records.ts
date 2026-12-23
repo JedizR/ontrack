@@ -1,4 +1,4 @@
-// Record types and their zod schemas (TECH-SPEC section 3). Used by the app, the mock backend and the tests.
+// Record types and their zod schemas (docs/ARCHITECTURE.md). Used by the app, the mock backend and the tests.
 // Weekdays are 0 for Monday to 6 for Sunday. Dates are YYYY-MM-DD strings in the device's calendar.
 // zod/mini: the same schemas at a fraction of the bundle, because actions.ts ships in the first chunk
 import * as z from 'zod/mini';
@@ -50,7 +50,7 @@ export const sessionSchema = z.object({
   type: z.enum(['strength', 'circuit', 'cardio', 'sport', 'mobility', 'walk']),
   minutes: int(1, 600),
   intensity: z.enum(['light', 'moderate', 'hard']),
-  /** R2: a cardio session's machine and settings, as the user runs it (speed km/h, incline percent, level) */
+  /** a cardio session's machine and settings, as the user runs it (speed km/h, incline percent, level) */
   setup: z.optional(z.object({
     machine: z.enum(['treadmill', 'bike', 'elliptical', 'rower', 'stairs', 'outdoor']),
     speedKmh: z.optional(z.number().check(z.minimum(0), z.maximum(40))),
@@ -95,14 +95,14 @@ export const mealItemSchema = z.object({
   carbs: grams,
   fat: grams,
   /** yours: the user's own numbers for this food (F15). off: Open Food Facts, label: read from a pack's label and
-   * confirmed (B1, F22). typical: a supplement still on the table's typical values (B1) */
+   * confirmed. typical: a supplement still on the table's typical values */
   source: z.enum(['db', 'estimate', 'manual', 'yours', 'off', 'label', 'typical']),
   foodId: z.optional(str(0, 80)),
   confidence: z.optional(z.enum(['high', 'medium', 'low'])),
-  /** a logged supplement (N2, F21): the supplement it came from and how many scoops */
+  /** a logged supplement: the supplement it came from and how many scoops */
   supplementId: z.optional(str(1, 80)),
   scoops: z.optional(num(0.5, 10)),
-  /** a scanned product (B1, F22): its barcode, the product's id */
+  /** a scanned product: its barcode, the product's id */
   barcode: z.optional(str(8, 14)),
 });
 
@@ -136,7 +136,7 @@ export const workoutSchema = z.object({
   effort: z.optional(int(1, 10)),
   lifts: z.array(z.object({ exerciseId: str(1, 80), sets: z.array(z.object({ kg: num(0, 1000), reps: int(0, 200) })).check(z.maxLength(30)) })).check(z.maxLength(20)),
 });
-/** R5: `extra` is an activity added on a rest day for that day only (the program does not change); it is always done. */
+/** `extra` is an activity added on a rest day for that day only (the program does not change); it is always done. */
 export const sessionLogSchema = z.object({ date, sessionKey: str(1, 20), status: z.enum(['done', 'skipped']), workout: z.optional(workoutSchema), extra: z.optional(sessionSchema) });
 
 export const checkinSchema = z.object({
@@ -165,7 +165,7 @@ export const foodSchema = z.object({
   per100: z.object({ kcal: num(0, 1000), protein: num(0, 100), carbs: num(0, 100), fat: num(0, 100) }),
 });
 
-/** A supplement set up from its tub's label (N2, F21). `scoopG` 0 means the scoop's weight is not known. `lastMix` is the
+/** A supplement set up from its tub's label. `scoopG` 0 means the scoop's weight is not known. `lastMix` is the
  * milk it was last mixed with, from the food table; none means water. */
 export const supplementSchema = z.object({
   name: str(1, 60),
@@ -174,11 +174,11 @@ export const supplementSchema = z.object({
   perScoop: z.object({ kcal: num(0, 2000), protein: num(0, 1000), carbs: num(0, 1000), fat: num(0, 1000) }),
   lastScoops: num(0.5, 10),
   lastMix: z.optional(z.object({ foodId: str(1, 80), grams: num(1, 1000) })),
-  /** still on the food table's typical values, not the tub's (B1): labelled Typical until set from the tub */
+  /** still on the food table's typical values, not the tub's: labelled Typical until set from the tub */
   typical: z.optional(z.literal(true)),
 });
 
-/** A packaged food by its barcode (B1, F22), kept once the user logs it or confirms its label, so the next scan is
+/** A packaged food by its barcode, kept once the user logs it or confirms its label, so the next scan is
  * instant and works offline. id: the barcode as 13 digits (UPC-A with a leading 0) or 8 (EAN-8). Values per 100 g, or
  * per 100 ml for a product measured in ml. off: from Open Food Facts; label: read from the pack's label and confirmed;
  * yours: typed or changed by the user. `lastG` is where the amount starts next time. Amounts stop at a meal item's

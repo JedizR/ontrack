@@ -1,13 +1,13 @@
 // What the vision model returns: one schema validates the reply and, as JSON Schema, constrains it.
 import * as z from 'zod/mini';
 
-/** A Thai dish's main protein (docs/AI-THAI.md); `none` for anything that is not a Thai dish. */
+/** A Thai dish's main protein (docs/FOOD-AI.md); `none` for anything that is not a Thai dish. */
 export const PROTEINS = ['pork', 'minced pork', 'crispy pork', 'chicken', 'beef', 'duck', 'shrimp', 'squid', 'seafood', 'fish', 'tofu', 'egg', 'none'] as const;
 /** What comes on the plate with a Thai dish. */
 export const EXTRAS = ['rice', 'fried egg'] as const;
 
 const n = z.number();
-// R5: `scene` comes before `items` so the model reasons about scale before it writes grams. The fields below marked
+// `scene` comes before `items` so the model reasons about scale before it writes grams. The fields below marked
 // "asked for" are optional here (an older reply, a fixture, a replay lacks them) and required in the JSON Schema.
 export const modelOutput = z.object({
   is_food: z.boolean(),

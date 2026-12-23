@@ -1,4 +1,4 @@
-// R2: what the coach is told, as facts. Each is a slot id with its label and its value already formatted for the screen
+// what the coach is told, as facts. Each is a slot id with its label and its value already formatted for the screen
 // ("2,310 kcal", "+0.3 kg"); the model reads them and writes `{{id}}` where a number goes, and the app fills it from the
 // same value (src/lib/coach.ts). Pure: the callers pass in what Progress, the check-in and the finished session already
 // compute. A number that is not known is left out, so the coach never talks about it.

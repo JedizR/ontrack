@@ -1,4 +1,4 @@
-// The four starting programs named in PRD F7 and two that mix strength and cardio (F20). Each lands inside the bands of
+// The four starting programs and two that mix strength and cardio. Each lands inside the bands of
 // docs/SCIENCE.md section 11 for every muscle (tests/unit/data.test.ts checks). Weekday 0 is Monday.
 import type { Experience, Goal, Intensity } from '../engine';
 import type { Session } from '../records';

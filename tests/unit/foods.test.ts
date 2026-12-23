@@ -233,7 +233,7 @@ describe('search', () => {
     expect(searchFoods([food('Khao tom mat', ['ข้าวต้มมัด']), food('Plain rice soup', ['ข้าวต้ม'])], 'ข้าวต้ม').map((f) => f.name)).toEqual(['Plain rice soup', 'Khao tom mat']);
     expect(searchFoods(list, '  ')).toEqual([]);
   });
-  test('a phone that reads Thai (O1) puts Thai dishes first among equal matches, never above a better match', () => {
+  test('a phone that reads Thai puts Thai dishes first among equal matches, never above a better match', () => {
     const thai = (name: string, aliases: string[] = []): Food => ({ ...food(name, aliases), tags: ['thai'] });
     const mixed = [food('Fried rice'), thai('Khao pad sapparot', ['pineapple fried rice']), food('Rice'), thai('Rice soup')];
     expect(searchFoods(mixed, 'rice').map((f) => f.name)).toEqual(['Rice', 'Rice soup', 'Fried rice', 'Khao pad sapparot']);
@@ -260,7 +260,7 @@ describe('search', () => {
     expect(top('ข้าวมันไก่')).toBe('Khao man kai');
     expect(top('ผัดกะเพรา')).toMatch(/kra pao/i);
     expect(top('กะเพรา')).toBe('Basil');
-    // N3: dishes from the Thai FCD
+    // dishes from the Thai FCD
     expect(top('ข้าวซอย')).toBe('Khao soi with chicken');
     expect(top('ส้มตำ')).toBe('Som tam');
     expect(top('khao kha moo')).toBe('Khao kha moo');
@@ -273,7 +273,7 @@ describe('search', () => {
 
 test('a portion becomes a database item with whole kcal and macros to one decimal', () => {
   const rice = (FOODS as Food[]).find((f) => f.id === 'rice-white')!;
-  // INMU's cooked rice (N3): 136 kcal, 2.28 g protein, 31.1 g carbohydrate, 0.24 g fat in 100 g
+  // INMU's cooked rice: 136 kcal, 2.28 g protein, 31.1 g carbohydrate, 0.24 g fat in 100 g
   expect(itemFor(rice, 158)).toEqual({ name: 'White rice', grams: 158, kcal: 215, protein: 3.6, carbs: 49.1, fat: 0.4, source: 'db', foodId: 'rice-white' });
 });
 

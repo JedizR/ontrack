@@ -53,7 +53,7 @@ Deletes shared meals, shared programs, the profile, stored photos, records, then
 
 ## The AI pipelines
 
-**Vision.** Prompt (`vision/prompt.ts`: rules, Thai dish families, the food catalog) plus the photo or words, answered in a JSON schema (`vision/schema.ts`). The reply is validated, then `vision/resolve.ts` takes nutrition per 100 g from the food table wherever an item matches (`vision/thai.ts`, `docs/AI-THAI.md`), else the model's estimate, clamped and checked against Atwater. At most 12 items. The model names food and estimates grams; it never sets a target.
+**Vision.** Prompt (`vision/prompt.ts`: rules, Thai dish families, the food catalog) plus the photo or words, answered in a JSON schema (`vision/schema.ts`). The reply is validated, then `vision/resolve.ts` takes nutrition per 100 g from the food table wherever an item matches (`vision/thai.ts`, `docs/FOOD-AI.md`), else the model's estimate, clamped and checked against Atwater. At most 12 items. The model names food and estimates grams; it never sets a target.
 
 **Coach.** The model never writes a digit (Ask may, for general facts): a number is `{{id}}` of a fact the app sent, and `coach/validate.ts` refuses anything else and sanitises the words. A program reply is clamped to the exercise library and sane sets, reps and minutes (`coach/program.ts`).
 

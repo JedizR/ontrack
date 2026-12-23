@@ -1,6 +1,6 @@
 name: ci
 # Quick on every pull request and push to main: the same checks as `pnpm verify`, plus the end to end
-# files the pull request changed. Full (every end to end test, screenshots, stress) only on a release tag (v1 and later),
+# files the pull request changed. Full (every end to end test, the layout checks and the production build) only on a release tag (v1 and later),
 # a pull request labelled `full-ci`, or a manual run. Docs-only changes skip CI (docs/SOURCES.md is
 # read by a unit test, so it still counts).
 on:
@@ -85,13 +85,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps webkit chromium
       - run: pnpm exec playwright test --shard=${{ matrix.shard }}/3
-      - name: offline pass against a production build (M9b)
+      - name: offline, updating and speed against a production build
         if: matrix.shard == 1
         run: |
           pnpm build
           pnpm vite preview --port 5297 --strictPort &
           sleep 3
-          E2E_BASE_URL=http://localhost:5297 pnpm exec playwright test --project=offline
+          E2E_BASE_URL=http://localhost:5297 pnpm exec playwright test --project=pwa
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

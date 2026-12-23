@@ -1,4 +1,4 @@
-// Today's numbers (SCREENS.md section 6, F3, F6, F8) and the date helpers behind them.
+// Today's numbers and the date helpers behind them.
 import { describe, expect, test } from 'vitest';
 import { dayView, mealSource, planFor, recentFoods, recentMeals, weighInDue } from '$core/day';
 import { addDays, atTime, dayTitle, dayTitleShort, daysBetween, lastWeek, timeOf, weekdayOf } from '$core/dates';
@@ -23,7 +23,7 @@ describe('dayView', () => {
     expect(v.training).toBe(true);
     expect(v.sessions.map((s) => s.status)).toEqual([undefined]);
   });
-  test('an activity added on a rest day (R5) adds its energy to that day only, done, and makes it a training day', () => {
+  test('an activity added on a rest day adds its energy to that day only, done, and makes it a training day', () => {
     const THU = '2026-11-12';
     const walk: Session = { key: 'xa', weekday: 3, name: 'Walk', type: 'walk', minutes: 60, intensity: 'moderate' };
     const logs = [{ date: THU, sessionKey: 'xa', status: 'done' as const, extra: walk }];
@@ -94,6 +94,6 @@ describe('dates', () => {
   test('a clock time round trips through a local day', () => {
     expect(timeOf(atTime(WED, '08:10'))).toBe('08:10');
     expect(dayTitle('2026-11-09')).toBe('Monday, Nov 9');
-    expect(dayTitleShort('2026-11-09')).toBe('Mon, Nov 9'); // the big title on Today (R1)
+    expect(dayTitleShort('2026-11-09')).toBe('Mon, Nov 9'); // the big title on Today
   });
 });

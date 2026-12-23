@@ -1,4 +1,4 @@
-// R7, the owner: speech in Thai, English or both for the Describe field. The browser's own recognition knows one
+// speech in Thai, English or both for the Describe field. The browser's own recognition knows one
 // language at a time (English only, before), so the phone records a short clip and the server has it written down.
 import { MAX_VOICE_SECONDS, VOICE_RATE } from '$core/analysis';
 

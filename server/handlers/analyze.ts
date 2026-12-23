@@ -14,7 +14,7 @@ export type Deps = {
   caller(request: Request): Promise<{ id: string; billing?: Billing } | null>;
   bump(userId: string, day: string, limit: number): Promise<Usage>;
   provider(): Promise<VisionProvider>;
-  /** a day's analyses on Pro (fair use), and on the free plan (R5) */
+  /** a day's analyses on Pro (fair use), and on the free plan */
   limit: number;
   freeLimit: number;
   cap: number;
@@ -45,7 +45,7 @@ export async function analyze(request: Request, deps: Deps = liveDeps()): Promis
   if (image && !(image[0] === 0xff && image[1] === 0xd8)) return fail('bad_request'); // not a JPEG
 
   // the server's UTC day, so a phone cannot pick dates to multiply its quota (it resets at 07:00 in Thailand)
-  // R5: the plan sets the day's limit; the count is the same either way, so upgrading mid-day frees the rest at once
+  // the plan sets the day's limit; the count is the same either way, so upgrading mid-day frees the rest at once
   const pro = isPro(user.billing);
   const limit = pro ? deps.limit : deps.freeLimit;
   // the provider loads while the quota is counted

@@ -1,4 +1,4 @@
-// Background sync, ported from watermelon onto the Backend interface (TECH-SPEC section 5). Never blocks the UI:
+// Background sync, ported from watermelon onto the Backend interface (docs/ARCHITECTURE.md). Never blocks the UI:
 // push the outbox in batches, pull since the cursor, upload waiting thumbnails. Debounced, backed off, and silent
 // unless something needs the user.
 import { db as defaultStore, type Store } from './store.svelte';
@@ -108,7 +108,7 @@ export class Sync {
         if (blob) await backend.putThumb(mealId, blob).catch((e) => { if (!refused(e)) throw e; console.error('thumbnail refused', mealId); });
         await store.thumbSent(mealId);
       }
-      // M9a: thumbnails nothing uses any more leave storage once Undo has had its time; one used again stays
+      // thumbnails nothing uses any more leave storage once Undo has had its time; one used again stays
       let later = false;
       for (const d of store.dropQueue()) {
         const used = store.thumbUsed(d.id);

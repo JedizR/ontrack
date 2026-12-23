@@ -1,4 +1,4 @@
-// Per-device state, not synced: theme, text size, last tab, the last signed in user, the onboarding draft, the plans sheet due after onboarding, a dismissed program suggestion, and (M9a) the
+// Per-device state, not synced: theme, text size, last tab, the last signed in user, the onboarding draft, the plans sheet due after onboarding, a dismissed program suggestion, and the
 // reminder cards, Thai dishes first, and whether Train asked the lifting experience.
 import { thaiByLanguage } from '$core/tables/foods';
 import type { Draft } from '$core/draft';
@@ -38,19 +38,19 @@ class Prefs {
   set lastUser(v: string | null) { this.#s.lastUser = v; this.#save(); }
   get lastEmail() { return this.#s.lastEmail; }
   set lastEmail(v: string | null) { this.#s.lastEmail = v; this.#save(); }
-  /** onboarding answers before sign in, kept here so they survive the Google redirect (TECH-SPEC section 4) */
+  /** onboarding answers before sign in, kept here so they survive the Google redirect (docs/ARCHITECTURE.md) */
   get draft() { return this.#s.draft; }
   set draft(v: Draft | null) { this.#s.draft = v; this.#save(); }
-  /** R5: this phone just saved a new plan, so the plans sheet shows once (the owner: the paywall after Save the plan) */
+  /** this phone just saved a new plan, so the plans sheet shows once (the owner: the paywall after Save the plan) */
   get paywallDue() { return this.#s.paywallDue; }
   set paywallDue(v: boolean) { this.#s.paywallDue = v; this.#save(); }
-  /** "Not now" on Train's suggested program (O1) */
+  /** "Not now" on Train's suggested program */
   get suggestOff() { return this.#s.suggestOff; }
   set suggestOff(v: boolean) { this.#s.suggestOff = v; this.#save(); }
   /** the badges this phone has already celebrated; null before the first look */
   get badges() { return this.#s.badges; }
   set badges(v: ('photo' | number)[] | null) { this.#s.badges = v; this.#save(); }
-  /** the one sentence about location was shown before the first location prompt (S1b, F17) */
+  /** the one sentence about location was shown before the first location prompt */
   get locationOk() { return this.#s.locationOk; }
   set locationOk(v: boolean) { this.#s.locationOk = v; this.#save(); }
   /** the reminder cards (F23): set one field at a time, `prefs.remind = { ...prefs.remind, meal: false }` */
@@ -59,8 +59,8 @@ class Prefs {
   /** Thai dishes first in search: null follows the phone's languages */
   get thai() { return this.#s.thai; }
   set thai(v: boolean | null) { this.#s.thai = v; this.#save(); }
-  /** Train asked the lifting experience in context (M9a), once per phone and account */
-  /** R6: the first-week guide hidden on this phone, for this account (cleared on sign out) */
+  /** Train asked the lifting experience in context, once per phone and account */
+  /** the first-week guide hidden on this phone, for this account (cleared on sign out) */
   get guideHidden() { return this.#s.guideHidden; }
   set guideHidden(v: boolean) { this.#s.guideHidden = v; this.#save(); }
   get liftAsked() { return this.#s.liftAsked; }
@@ -101,11 +101,11 @@ export function applyTheme() {
   paintTop();
 }
 
-// U1b: the status bar continues the colour at the top of the screen (the owner, feedback 1): the canvas, or the landing
+// the status bar continues the colour at the top of the screen (the owner, feedback 1): the canvas, or the landing
 // hero's sky. theme-color for Safari up to 18, and the page's background for Safari 26, which samples it instead. L3: the
 // body's as well as the root's, since Safari blends the body's background over the root's and the body's canvas showed
 // as the owner's white bar
-// L4: or a function giving the colour, for the landing page, whose colour follows the section at the top of the screen
+// or a function giving the colour, for the landing page, whose colour follows the section at the top of the screen
 let top: string | (() => string) = '--canvas';
 export function topColour(token: string | (() => string) = '--canvas') {
   top = token;

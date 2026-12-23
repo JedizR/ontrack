@@ -1,4 +1,4 @@
-// TECH-SPEC section 5, checked against every Backend: the mock always, Supabase when SUPABASE_TEST_EMAIL is set
+// docs/ARCHITECTURE.md, checked against every Backend: the mock always, Supabase when SUPABASE_TEST_EMAIL is set
 // (with SUPABASE_URL, SUPABASE_SECRET_KEY and VITE_SUPABASE_PUBLISHABLE_KEY). Test users are made with the secret key
 // and removed at the end through the real DELETE /api/account handler. The social tests (S1) are the visibility suite:
 // a stranger cannot read, a friend can, a removed friend cannot, for rows and photos.
@@ -186,11 +186,11 @@ describe.each(harnesses)('sync conformance: $name', (h) => {
     const got = await a.getThumb('meal-1');
     expect([...new Uint8Array(await got!.arrayBuffer())]).toEqual([255, 216, 255, 1, 2, 3]);
     expect(await a.getThumb('never')).toBeNull();
-    // M9a: a deleted meal's thumbnail leaves storage; another user cannot delete it, and deleting one that is gone is fine
+    // a deleted meal's thumbnail leaves storage; another user cannot delete it, and deleting one that is gone is fine
     await z.dropThumb('meal-1');
     expect(await a.getThumb('meal-1')).not.toBeNull();
     await a.dropThumb('meal-1');
-    await h.renew?.(a); // Supabase's Storage CDN serves a download it cached for a token until that token changes (S1a)
+    await h.renew?.(a); // Supabase's Storage CDN serves a download it cached for a token until that token changes
     expect(await a.getThumb('meal-1')).toBeNull();
     await a.dropThumb('meal-1');
   });
@@ -235,7 +235,7 @@ describe.each(harnesses)('sync conformance: $name', (h) => {
     expect(await failKind(b.push([rec('x'.repeat(81), 1)]))).toBe('bad_request');
   });
 
-  // M9b: only /api/analyze, with the secret key, counts the daily quota; a signed in phone cannot raise or reset it
+  // only /api/analyze, with the secret key, counts the daily quota; a signed in phone cannot raise or reset it
   test.skipIf(!h.raw)('the AI quota is the server\'s alone: a client cannot bump, read or reset it', async () => {
     const b = await signIn('q');
     const sb = h.raw!(b);
