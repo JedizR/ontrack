@@ -1,7 +1,8 @@
 <!-- The day: how much, what was eaten, and what else counts. The meter is the mark, the meals are the colour, and at most
      one suggestion speaks at a time. Any day in the strip shows the same way. -->
 <script lang="ts" module>
-  let first = true; // the page comes in once, on the first paint of a session
+  import { snapped } from '$ui/snap';
+  let first = !snapped; // the page comes in once, on the first paint of a session
 </script>
 <script lang="ts">
   import { onMount } from 'svelte';

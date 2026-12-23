@@ -1,6 +1,7 @@
-// Local-first store, ported from watermelon: records in $state maps, mirrored to IndexedDB, with an outbox for sync.
-// One IndexedDB database per user (TECH-SPEC section 4). Only actions.ts writes; the sync engine merges and acks.
-import { clear, createStore, del, get, getMany, keys, set, setMany, type UseStore } from 'idb-keyval';
+// The store: every record in memory, mirrored to IndexedDB (one database a user), with an outbox for sync. Records are
+// plain objects and one counter a collection is what screens watch, so a read costs nothing however long the history.
+// Only actions.ts writes; the sync engine merges and acks. A record is never changed in place: put() a new one.
+import { clear, createStore, del, get, getMany, keys, promisifyRequest, set, setMany, type UseStore } from 'idb-keyval';
 import { COLLECTIONS, type Collection, type DataOf, type Rec } from '$core/records';
 import { MIGRATIONS, SCHEMA_VERSION } from './migrations';
 
@@ -14,7 +15,9 @@ const freshMeta = (): Meta => ({ schemaVersion: SCHEMA_VERSION, cursor: null, la
 export class Store {
   userId = $state<string | null>(null);
   ready = $state(false);
-  data = $state<Maps>(empty());
+  data: Maps = empty();
+  #rev = $state(Object.fromEntries(COLLECTIONS.map((c) => [c, 0])) as Record<Collection, number>);
+  #live: { [C in Collection]?: Rec<DataOf[C]>[] } = {};
   /** records changed here and not yet accepted by the server */
   pending = $state(0);
   meta: Meta = freshMeta();
@@ -34,9 +37,12 @@ export class Store {
     this.ready = false;
     const idb = createStore(`ontrack-${userId}`, 'kv');
     try { await navigator.storage?.persist?.(); } catch { /* best effort */ }
-    const recKeys = ((await keys(idb)) as string[]).filter((k) => k.startsWith('r:'));
-    const [meta, outbox, blobq, dropq, ...recs] = await getMany<unknown>(['meta', 'outbox', 'blobq', 'dropq', ...recKeys], idb);
-    const loaded = (recs as Rec[]).filter((r) => r && COLLECTIONS.includes(r.collection));
+    // every record in one request, not one each
+    const [[meta, outbox, blobq, dropq], recs] = await Promise.all([
+      getMany<unknown>(['meta', 'outbox', 'blobq', 'dropq'], idb),
+      idb('readonly', (s) => promisifyRequest<Rec[]>(s.getAll(IDBKeyRange.bound('r:', 'r;', false, true)))),
+    ]);
+    const loaded = recs.filter((r) => r && COLLECTIONS.includes(r.collection));
     this.meta = { ...freshMeta(), ...(meta as Meta | undefined) };
     const dirty = new Set<string>();
     while (this.meta.schemaVersion < SCHEMA_VERSION) {
@@ -54,18 +60,25 @@ export class Store {
     this.#blobq = (blobq as string[] | undefined) ?? [];
     this.#dropq = (dropq as { id: string; at: number }[] | undefined) ?? [];
     this.#dirty = dirty;
-    this.data = data;
+    this.#reset(data);
     this.pending = this.#outbox.size;
     this.userId = userId;
     await this.#flush();
     this.ready = true;
   }
 
-  /** Live (not deleted) records of a collection. */
+  #reset(data: Maps) {
+    this.data = data;
+    this.#live = {};
+    for (const c of COLLECTIONS) this.#rev[c]++;
+  }
+  /** Live (not deleted) records of a collection. The list is shared: sort a copy. */
   live<C extends Collection>(c: C): Rec<DataOf[C]>[] {
-    return Object.values(this.data[c]).filter((r) => !r.deleted);
+    void this.#rev[c];
+    return ((this.#live[c] as Rec<DataOf[C]>[] | undefined) ??= (this.#live as Record<Collection, unknown>)[c] = Object.values(this.data[c]).filter((r) => !r.deleted));
   }
   get<C extends Collection>(c: C, id: string): DataOf[C] | undefined {
+    void this.#rev[c];
     const r = this.data[c][id];
     return r && !r.deleted ? r.data : undefined;
   }
@@ -74,7 +87,7 @@ export class Store {
    *  record this store holds (R2: two plans saved the same day order by when they were written, even on a frozen clock) */
   put<C extends Collection>(c: C, id: string, data: DataOf[C]): Rec<DataOf[C]> {
     const prev = this.data[c][id];
-    const rec: Rec<DataOf[C]> = { collection: c, id, updatedAt: Math.max(Date.now(), (prev?.updatedAt ?? 0) + 1, this.#latest + 1), data };
+    const rec: Rec<DataOf[C]> = { collection: c, id, updatedAt: Math.max(Date.now(), (prev?.updatedAt ?? 0) + 1, this.#latest + 1), data: $state.snapshot(data) as DataOf[C] };
     this.#write(rec, true);
     this.onLocalChange?.();
     return rec;
@@ -84,10 +97,9 @@ export class Store {
   remove<C extends Collection>(c: C, id: string): Rec<DataOf[C]> | undefined {
     const prev = this.data[c][id];
     if (!prev || prev.deleted) return;
-    const snap = $state.snapshot(prev) as Rec<DataOf[C]>;
-    this.#write({ ...snap, updatedAt: Math.max(Date.now(), snap.updatedAt + 1, this.#latest + 1), deleted: true }, true);
+    this.#write({ ...prev, updatedAt: Math.max(Date.now(), prev.updatedAt + 1, this.#latest + 1), deleted: true }, true);
     this.onLocalChange?.();
-    return snap;
+    return prev;
   }
 
   restore<C extends Collection>(prev: Rec<DataOf[C]>) {
@@ -113,7 +125,7 @@ export class Store {
     for (const k of this.#outbox) {
       const [, c, ...rest] = k.split(':');
       const r = this.data[c as Collection]?.[rest.join(':')];
-      if (r) out.push($state.snapshot(r) as Rec);
+      if (r) out.push(r);
       else this.#outbox.delete(k);
       if (out.length === limit) break;
     }
@@ -200,7 +212,7 @@ export class Store {
     this.#outbox.clear();
     this.#blobq = [];
     this.#dirty.clear();
-    this.data = empty();
+    this.#reset(empty());
     this.meta = freshMeta();
     this.pending = 0;
     this.userId = null;
@@ -213,6 +225,8 @@ export class Store {
     if (rec.updatedAt > this.#latest) this.#latest = rec.updatedAt;
     const k = recKey(rec.collection, rec.id);
     (this.data[rec.collection] as Record<string, Rec>)[rec.id] = rec;
+    delete this.#live[rec.collection];
+    this.#rev[rec.collection]++;
     if (queue) this.#outbox.add(k);
     this.pending = this.#outbox.size;
     this.#dirty.add(k);
@@ -235,7 +249,7 @@ export class Store {
     for (const k of this.#dirty) {
       const [, c, ...rest] = k.split(':');
       const r = this.data[c as Collection][rest.join(':')];
-      if (r) entries.push([k, $state.snapshot(r)]);
+      if (r) entries.push([k, r]);
     }
     this.#dirty.clear();
     entries.push(['outbox', [...this.#outbox]], ['meta', { ...this.meta }]);

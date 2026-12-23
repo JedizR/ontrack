@@ -34,7 +34,7 @@
   const lens = new Lens((code) => { cards.add = false; cards.product = { code }; }, true);
 
   const usual = $derived(cards.add ? usualMeals(db.live('meal'), view.time).slice(0, 8) : []);
-  const supplements = $derived(db.live('supplement').sort((a, b) => a.data.name.localeCompare(b.data.name)));
+  const supplements = $derived([...db.live('supplement')].sort((a, b) => a.data.name.localeCompare(b.data.name)));
 
   async function take(file: Blob, from?: DOMRect) {
     if (label) { cards.add = false; cards.product = { label: file }; return; }
@@ -43,7 +43,8 @@
     void reads.photo(file, view.date, stampOn(view.date), id);
     await tick();
     const row = () => document.querySelector<HTMLElement>(`[data-pic="${id}"]`);
-    row()?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const at = row()?.getBoundingClientRect();
+    if (at) scrollTo({ top: scrollY + at.top - innerHeight / 2 });
     cards.add = false;
     if (from) void fly(reads.pics[id], from, row);
   }

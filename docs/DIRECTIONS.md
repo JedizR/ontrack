@@ -6,7 +6,7 @@ Everything the owner has asked for that still holds, gathered from every session
 
 - **A course product built like a real one.** Ontrack is the owner's project for a product management class. It is a proof of concept that will not launch publicly, but the owner wants it "closest to the real thing". Course deliverables (MoSCoW, RICE, user stories, revenue model) live in `/Users/admin/destination/assignment/`. Keep them lean, plain and human sounding, and only what the assignment asks for.
 - **Claude owns the code and the product.** Decide scope and order yourself, record why in `docs/DECISIONS.md`, and tell the owner in one line. The owner's explicit calls win. Taste calls on a screen the owner is directing are theirs.
-- **A phone browser app.** Safari on iPhone first, Chrome on Android too. Do not promote "Add to Home Screen" in the UI; everyone uses it in the browser. Nothing that needs a paid Apple developer account or the OS: no push notifications, no Apple Health, no Watch. Reminders are in-app only.
+- **A phone browser app, and the same app on the iPhone** (23 Dec). Safari on iPhone first, Chrome on Android too. The iPhone app is built from the same pages and signed with the owner's own Apple ID, so nothing may need a paid Apple developer account yet: no push, no HealthKit, no Watch. Do not promote "Add to Home Screen" in the interface.
 - **English only,** for the class.
 - **Spend nothing** without asking: no paid plan, trial or billing change. Gemini runs on the owner's Google Cloud credits (a 150 baht prepayment is on the billing account).
 - **Hard limits** (from the first run's rules, still in force): never change billing or plans, never change account security, never send email or messages to anyone, never make the repo public or publish the Google consent screen, never delete, rename or reconfigure existing infrastructure. Do not route around a refused permission (merging before the owner says so, reading `.env.local`, downloading private storage with the server key); ask the owner to supply what is needed.
@@ -41,7 +41,8 @@ Everything the owner has asked for that still holds, gathered from every session
 - **The free plan is usable, with real AI** (27 Nov): 5 AI meal logs a day and 10 AI answers a month (Ask Ontrack and Adjust with AI together), generous in general; Pro takes the limits off.
 - **Ask Ontrack is a personal advisor** (27 Nov): it knows everything about the user, stays on their food, weight and training (no jailbreaks, nothing off topic), and answers super concisely.
 - **Users fill in missing barcodes** (27 Nov): a barcode we do not know opens a drawer asking for a label photo, and what they confirm goes into the shared database so the next scan finds it.
-- **Two styles** (21 Nov): Tray is the default, Bento is the flat option, and the user picks on Today's one-time card or in Profile, Settings. The landing page is always Tray with its full glass.
+- **A real iPhone app** (23 Dec): the owner wants to use Ontrack as an app on their own iPhone.
+- **More engaging** (23 Dec): the owner wants the app "100x more addicted to use". We do it with ease, payoff and friends, never with streaks, guilt or urgency.
 
 ## 3. Onboarding
 
@@ -56,20 +57,18 @@ Everything the owner has asked for that still holds, gathered from every session
 
 ## 4. Look
 
-- **Identity from OneFin** (https://creative-hands-463340.framer.app/), through the owner's curated picks in `/Users/admin/destination/ontrack-design/onefin/owner-picks/`, not the whole template. Clean and flat: no 3D, bevel or glow on buttons. Glass and gradients only on some elements.
-- **Brand colours** `#381ac9` and `#bebeff`, plus the wider palette for occasional use.
-- **Gradients** are made on https://photogradient.com/ (or `scripts/gradients.sh`), each one unique, grainy, calm and fresh: salmon and pink as the main colours, white and light purple as support, only a little blue, never dark colours. Dark mode uses the same light gradients. One gradient per screen, except Progress's two hero boxes. Settings never has a gradient.
-- **Glass** follows iOS 26 Liquid Glass and callstack/liquid-glass. The Add sheet's glass is the one that rendered right on the iPhone and is the material everywhere. The dock is glass; the header becomes the landing's glass capsule when scrolled, and its title moves in to 24 px.
-- **Tray layout:** each page leads with one white card holding small grey boxes, compact, so the main content fits one screen height. Bento keeps the grouping without the shell.
-- **No fades** at the top or bottom of a page, header or sheet (18 Nov). In Tray, no drop shadow on the header capsule, the dock or its plus either (25 Nov): the glass keeps only its rim. The week strip keeps its soft edge before today, except when yesterday is picked (19 Nov). In Safari, no coloured band above or below the page.
-- **Corners:** one consistent system, nested corners concentric.
-- **Feel:** the owner judges by feel on the iPhone (13 Nov: "UI 70%, UX 30%"). Every in-page change gets a small, good transition; numbers count; Done spreads ink from the button with a green burst, and Undo plays it back; light and dark changes ease.
+The owner's brief of 23 December 2026 replaced the OneFin look, the two styles, the violet and the gradients.
+
+- **The theme is "the most quiet calories tracking app".** Everything simple, and simply seductive to use. More minimal, while everything stays easy.
+- **No gradients inside the app.** Plain colours: white and grey for most of it, black for text, colour only for some important things.
+- **Fewer sliders.** The app leaned too much on bottom drawers; cards that float, more cinematic, take their place.
+- **The inspiration** is https://fastwork.com/selling. The font, identity and every element were open to change.
+- **No fades** at the top or bottom of a page, header or card.
+- **Corners** are one consistent system, nested corners concentric.
+- **Feel:** the owner judges by feel on the iPhone ("UI 70%, UX 30%"). Every change gets a small, good transition; numbers count.
 - **Selected states are obvious,** in dark mode too.
-- **Toasts** (22 and 23 Nov): small pills that hug their words, in the theme's colours; in Tray they use the dock's glass.
-- **The landing page may be louder than the app** (22 Nov): more wow motion for the first impression; the app itself stays precise.
-- **Small calls still in force:** the week strip's chips show one letter, the big day title three letters; the weigh-in action's icon sits above its text; the sheet colour runs behind the keyboard, with no gap.
+- **The landing page may be louder than the app**, and its animation must be completely smooth.
 - **No emoji anywhere.** Use a real icon.
-- **The app icon is frozen** as `design/brand/app-icon.svg`; the wordmark uses the mark as its O.
 
 ## 5. Words
 
@@ -77,11 +76,8 @@ Everything the owner has asked for that still holds, gathered from every session
 
 ## 6. The landing page
 
-- Sources cards turn over (27 Nov): a tap flips a card horizontally to a short summary of what the source found, centred; another tap flips it back.
-- Glass throughout, the hero's calm sky gradient (keep it), the check-in section's gradient (keep it).
-- Every phone is the whole iPhone 16 at its real 71.6 by 147.6 mm ratio. Demo screens are real app screens (`landing-shots.spec.ts`), Tray, made from the owner's own account and real food photos.
-- The ink Sign in (black, white words). The bar's parent has 36 px side padding; the bar's glass appears on scroll.
-- The footer (14 Nov, the L5 session): "Keep your calories" over the Ontrack wordmark, solid and centred at equal width, then a minimal footer: the wellness line ("general wellness guidance, not medical advice") centred, mail, privacy and terms with faint dividers, the year at the far left and the version at the far right. The owner tried a "You are what you eat" quote there and removed it; no moving lines, numbers or blob.
+- Rebuilt in December 2026 from the quiet brief. It uses real parts of the app and real food photos.
+- General wellness guidance, not medical advice, stays in the footer with privacy and terms.
 
 ## 7. How the owner wants to work
 

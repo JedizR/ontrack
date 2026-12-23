@@ -29,7 +29,7 @@
   const q = $derived(find.trim().toLowerCase());
   const has = (m: { title: string; items: Meal['items'] }) => !q || [m.title, ...m.items.map((i) => i.name)].some((s) => s.toLowerCase().includes(q));
   const all = $derived(cards.again ? recentMeals(db.live('meal').filter((r) => r.data.method !== 'supplement'), Infinity).filter((r) => has(r.data)) : []);
-  const saved = $derived(db.live('saved').sort((a, b) => b.data.uses - a.data.uses || b.data.lastUsedAt.localeCompare(a.data.lastUsedAt)));
+  const saved = $derived([...db.live('saved')].sort((a, b) => b.data.uses - a.data.uses || b.data.lastUsedAt.localeCompare(a.data.lastUsedAt)));
   const kcal = (items: Meal['items']) => num(Math.round(totals(items).kcal));
 
   function log(name: string, undo: (() => void) | null, id?: string) {

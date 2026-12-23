@@ -47,6 +47,20 @@
   </head>
   <body>
     <div id="app"></div>
+    <script>
+      // Today as it was left, before any script has loaded (src/ui/snap.ts)
+      try {
+        var s = JSON.parse(localStorage.getItem('ot-snap') || 'null'), now = new Date(), two = function (n) { return ('0' + n).slice(-2); };
+        var link = document.querySelector('link[rel="stylesheet"]');
+        if (s && link && s.css === link.getAttribute('href') && s.day === now.getFullYear() + '-' + two(now.getMonth() + 1) + '-' + two(now.getDate())) {
+          var d = document.createElement('div');
+          d.id = 'snap'; d.innerHTML = s.html;
+          d.addEventListener('click', function (e) { var b = e.target.closest('[data-testid]'); if (b) d.dataset.tap = b.dataset.testid; });
+          document.getElementById('app').style.display = 'none';
+          document.body.prepend(d);
+        }
+      } catch (e) { /* no storage: an ordinary start */ }
+    </script>
     <!-- everything that floats over the page: cards, then toasts -->
     <div id="float"></div>
     <noscript>Ontrack needs JavaScript. Turn it on in your browser settings.</noscript>

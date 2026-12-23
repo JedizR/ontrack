@@ -24,7 +24,7 @@
       {@const on = tab === i}
       <button type="button" class="press relative grid min-w-0 content-center justify-items-center rounded-full {on ? 'text-ink' : 'text-ink-3'}" aria-current={on ? 'page' : undefined} data-testid="tab-{i}" onclick={() => onselect(i as Tab)}>
         <span class="relative"><Icon size={22} strokeWidth={on ? 2.25 : 1.9} />{#if dots[i]}<span class="bg-done ring-surface absolute -top-0.5 -right-1.5 size-2.5 rounded-full ring-2" data-testid="tab-dot-{i}"></span>{/if}</span>
-        <span class="text-[11px] leading-tight font-medium">{item.label}</span>
+        <span class="text-caption leading-tight font-medium">{item.label}</span>
       </button>
     {/each}
   </nav>

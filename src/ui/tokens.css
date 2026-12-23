@@ -96,7 +96,7 @@
   --d-move: 460ms;              /* coming, with --spring */
   --d-count: 640ms;             /* a number counting, a meter filling */
   --d-pop: 520ms;               /* a tick landing, with --spring-pop */
-  --d-beat: 640ms;              /* one step of building the plan */
+  --d-beat: 950ms;              /* one step of building the plan */
   --d-reveal: 1400ms;           /* the plan's number counting up */
   --d-step: 1600ms;             /* one line of words while a plate is read */
 }

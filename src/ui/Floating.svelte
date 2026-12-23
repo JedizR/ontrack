@@ -45,6 +45,8 @@
   const above = $derived(open ? stack.above(id) : 0);
 
   const close = () => { open = false; onclose?.(); };
+  // a new step starts at its top
+  $effect(() => { void step; untrack(() => scroller?.scrollTo(0, 0)); });
 
   $effect(() => {
     if (!open) return;
@@ -61,7 +63,7 @@
     return () => {
       watcher?.destroy();
       stack.drop(id);
-      if (was?.isConnected) was.focus({ preventScroll: true });
+      void tick().then(() => { if (was?.isConnected) was.focus({ preventScroll: true }); }); // the page answers again only after this
     };
   });
   onMount(() => () => stack.drop(id));

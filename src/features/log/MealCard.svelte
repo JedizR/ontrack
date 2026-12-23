@@ -198,8 +198,8 @@
       {#if meal.thumb}{#key id}<ShareToMap file={extra?.original ?? null} checked={!!meal.share} title={t.social.onMap} line={t.social.loggedLine} onplace={place} testid="meal-share" />{/key}{/if}
 
       <div class="mt-4 flex gap-2">
-        <Button full class="flex-1" disabled={!items.length} onclick={keep} aria-pressed={!!savedId} data-testid="meal-keep"><Bookmark size={18} strokeWidth={2} fill={savedId ? 'currentColor' : 'none'} aria-hidden="true" />{savedId ? t.meal.saved : t.meal.saveAs}</Button>
-        <Button full variant="danger" class="flex-1" onclick={remove} data-testid="meal-delete"><Trash size={18} strokeWidth={2} aria-hidden="true" />{t.meal.delete}</Button>
+        <Button class="flex-1" disabled={!items.length} onclick={keep} aria-pressed={!!savedId} data-testid="meal-keep"><Bookmark size={18} strokeWidth={2} fill={savedId ? 'currentColor' : 'none'} aria-hidden="true" />{savedId ? t.meal.saved : t.meal.saveAs}</Button>
+        <Button variant="danger" class="flex-1" onclick={remove} data-testid="meal-delete"><Trash size={18} strokeWidth={2} aria-hidden="true" />{t.meal.delete}</Button>
       </div>
     </div>
   {/if}

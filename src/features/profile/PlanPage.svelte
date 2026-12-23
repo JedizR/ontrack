@@ -1,5 +1,5 @@
-<!-- SCREENS.md section 11, Settings' Profile and Goal and pace pages: the edits, then the target they give from tomorrow,
-     before anything is saved. The sheet pins `label()` as its action and calls `save()`. -->
+<!-- The body and the goal: the edits, then the target they give from tomorrow, before anything is saved. The card that
+     holds it pins `label()` as its action and calls `save()`. -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { toast } from '$ui/toast.svelte';
@@ -110,68 +110,55 @@
   }
 
   const steps = V.neatSteps;
+  const SEXES = [{ value: 'male', label: t.sex.male }, { value: 'female', label: t.sex.female }, { value: 'unspecified', label: t.sex.unspecified, caption: t.sex.unspecifiedLine }] as const;
   const MOVES = [
     { value: 'seated', label: t.move.seated, caption: t.move.under(num(steps.seated)) },
     { value: 'light', label: t.move.light, caption: t.move.between(num(steps.seated), num(steps.light)) },
     { value: 'moving', label: t.move.moving, caption: t.move.between(num(steps.light), num(steps.moving)) },
     { value: 'physical', label: t.move.physical, caption: t.move.over(num(steps.moving)) },
   ] as const;
+  const LEVELS = [{ value: 'beginner', label: t.experience.beginner }, { value: 'intermediate', label: t.experience.intermediate }, { value: 'advanced', label: t.experience.advanced }] as const;
   const GOALS = { lose: [t.goal.lose, t.goal.loseLine], maintain: [t.goal.maintain, t.goal.maintainLine], gain: [t.goal.gain, t.goal.gainLine] } as const;
 </script>
 
-{#snippet heading(text: string)}
-  <h3 class="text-eyebrow text-ink-2 mt-6 mb-1 first:mt-0">{text}</h3>
-{/snippet}
-
-<div class="flex flex-col" data-testid="plan-page">
+<div class="flex flex-col gap-6" data-testid="plan-page">
   {#if mode === 'profile'}
-    {@render heading(t.settings.sex)}
-    <Options label={t.settings.sex} value={draft.sex} onchange={(v) => edit({ sex: v })} testid="set-sex"
-      options={[{ value: 'male', label: t.sex.male }, { value: 'female', label: t.sex.female }, { value: 'unspecified', label: t.sex.unspecified, caption: t.sex.unspecifiedLine }]} />
-    <div class="mt-4">
+    <section><h3 class="text-subhead mb-1">{t.settings.sex}</h3><Options label={t.settings.sex} value={draft.sex} onchange={(v) => edit({ sex: v })} options={SEXES} testid="set-sex" /></section>
+    <div>
       <Row title={t.settings.birthYear} value={String(draft.birthYear)} onclick={askYear} testid="set-born" />
       <Row title={t.settings.height} value={heightText(draft.heightCm, draft.units)} onclick={askHeight} testid="set-height" />
       <Row title={t.plan.bodyFat} value={draft.bodyFatPct ? `${num(draft.bodyFatPct)}${t.after.percent}` : t.plan.noneYet} onclick={askBodyFat} testid="set-bodyfat" />
     </div>
-    {@render heading(t.settings.movement)}
-    <Options label={t.settings.movement} value={draft.neat} onchange={(v) => edit({ neat: v })} options={[...MOVES]} testid="set-move" />
-    {@render heading(t.settings.experience)}
-    <Options label={t.settings.experience} value={draft.experience} onchange={(v) => edit({ experience: v })} testid="set-experience"
-      options={[{ value: 'beginner', label: t.experience.beginner }, { value: 'intermediate', label: t.experience.intermediate }, { value: 'advanced', label: t.experience.advanced }]} />
+    <section><h3 class="text-subhead mb-1">{t.settings.movement}</h3><Options label={t.settings.movement} value={draft.neat} onchange={(v) => edit({ neat: v })} options={MOVES} testid="set-move" /></section>
+    <section><h3 class="text-subhead mb-1">{t.settings.experience}</h3><Options label={t.settings.experience} value={draft.experience} onchange={(v) => edit({ experience: v })} options={LEVELS} testid="set-experience" /></section>
   {:else if maintainOnly}
     <p class="text-body" data-testid="set-maintain-only">{t.settings.maintainOnly}</p>
   {:else}
-    {@render heading(t.goal.q)}
-    <Options label={t.settings.goal} value={goal} onchange={pickGoal} testid="set-goal"
-      options={goals.map((g) => ({ value: g, label: GOALS[g][0], caption: GOALS[g][1] }))} />
+    <section><h3 class="text-subhead mb-1">{t.goal.q}</h3><Options label={t.settings.goal} value={goal} onchange={pickGoal} options={goals.map((g) => ({ value: g, label: GOALS[g][0], caption: GOALS[g][1] }))} testid="set-goal" /></section>
     {#if paces.length}
-      {@render heading(t.pace.q)}
-      <div data-testid="set-pace">
+      <section data-testid="set-pace">
+        <h3 class="text-subhead mb-2">{t.pace.q}</h3>
         <Segmented label={t.pace.q} value={rate} onchange={(v) => (rate = v)} options={paces.map((p) => ({ value: p.rate, label: t.pace[p.name] }))} />
-      </div>
-      <p class="text-callout text-ink-2 mt-2" data-testid="set-pace-line">{t.settings.paceLine(weightText(kg, draft.units))}</p>
-      {#if goal === 'gain' && rate >= V.gainPaceFaster}
-        <p class="text-callout text-ink-2 mt-1">{t.pace.fasterGain}</p>
-        <p class="text-caption text-ink-2 mt-1" data-testid="set-provisional">{t.plan.provisional}</p>
-      {/if}
+        <p class="text-callout text-ink-2 mt-2" data-testid="set-pace-line">{t.settings.paceLine(weightText(kg, draft.units))}</p>
+        {#if goal === 'gain' && rate >= V.gainPaceFaster}
+          <p class="text-callout text-ink-2 mt-1">{t.pace.fasterGain}</p>
+          <p class="text-caption text-ink-3 mt-1" data-testid="set-provisional">{t.plan.provisional}</p>
+        {/if}
+      </section>
     {/if}
   {/if}
 
   <!-- the payoff before saving: the target this gives, from tomorrow -->
-  <div class="bg-surface-2 mt-6 rounded-md px-4 py-3" data-testid="set-target" aria-live="polite">
+  <div class="bg-surface-2 rounded-lg p-4" data-testid="set-target" aria-live="polite">
     {#if moved}
       <p class="text-caption text-ink-2">{t.settings.newTarget}</p>
-      {#if targets.every !== undefined}
-        <p class="text-body num font-semibold">{t.settings.targetEvery(num(targets.every))}</p>
-      {:else}
-        <p class="text-body num font-semibold">{t.settings.targetTraining(num(targets.training))}</p>
-        <p class="text-callout num text-ink-2">{t.plan.onRest(num(targets.rest))}</p>
-      {/if}
+      <p class="text-subhead num">{targets.every !== undefined ? t.settings.targetEvery(num(targets.every)) : t.settings.targetTraining(num(targets.training))}</p>
+      {#if targets.every === undefined}<p class="text-callout num text-ink-2">{t.plan.onRest(num(targets.rest))}</p>{/if}
     {:else}
       <p class="text-callout text-ink-2">{t.settings.targetSame}</p>
     {/if}
   </div>
   {#if mode === 'goal' && !maintainOnly && goal !== 'maintain'}
-    <div class="mt-2"><Row title={t.plan.goalWeight} caption={t.plan.goalWeightHint} value={goalKg ? weightText(goalKg, draft.units) : t.progress.boxSet} onclick={askGoalWeight} testid="set-goal-weight" /></div>
+    <Row title={t.plan.goalWeight} caption={t.plan.goalWeightHint} value={goalKg ? weightText(goalKg, draft.units) : t.progress.boxSet} onclick={askGoalWeight} testid="set-goal-weight" />
   {/if}
 </div>

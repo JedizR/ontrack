@@ -1,5 +1,5 @@
-<!-- SCREENS.md section 11, The science: every constant in C under its group, with its plain name, value, source and
-     status; a row opens its unit, its parts, its note and the full citation. Then the food tables, credited. -->
+<!-- Where the numbers come from: every constant with its value, source and status, a tap for the citation; then the food
+     tables, credited. -->
 <script lang="ts">
   import Row from '$ui/Row.svelte';
   import { C } from '$core/engine';
@@ -8,35 +8,26 @@
   import { FOOD_SOURCES, OFF_SOURCE, SOURCES } from '$core/tables/sources';
   import * as t from '$words';
 
-  type Key = keyof typeof C;
-  let opened = $state<Key | null>(null);
-  const partOf = (key: Key, part: string) =>
-    (key === 'neat' || key === 'neatSteps' ? (t.move as Record<string, unknown>)[part] : (t.science.parts as Record<string, string>)[part]) as string ?? part;
+  let opened = $state<keyof typeof C | null>(null);
+  const partOf = (key: keyof typeof C, part: string) => ((key === 'neat' || key === 'neatSteps' ? t.move : t.science.parts) as unknown as Record<string, string>)[part] ?? part;
 </script>
-
-{#snippet heading(text: string)}
-  <h3 class="text-eyebrow text-ink-2 mt-6 mb-1">{text}</h3>
-{/snippet}
 
 <p class="text-body">{t.science.intro}</p>
 <p class="text-callout text-ink-2 mt-2">{t.science.statusKey}</p>
 
 {#each SCIENCE as g (g.group)}
-  {@render heading(t.science.groups[g.group])}
+  <h3 class="text-subhead mt-8 mb-1">{t.science.groups[g.group]}</h3>
   <div data-testid="science-{g.group}">
     {#each g.keys as key (key)}
-      {@const c = C[key] as (typeof C)[Key]}
-      {@const open = opened === key}
-      <Row title={t.science.names[key]} onclick={() => (opened = open ? null : key)} testid="science-{key}">
+      {@const c = C[key] as (typeof C)[typeof key]}
+      <Row title={t.science.names[key]} onclick={() => (opened = opened === key ? null : key)} testid="science-{key}">
         {#snippet caption()}
-          {#if typeof c.value === 'number'}<span class="text-ink block" data-testid="science-value">{num(c.value, 4)} {c.unit}</span>{/if}
+          {#if typeof c.value === 'number'}<span class="text-ink num block" data-testid="science-value">{num(c.value, 4)} {c.unit}</span>{/if}
           <span class="block">{c.source === 'OT' ? t.science.ours : SOURCES[c.source]?.short}</span>
           <span class="block" data-testid="science-status">{t.science.status[c.status]}</span>
-          {#if open}
+          {#if opened === key}
             {#if typeof c.value === 'object'}
-              {#each Object.entries(c.value) as [part, v] (part)}
-                <span class="text-ink flex justify-between gap-4"><span>{partOf(key, part)}</span><span class="num">{num(v, 4)}</span></span>
-              {/each}
+              {#each Object.entries(c.value) as [part, v] (part)}<span class="text-ink flex justify-between gap-4"><span>{partOf(key, part)}</span><span class="num">{num(v, 4)}</span></span>{/each}
             {/if}
             {#if 'note' in c && c.note}<span class="mt-1 block">{c.note}</span>{/if}
             {#if c.source !== 'OT'}<span class="mt-1 block" data-testid="science-cite">{SOURCES[c.source]?.cite}</span>{/if}
@@ -48,13 +39,13 @@
   </div>
 {/each}
 
-{@render heading(t.science.foods)}
+<h3 class="text-subhead mt-8 mb-1">{t.science.foods}</h3>
 <p class="text-callout text-ink-2">{t.science.foodsLine}</p>
 <div data-testid="science-foods">
   {#each [...Object.values(FOOD_SOURCES), OFF_SOURCE] as f (f.name)}
     <Row title={f.name}>
       {#snippet caption()}
-        {#if f.terms}<a class="text-accent-ink active:bg-surface-2 inline-flex min-h-11 items-center rounded-sm underline" href={f.terms} target="_blank" rel="noopener">{t.science.terms}</a>{/if}
+        {#if f.terms}<a class="inline-flex min-h-11 items-center underline" href={f.terms} target="_blank" rel="noopener">{t.science.terms}</a>{/if}
       {/snippet}
     </Row>
   {/each}

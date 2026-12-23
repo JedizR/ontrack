@@ -38,7 +38,7 @@ export const today = {
   finish: 'Finished eating',
   finished: 'Finished for the day',
   finishLine: 'The day counts in your weekly check-in.',
-  burn: (n: string) => `burns ${n} kcal`,
+  burn: (n: string) => `${n} kcal burned`,
   usual: 'What you usually have',
   moved: 'Moved today?',
   /** three quiet days or more: nothing was lost, and nothing is asked about */

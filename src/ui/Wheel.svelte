@@ -1,4 +1,4 @@
-<!-- DESIGN.md section 7, Wheel: a bounded value picked on a wheel, as iOS does. Five rows, one band behind them, the unit
+<!-- A bounded value picked on a wheel, as iOS does. Five rows, one band behind them, the unit
      once beside the band. With decimals there is a whole and a tenths column. Tapping the row on the band (or Enter)
      swaps in one text field for the whole value; a typed value is kept inside min and max and put on a row. -->
 <script lang="ts">
@@ -80,7 +80,7 @@
 </script>
 
 <div bind:this={box} class="group relative w-full select-none" style="height: calc(5 * var(--wheel-row))" data-testid={testid}>
-  {#if band}<div class="bg-surface-2 ring-ink absolute inset-x-0 top-[calc(2*var(--wheel-row))] h-[var(--wheel-row)] rounded-md group-has-[[role=slider]:focus-visible]:ring-2" aria-hidden="true"></div>{/if}
+  {#if band}<div class="bg-surface-2 ring-ink absolute inset-x-0 top-[calc(2*var(--wheel-row))] h-[var(--wheel-row)] rounded-sm group-has-[[role=slider]:focus-visible]:ring-2" aria-hidden="true"></div>{/if}
   <div class="relative flex h-full items-stretch justify-center">
     {#if decimals}
       <WheelColumn
@@ -93,7 +93,7 @@
         textOf={(i) => text(join(lo + i, parts.tenth, min, max))}
         ontype={type}
       />
-      <span class="num text-ink self-center font-medium" style="font-size: var(--text-heading)" aria-hidden="true">.</span>
+      <span class="text-heading -mx-1.5 self-center" aria-hidden="true">.</span>
       <WheelColumn
         labels={TENTHS}
         bind:index={() => parts.tenth, (i) => set(join(parts.whole, i, min, max))}
@@ -116,7 +116,7 @@
         ontype={type}
       />
     {/if}
-    {#if unit}<span class="text-ink-2 self-center pl-1 font-medium" style="font-size: var(--text-body)" aria-hidden="true">{unit}</span>{/if}
+    {#if unit}<span class="text-body text-ink-2 self-center pl-1" aria-hidden="true">{unit}</span>{/if}
   </div>
   {#if typing}
     <input
@@ -127,8 +127,7 @@
       autocomplete="off"
       aria-label={label}
       value={decimals ? value.toFixed(1) : String(value)}
-      class="bg-surface-2 num outline-ink absolute inset-x-0 top-[calc(2*var(--wheel-row))] h-[var(--wheel-row)] rounded-md text-center font-medium outline-2"
-      style="font-size: max(16px, var(--text-heading))"
+      class="text-heading bg-surface-2 num outline-ink absolute inset-x-0 top-[calc(2*var(--wheel-row))] h-[var(--wheel-row)] rounded-sm text-center outline-2"
       data-no-drag
       onkeydown={(e) => {
         if (e.key === 'Enter') { e.preventDefault(); done(true); }

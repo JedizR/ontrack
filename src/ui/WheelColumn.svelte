@@ -70,7 +70,12 @@
     later();
     if (performance.now() < ignoreUntil) return;
     cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => { if (el) live = fit(Math.round(el.scrollTop / rowH)); });
+    frame = requestAnimationFrame(() => {
+      const i = el ? fit(Math.round(el.scrollTop / rowH)) : live;
+      if (i === live) return;
+      live = i;
+      navigator.vibrate?.(4); // a row passes the band: Android ticks, iPhone has no way to
+    });
   }
   function grab() {
     touching = true;
@@ -142,8 +147,8 @@
   aria-valuemax={max}
   aria-valuenow={valueOf(live)}
   aria-valuetext={textOf(live)}
-  class="num h-full flex-none snap-y snap-mandatory overflow-y-auto overscroll-contain font-medium outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-  style="padding-block: calc(2 * var(--wheel-row)); width: calc({width}ch + 12px); font-size: var(--text-heading); mask-image: linear-gradient(transparent, black 30%, black 70%, transparent); -webkit-mask-image: linear-gradient(transparent, black 30%, black 70%, transparent)"
+  class="text-heading num no-scrollbar h-full flex-none snap-y snap-mandatory overflow-y-auto overscroll-contain outline-none [mask-image:linear-gradient(transparent,black_35%,black_65%,transparent)]"
+  style="padding-block: calc(2 * var(--wheel-row)); width: calc({width}ch + 12px)"
   data-no-drag
   data-no-swipe
   {onscroll}
@@ -156,11 +161,22 @@
   onclick={tap}
 >
   {#each labels as text, i (i)}
-    <div
-      class="grid h-[var(--wheel-row)] snap-center place-items-center transition-colors duration-[var(--d-press)] {i === live ? 'text-ink' : 'text-ink-3'}"
-      aria-hidden="true"
-      data-i={i}
-      data-selected={i === live || undefined}
-    >{text}</div>
+    <div class="row grid h-[var(--wheel-row)] snap-center place-items-center" aria-hidden="true" data-i={i} data-selected={i === live || undefined}>
+      <span class="transition-colors duration-[var(--d-press)] {i === live ? 'text-ink' : 'text-ink-3'}">{text}</span>
+    </div>
   {/each}
 </div>
+
+<style>
+  /* the rows turn away from the band like the iPhone's drum, driven by the scroll itself; without scroll timelines they stay flat.
+     Only the words turn: the row keeps its place, so it still snaps */
+  @supports (animation-timeline: view()) {
+    .row { view-timeline: --row block; }
+    .row span { animation: turn linear both; animation-timeline: --row; }
+    @keyframes turn {
+      0% { transform: perspective(400px) translateY(-14px) rotateX(-68deg); }
+      50% { transform: perspective(400px); }
+      100% { transform: perspective(400px) translateY(14px) rotateX(68deg); }
+    }
+  }
+</style>

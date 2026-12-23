@@ -1,51 +1,73 @@
-<!-- SCREENS.md section 4, after onboarding (O1): while the program has no exercises listed, the template that fits the
-     week the answers made (its days, lifting or cardio or both) and the experience, in one tap with an undo, or Not now.
-     Cardio only, or no training, with a gain goal: Minimal 2 days, for the two strength sessions a week (F10). -->
+<!-- One suggestion at most: a program that fits a week with no exercises listed, else how long this person has lifted. -->
 <script lang="ts">
-  import { collapse } from '$ui/haptics';
   import Box from '$ui/Box.svelte';
   import BoxHead from '$ui/BoxHead.svelte';
   import Button from '$ui/Button.svelte';
-  import { changeProgram } from '$data/actions';
-  import { TEMPLATES, suggestTemplate, type TrainKind } from '$core/tables/templates';
-  import { prefs } from '$data/prefs.svelte';
-  import { num } from '$core/format';
+  import Chip from '$ui/Chip.svelte';
+  import { collapse } from '$ui/haptics';
   import { undoToast } from '$ui/toast.svelte';
+  import { view } from '$ui/view.svelte';
+  import { db } from '$data/store.svelte';
+  import { prefs } from '$data/prefs.svelte';
+  import { changeProgram, saveSettings } from '$data/actions';
+  import { TEMPLATES, suggestTemplate, type TrainKind } from '$core/tables/templates';
+  import { STRENGTH, type Experience, type Goal } from '$core/engine';
+  import { planFor } from '$core/day';
+  import { addDays } from '$core/dates';
+  import { num } from '$core/format';
+  import type { Profile, Session } from '$core/records';
   import * as t from '$words';
-  import type { Experience, Goal } from '$core/engine';
-  import type { Session } from '$core/records';
+  import { perDay } from './kcal';
 
-  let { sessions, goal, experience }: { sessions: Session[]; goal: Goal; experience: Experience } = $props();
+  let { sessions, goal, experience, weightKg }: { sessions: Session[]; goal: Goal; experience: Experience; weightKg: number } = $props();
 
   const lifts = $derived(sessions.some((s) => s.type === 'strength' || s.type === 'circuit'));
-  const kind = $derived<TrainKind>(lifts && sessions.some((s) => s.type === 'cardio') ? 'both' : lifts || !sessions.length ? 'lifting' : 'cardio');
+  const kind = $derived<TrainKind>(lifts && sessions.some((s) => s.type === 'cardio') ? 'both' : lifts ? 'lifting' : 'cardio');
   const days = $derived(new Set(sessions.map((s) => s.weekday)).size);
   const tpl = $derived.by(() => {
     if (prefs.suggestOff || sessions.some((s) => s.exercises?.length)) return undefined;
     const id = suggestTemplate(kind, days, experience, goal);
     return TEMPLATES.find((x) => x.id === id);
   });
-  // the gain case adds strength to a week without it; otherwise the template fits the days
-  const adds = $derived(kind === 'cardio' || days === 0);
+  // a gain week without lifting gets the strength sessions added to it; otherwise the template replaces the week
+  const adds = $derived(kind === 'cardio');
+  const program = $derived(tpl && (adds ? { name: '', sessions: [...tpl.sessions, ...sessions] } : { name: tpl.name, sessions: tpl.sessions }));
 
-  function use() {
-    if (!tpl) return;
-    const add = $state.snapshot(tpl.sessions);
-    // the gain case adds the strength sessions to the week the user has, lifting first on a shared day (S22)
-    const program = adds && sessions.length ? { name: '', sessions: [...add, ...$state.snapshot(sessions)] } : { name: tpl.name, sessions: add };
-    undoToast(t.train.saved, changeProgram(program));
+  // asked once per phone; a gain plan is asked in onboarding and Settings
+  const profile = $derived(db.get('profile', 'profile'));
+  const next = $derived(planFor(db.live('plan'), addDays(view.today, 1))?.goal ?? goal);
+  const ask = $derived(!prefs.liftAsked && goal !== 'gain' && next !== 'gain' && !!profile && sessions.some((s) => STRENGTH.has(s.type)));
+  let picked = $state<Profile['experience'] | null>(null);
+  function save() {
+    if (picked && profile) saveSettings({ ...$state.snapshot(profile), experience: picked }); // changes no target for lose or maintain
+    prefs.liftAsked = true;
   }
 </script>
 
-{#if tpl}
-  <div in:collapse out:collapse={{ leave: true }}>
-  <Box data-testid="train-suggest">
-    <!-- U3: a status card, the suggestion its subject and the program its title -->
-    <BoxHead eyebrow={t.suggest.title} title={tpl.name} line="{adds ? t.suggest.gainLine : t.suggest.line(num(tpl.daysPerWeek))} {t.train.suits[tpl.id]}" />
-    <div class="mt-4 -mb-2 flex flex-wrap items-center gap-x-2">
-      <Button size="sm" onclick={use} data-testid="suggest-use">{t.suggest.use}</Button>
-      <Button variant="plain" size="sm" onclick={() => (prefs.suggestOff = true)} data-testid="suggest-later">{t.suggest.later}</Button>
-    </div>
-  </Box>
+{#if program && tpl}
+  <div out:collapse={{ leave: true }}>
+    <Box data-testid="train-suggest">
+      <BoxHead eyebrow={t.suggest.title} title={tpl.name} line={adds ? t.suggest.gainLine : t.train.suits[tpl.id]} />
+      <p class="text-callout num text-ink-2 mt-3">{t.train.adds(num(perDay(program.sessions, weightKg)))}</p>
+      <div class="mt-2 flex flex-wrap gap-x-2">
+        <Button size="sm" class="[&>span]:bg-canvas" onclick={() => undoToast(t.train.saved, changeProgram($state.snapshot(program)))} data-testid="suggest-use">{t.suggest.use}</Button>
+        <Button variant="plain" size="sm" onclick={() => (prefs.suggestOff = true)} data-testid="suggest-later">{t.suggest.later}</Button>
+      </div>
+    </Box>
+  </div>
+{:else if ask}
+  <div out:collapse={{ leave: true }}>
+    <Box data-testid="train-experience">
+      <BoxHead title={t.experience.q} line={t.experience.trainLine} />
+      <div class="mt-3 flex flex-wrap gap-2 [&>button]:not-aria-pressed:bg-canvas" role="group" aria-label={t.experience.q}>
+        {#each ['beginner', 'intermediate', 'advanced'] as const as level (level)}
+          <Chip selected={picked === level} onclick={() => (picked = level)}>{t.experience[level]}</Chip>
+        {/each}
+      </div>
+      <div class="mt-2 flex flex-wrap gap-x-2">
+        <Button size="sm" class="[&>span]:bg-canvas" disabled={!picked} onclick={save} data-testid="experience-save">{t.experience.save}</Button>
+        <Button variant="plain" size="sm" onclick={() => (prefs.liftAsked = true)} data-testid="experience-later">{t.suggest.later}</Button>
+      </div>
+    </Box>
   </div>
 {/if}

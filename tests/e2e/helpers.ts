@@ -155,6 +155,8 @@ export async function seedAccount(page: Page, o: { space?: string; email?: strin
   const signedIn = o.signedIn === false ? '' : JSON.stringify({ token: session.token, userId: session.userId, email });
   await page.addInitScript(([sp, sess]) => {
     localStorage.setItem('ontrack:mock-space', sp);
+    // a screen that does not build shows Vite's overlay over every other one
+    if (!customElements.get('vite-error-overlay')) customElements.define('vite-error-overlay', class extends HTMLElement { close() {} });
     if (sess && !sessionStorage.getItem('ot-seeded')) {
       sessionStorage.setItem('ot-seeded', '1');
       localStorage.setItem('ontrack:mock-session', sess);

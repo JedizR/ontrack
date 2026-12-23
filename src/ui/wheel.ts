@@ -1,4 +1,4 @@
-// The wheel picker's maths (DESIGN.md section 7, Wheel). Rows run from min to max by step, going up as the list goes
+// The wheel picker's maths. Rows run from min to max by step, going up as the list goes
 // down; a decimal value is a whole column and a tenths column.
 
 /** Rounds away float noise: 0.1 + 0.2 is 0.3 here. */

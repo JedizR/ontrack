@@ -42,14 +42,14 @@
   let ring = $state(0);
   $effect(() => {
     if (scope !== seen) [seen, was] = [scope, undefined];
-    if (reached && was === false) { haptic(); ring++; }
+    if (reached && was === false) { haptic('done'); ring++; }
     was = reached;
   });
 </script>
 
 <div class="relative h-47.5 short:h-38" bind:clientWidth={w} bind:clientHeight={h} role="progressbar" aria-valuemin={0} aria-valuemax={Math.round(target)} aria-valuenow={Math.round(Math.min(value, target))} aria-label={label} aria-valuetext={label} data-reached={reached} data-testid="meter">
   <svg class="absolute inset-0 size-full overflow-visible" viewBox="0 0 {w} {h}" fill="none" aria-hidden="true">
-    <path d={path} stroke="var(--track)" stroke-width={S} />
+    <path d={path} pathLength="1" stroke="var(--track)" stroke-width={S} />
     {#if p > 0.001}<path d={path} pathLength="1" stroke-dasharray="{p} 2" stroke={reached ? 'var(--done)' : 'var(--ink)'} stroke-width={S} stroke-linecap="round" class="transition-[stroke] duration-[var(--d-move)]" />{/if}
     <g transform="translate({dot[0]} {dot[1]})">
       <circle r={S / 2 + 6} fill="var(--canvas)" />

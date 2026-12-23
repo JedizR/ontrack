@@ -14,6 +14,7 @@
   import { stack } from '$ui/stage.svelte';
   import { trackKeyboard } from '$ui/keyboard';
   import { view } from '$ui/view.svelte';
+  import { forget, keep, swap } from '$ui/snap';
   import { picker } from '$ui/picker.svelte';
   import type { SyncState } from '$ui/SyncMark.svelte';
   import { session } from '$data/session.svelte';
@@ -96,6 +97,9 @@
   });
   const social = $derived(db.ready && !!db.get('social', 'social'));
   $effect(() => { if (social && session.user) void refreshFriends(); });
+  // Today as it was left is what the next start paints first (snap.ts)
+  $effect(() => { if (db.ready || session.ready || onboarding) void tick().then(swap); });
+  $effect(() => { if (session.ready && !db.ready) forget(); });
   // plates that were waiting when the app last closed
   $effect(() => { if (session.ready && db.ready) void reads.resume(); });
 
@@ -129,7 +133,7 @@
     const ahead = setTimeout(() => { for (const p of ['log', 'wheel', 'train', 'progress', 'me'] as const) void load(p); }, 700);
     // a tab can stay open past midnight, and a friend's answer can arrive without a reload
     const wake = () => {
-      if (document.visibilityState !== 'visible') return;
+      if (document.visibilityState !== 'visible') { if (onboarded && !onboarding && !prefs.tab && !stack.open && !view.past) keep(view.today); return; }
       view.tick();
       if (!session.user) return;
       if (social) void refreshFriends();

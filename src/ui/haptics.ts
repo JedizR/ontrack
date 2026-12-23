@@ -1,13 +1,16 @@
 // Haptics, and motion that respects the reduced motion setting.
 import { scale, type TransitionConfig } from 'svelte/transition';
 import { backOut, cubicOut } from 'svelte/easing';
+import * as native from '$data/native';
 import { isIOS } from '$data/platform';
 
 /**
  * A light tap. Android: Vibration API. iPhone has no Vibration API, but iOS 18+ plays the system
- * haptic when a native <input switch> is toggled from a user gesture, so we toggle a hidden one.
+ * haptic when a native <input switch> is toggled from a user gesture, so we toggle a hidden one. The iPhone app
+ * plays the real thing, and its success for something `done`.
  */
-export function haptic() {
+export function haptic(kind: 'tap' | 'done' = 'tap') {
+  if (__NATIVE__) return native.haptic(kind);
   try {
     if (navigator.vibrate?.(10)) return;
   } catch { /* unsupported */ }

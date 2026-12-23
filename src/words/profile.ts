@@ -1,5 +1,4 @@
 export const account = {
-  title: 'Account',
   email: 'Email',
   backup: 'Backup',
   backedUp: 'Everything is backed up',
@@ -16,11 +15,10 @@ export const account = {
   back: 'Back',
 };
 
-// R5: Settings' plan box
 export const membership = {
-  title: 'Membership',
+  title: 'Plan',
   free: 'Ontrack Free',
-  freeLine: (n: string, advice: string) => `${n} AI meal logs a day and ${advice} AI answers a month`,
+  freeLine: (n: string, advice: string) => `${n} photo reads a day and ${advice} coach answers a month`,
   pro: 'Ontrack Pro',
   trialEnds: (d: string) => `Free trial until ${d}`,
   renews: (d: string) => `Renews ${d}`,
@@ -34,29 +32,25 @@ export const membership = {
 };
 
 export const settings = {
-  title: 'Settings',
   you: 'Your plan',
-  profile: 'Body details',
-  profileLine: 'What your resting energy is worked out from',
-  goal: 'Goal and pace',
+  profile: 'Body',
+  profileLine: 'Sex, age, height, movement',
+  goal: 'Goal',
+  target: 'Daily target',
   units: 'Units',
-  targets: 'Targets',
-  evenLine: 'When off, training days get more.',
+  evenLine: 'When off, training days get more',
   checkinDay: 'Check-in day',
   checkinDayLine: 'The weekly check-in opens on this day.',
-  how: 'How your target is calculated',
   reminders: 'Reminders',
-  remindersLine: 'Cards on Today when you open Ontrack. No notifications.',
+  remindersLine: 'Cards on Today. No notifications.',
   remindMeal: 'Nothing logged yet',
   remindMealAt: 'Show from',
-  remindWeigh: 'No weigh-in for 3 days',
   remindCheckin: 'Check-in due',
   remindEasy: 'Evening easy adds',
   remindEasyLine: (time: string) => `From ${time} when gaining`,
-  food: 'Food',
   thai: 'Thai dishes first',
   thaiLine: 'In search results',
-  display: 'Units and display',
+  look: 'Look',
   data: 'Data',
   exportAll: 'Export all data',
   exportAllLine: 'Every record, as JSON',
@@ -68,14 +62,11 @@ export const settings = {
   about: 'About',
   privacy: 'Privacy',
   terms: 'Terms',
-  opensPage: 'Opens in a new tab',
   report: 'Report a problem',
-  reportLine: 'An email with the app version filled in',
   reportSubject: 'Ontrack problem',
   reportBody: (version: string, device: string) => `What happened:\n\n\nOntrack ${version}\n${device}`,
   version: 'Version',
-  account: 'Account',
-  // the profile and goal pages
+  // the body and goal pages
   sex: 'Sex for the equation',
   birthYear: 'Birth year',
   height: 'Height',
@@ -93,26 +84,15 @@ export const settings = {
   paceLine: (kg: string) => `About ${kg} a week`,
 };
 
-/** the owner, 20 Nov: Today offers the two styles once, under the hero; a tap tries one on the spot */
-export const style = {
-  eyebrow: 'New',
-  title: 'Pick your style',
-  line: 'Ontrack comes in two looks. Tap one and the app changes right away.',
-  use: (name: string) => `Use ${name}`,
-  later: 'Change it any time: tap your profile at the top right, then Settings.',
-};
-
-/** The Profile page (19 Nov): the header's person button opens it; Settings is the button at its foot */
 export const profile = {
   title: 'Profile',
   noHandle: 'No handle yet',
   friends: 'Friends',
   waiting: (n: string) => `${n} waiting`,
-  days: 'Days logged',
-  goal: 'Goal',
+  days: 'Days kept',
+  plan: 'Plan',
+  free: 'Free',
   perWeek: (kg: string) => `About ${kg} a week`,
-  edit: 'Edit profile',
-  editLine: 'Photo, name and handle',
-  setupLine: 'Pick a handle for friends',
-  settings: 'Settings',
+  edit: 'Edit',
+  setup: 'Set up',
 };

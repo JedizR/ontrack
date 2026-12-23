@@ -28,7 +28,7 @@ const context = await browser.newContext({ ...(size === 'wide' ? {} : devices[fa
 const page = await context.newPage();
 page.setDefaultTimeout(5000);
 // another screen's build error is not this look's business
-await page.addInitScript(() => { customElements.define('vite-error-overlay', class extends HTMLElement {}); });
+await page.addInitScript(() => { if (!customElements.get('vite-error-overlay')) customElements.define('vite-error-overlay', class extends HTMLElement { close() {} }); });
 page.on('pageerror', (e) => console.log('PAGE ERROR', e.message.slice(0, 300), (e.stack ?? '').split('\n').slice(0, 4).join(' | ')));
 page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log(m.type(), m.text().slice(0, 300)); });
 const shots: { data: string; label: string }[] = [];

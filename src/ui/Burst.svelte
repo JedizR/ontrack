@@ -17,7 +17,7 @@
     position: absolute;
     inset: 0;
     border-radius: 999px;
-    border: 2px solid var(--success);
+    border: 2px solid var(--done);
     animation: ring 480ms var(--ease-out) forwards;
   }
   .burst i {
@@ -28,7 +28,7 @@
     height: var(--s);
     margin: calc(var(--s) / -2);
     border-radius: 999px;
-    background: var(--success);
+    background: var(--done);
     animation: burst 640ms var(--ease-out) forwards;
   }
   @keyframes ring {

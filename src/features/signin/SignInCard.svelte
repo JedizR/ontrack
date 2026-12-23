@@ -1,6 +1,5 @@
-<!-- SCREENS.md section 5, Sign in: Google, or an email code typed in this tab. Both finish in the tab that started
-     them (a magic link opens wherever the mail app chooses). The six boxes are one input underneath, so iOS can
-     fill the code from Mail and a paste lands whole. -->
+<!-- Sign in: Google, or an email and its six digit code, both finishing in this tab. The iPhone app has only the code:
+     Google refuses to sign in from inside an app. -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import Floating from '$ui/Floating.svelte';
@@ -12,173 +11,105 @@
 
   let { open = $bindable(false), title = t.signin.welcomeBack }: { open?: boolean; title?: string } = $props();
 
-  const CODE_LENGTH = 6;
-  const RESEND_S = 30;
-  const CODE_LIFE_MS = 10 * 60_000;
+  const CODE_LENGTH = 6, RESEND_S = 30, CODE_LIFE_MS = 10 * 60_000;
+  const MESSAGES: Partial<Record<FailKind, string>> = { network: t.signin.offline, rate_limited: t.signin.rateLimited, bad_request: t.signin.badEmail };
 
   let step = $state<'email' | 'code'>('email');
-  let email = $state('');
-  let code = $state('');
-  let busy = $state(false);
-  let error = $state('');
-  let shake = $state(false);
-  let sentAt = 0;
+  let email = $state(''), code = $state(''), error = $state('');
+  let busy = $state(false), shake = $state(false), google = $state(false);
   let wait = $state(0);
-  let google = $state(false);
-  let codeInput = $state<HTMLInputElement>();
-
+  let sentAt = 0;
+  let field = $state<HTMLInputElement>();
   const validEmail = $derived(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()));
-  const MESSAGES: Partial<Record<FailKind, string>> = { network: t.signin.offline, rate_limited: t.signin.rateLimited, bad_request: t.signin.badEmail };
 
   // every open starts at the email step; whether Google is offered depends on the project
   $effect(() => {
     if (!open) return;
-    untrack(() => { step = 'email'; code = ''; error = ''; busy = false; });
-    void session.backend?.auth.googleEnabled().then((on) => (google = on));
+    untrack(() => { step = 'email'; code = error = ''; busy = false; });
+    if (!__NATIVE__) void session.backend?.auth.googleEnabled().then((on) => (google = on));
   });
-  // the resend countdown
   $effect(() => {
     if (wait <= 0) return;
     const id = setTimeout(() => (wait -= 1), 1000);
     return () => clearTimeout(id);
   });
 
-  const offline = () => navigator.onLine === false;
-
-  async function send(again = false) {
-    if (busy || !validEmail) return;
-    if (offline()) return void (error = t.signin.offline);
+  async function run<T>(call: () => Promise<T>): Promise<T | null> {
+    if (busy) return null;
+    if (navigator.onLine === false) { error = t.signin.offline; return null; }
     busy = true;
     error = '';
-    const r = await sendEmailCode(email.trim());
+    const r = await call();
     busy = false;
+    return r;
+  }
+  async function send(again = false) {
+    if (!validEmail) return;
+    const r = await run(() => sendEmailCode(email.trim()));
+    if (r === null) return;
     if (r !== 'ok') return void (error = MESSAGES[r] ?? t.signin.failed);
     sentAt = Date.now();
     wait = RESEND_S;
     code = '';
     step = 'code';
     if (again) error = t.signin.sentAgain;
-    setTimeout(() => codeInput?.focus(), 50);
   }
-
   async function verify() {
-    if (busy) return;
-    if (offline()) return void (error = t.signin.offline);
-    busy = true;
-    error = '';
-    const r = await verifyEmailCode(email.trim(), code);
-    busy = false;
+    const r = await run(() => verifyEmailCode(email.trim(), code));
+    if (r === null) return;
     if (r === 'ok') return void (open = false);
-    if (r === 'wrong_code') {
-      // the provider cannot tell a mistyped code from an old one; the clock can
-      error = Date.now() - sentAt > CODE_LIFE_MS ? t.signin.expired : t.signin.wrongCode;
-      code = '';
-      shake = true;
-      codeInput?.focus();
-    } else error = MESSAGES[r] ?? t.signin.failed;
+    if (r !== 'wrong_code') return void (error = MESSAGES[r] ?? t.signin.failed);
+    // the provider cannot tell a mistyped code from an old one; the clock can
+    error = Date.now() - sentAt > CODE_LIFE_MS ? t.signin.expired : t.signin.wrongCode;
+    code = '';
+    shake = true;
+    field?.focus();
   }
-
+  // no maxlength: it would cut a pasted "123 456" before the space is taken out
   function typed(e: Event & { currentTarget: HTMLInputElement }) {
-    code = e.currentTarget.value.replace(/\D/g, '').slice(0, CODE_LENGTH);
-    e.currentTarget.value = code;
+    code = e.currentTarget.value = e.currentTarget.value.replace(/\D/g, '').slice(0, CODE_LENGTH);
     if (code.length === CODE_LENGTH) void verify();
   }
-
   async function withGoogle() {
-    if (offline()) return void (error = t.signin.offline);
-    busy = true;
-    const r = await signInWithGoogle(); // leaves the page when it works
-    busy = false;
-    if (r !== 'ok') error = MESSAGES[r] ?? t.signin.failed;
+    const r = await run(signInWithGoogle); // leaves the page when it works
+    if (r !== null && r !== 'ok') error = MESSAGES[r] ?? t.signin.failed;
   }
 </script>
 
-{#snippet message()}
-  <p class="text-callout mt-3 min-h-5 {error === t.signin.sentAgain ? 'text-ink-2' : 'text-danger'}" role="alert" data-testid="signin-error">{error}</p>
+{#snippet footer()}
+  {#if step === 'email'}
+    <Button variant="primary" size="lg" full disabled={!validEmail || busy} onclick={() => send()} data-testid="signin-send">{busy ? t.signin.sending : t.signin.sendCode}</Button>
+  {:else}
+    <Button variant="primary" size="lg" full disabled={code.length < CODE_LENGTH || busy} onclick={verify} data-testid="signin-verify">{busy ? t.signin.checking : t.shell.signIn}</Button>
+  {/if}
 {/snippet}
 
-<Floating bind:open {title} {step} layer="base" testid="signin-sheet">
-  <p class="text-lead text-ink-2">{t.signin.lead}</p>
-
+<Floating bind:open {title} {step} {footer} testid="signin-sheet" onback={step === 'code' && !busy ? () => { step = 'email'; error = ''; } : undefined} backLabel={t.signin.otherEmail}>
   {#if step === 'email'}
+    <p class="text-callout text-ink-2">{t.signin.lead}</p>
     {#if google}
-      <div class="mt-5">
-        <Button full onclick={withGoogle} disabled={busy} data-testid="signin-google">
-          <img src="/google.svg" alt="" class="size-5" />{t.signin.google}
-        </Button>
-      </div>
-      <div class="text-eyebrow text-ink-2 my-5 flex items-center gap-3" aria-hidden="true">
-        <span class="bg-line h-px flex-1"></span>{t.signin.or}<span class="bg-line h-px flex-1"></span>
-      </div>
+      <Button size="lg" full class="mt-4" onclick={withGoogle} disabled={busy} data-testid="signin-google"><img src="/google.svg" alt="" class="size-5" />{t.signin.google}</Button>
+      <p class="text-caption text-ink-3 my-2 text-center">{t.signin.or}</p>
     {/if}
-    <form class="flex flex-col gap-2 {google ? '' : 'mt-5'}" onsubmit={(e) => { e.preventDefault(); void send(); }}>
-      <label for="signin-email" class="text-caption text-ink-2">{t.signin.email}</label>
-      <input
-        id="signin-email"
-        type="email"
-        inputmode="email"
-        autocomplete="email"
-        autocapitalize="off"
-        spellcheck="false"
-        enterkeyhint="send"
-        bind:value={email}
-        class="input-field w-full"
-        data-testid="signin-email"
-      />
-      <p class="text-caption text-ink-2 mt-1">{t.signin.codeWhy}</p>
+    <form class={google ? '' : 'mt-4'} onsubmit={(e) => { e.preventDefault(); void send(); }}>
+      <input type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-label={t.signin.email} placeholder={t.signin.email} bind:value={email} class="field" data-testid="signin-email" />
     </form>
-    {@render message()}
   {:else}
-    <p class="text-body mt-5">{t.signin.codeSent(email.trim())}</p>
-    <div class="relative mt-4 {shake ? 'animate-shake' : ''}" onanimationend={() => (shake = false)}>
-      <div class="grid grid-cols-6 gap-2" aria-hidden="true">
-        {#each { length: CODE_LENGTH } as _, i}
-          <div class="num bg-surface-2 grid h-15 place-items-center rounded-sm font-semibold {i === code.length && !busy ? 'ring-ink ring-2' : ''}" style="font-size: var(--t-heading)">{code[i] ?? ''}</div>
-        {/each}
-      </div>
-      <input
-        bind:this={codeInput}
-        value={code}
-        oninput={typed}
-        type="text"
-        inputmode="numeric"
-        autocomplete="one-time-code"
-        pattern="[0-9]*"
-        maxlength={CODE_LENGTH}
-        aria-label={t.signin.code}
-        disabled={busy}
-        class="absolute inset-0 size-full opacity-0"
-        data-testid="signin-code"
-      />
-    </div>
-    {@render message()}
-    <div class="mt-3 flex flex-wrap items-center gap-x-2">
-      <Button variant="plain" size="sm" class="-ml-4" disabled={wait > 0 || busy} onclick={() => send(true)} data-testid="signin-resend">
-        {wait > 0 ? t.signin.sendAgainIn(String(wait)) : t.signin.sendAgain}
-      </Button>
-      <Button variant="plain" size="sm" disabled={busy} onclick={() => { step = 'email'; error = ''; }}>{t.signin.otherEmail}</Button>
+    <p class="text-body break-words">{t.signin.codeSent(email.trim())}</p>
+    <div class="mt-4 {shake ? 'animate-shake' : ''}" onanimationend={() => (shake = false)}>
+      <input bind:this={field} {@attach (el) => el.focus({ preventScroll: true })} value={code} oninput={typed} type="text" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="done" aria-label={t.signin.code} readonly={busy} class="field num text-title! text-center tracking-[0.4em]" data-testid="signin-code" />
     </div>
   {/if}
-
-  <!-- SCREENS.md section 5: small print linking to Terms and Privacy (M9a), the links as plain actions 44 high -->
-  <div class="mt-4" data-testid="signin-legal">
-    <p class="text-caption text-ink-2">{t.signin.legal}</p>
-    <div class="-ml-4 flex flex-wrap">
+  <p class="text-callout mt-2 min-h-5 {error === t.signin.sentAgain ? 'text-ink-2' : 'text-alert'}" role="alert" data-testid="signin-error">{error}</p>
+  {#if step === 'code'}
+    <Button variant="plain" size="sm" class="-ml-4" disabled={wait > 0 || busy} onclick={() => send(true)} data-testid="signin-resend">{wait > 0 ? t.signin.sendAgainIn(String(wait)) : t.signin.sendAgain}</Button>
+  {/if}
+  <div class="text-caption text-ink-2" data-testid="signin-legal">
+    <p>{t.signin.legal}</p>
+    <div class="flex gap-4">
       {#each [['/terms.html', t.settings.terms], ['/privacy.html', t.settings.privacy]] as [href, label] (href)}
-        <a {href} target="_blank" rel="noopener" class="text-callout text-accent-ink active:bg-surface-2 inline-flex min-h-11 items-center rounded-sm px-4 font-semibold transition-colors duration-[var(--d-press)]">{label}</a>
+        <a {href} target="_blank" rel="noopener" class="inline-flex min-h-11 items-center underline">{label}</a>
       {/each}
     </div>
   </div>
-
-  {#snippet footer()}
-    {#if step === 'email'}
-      <Button variant="primary" size="lg" full disabled={!validEmail || busy} onclick={() => send()} data-testid="signin-send">
-        {busy ? t.signin.sending : t.signin.sendCode}
-      </Button>
-    {:else}
-      <Button variant="primary" size="lg" full disabled={code.length < CODE_LENGTH || busy} onclick={verify} data-testid="signin-verify">
-        {busy ? t.signin.checking : t.shell.signIn}
-      </Button>
-    {/if}
-  {/snippet}
 </Floating>

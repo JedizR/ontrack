@@ -1,6 +1,6 @@
 # Sources
 
-The ledger behind `docs/SCIENCE.md` section 14 and `src/lib/model/engine/constants.ts`. Checked on 2026-11-12 in M2 by `source-checker` agents (the `science-check` skill), one per paper or pair of papers. Each agent opened the source and read the passage; "abstract" means the full text could not be reached. T1 added S20 to S25 and read S7 again the same way, on 12 November 2026.
+The ledger behind `docs/SCIENCE.md` section 14 and `src/core/engine/constants.ts`. Checked on 2026-11-12 in M2 by `source-checker` agents (the `science-check` skill), one per paper or pair of papers. Each agent opened the source and read the passage; "abstract" means the full text could not be reached. T1 added S20 to S25 and read S7 again the same way, on 12 November 2026.
 
 Verdicts: **confirmed** (the source states the value), **corrected** (the source says something different, given in the next column), **not found**. Status is what the app shows in The science: **Verified**, **Working assumption** (Ontrack's choice, sometimes against the source, see `docs/DECISIONS.md` under M2), or **Being checked**.
 

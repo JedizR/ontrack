@@ -1,8 +1,8 @@
 # Ontrack: the science
 
-This file is the specification for `src/lib/model/engine/`. Engine version 1.
+This file is the specification for `src/core/engine/`. Engine version 1.
 
-**Status of the numbers.** Every source was checked in M2 by the `science-check` skill. `docs/SOURCES.md` holds each verdict and `src/lib/model/engine/constants.ts` each value's status. Values marked "assumption" are engineering choices, not findings, and the app labels them Working assumption. Corrections the check made, and choices kept against a source, are listed under M2 in `docs/DECISIONS.md`.
+**Status of the numbers.** Every source was checked in M2 by the `science-check` skill. `docs/SOURCES.md` holds each verdict and `src/core/engine/constants.ts` each value's status. Values marked "assumption" are engineering choices, not findings, and the app labels them Working assumption. Corrections the check made, and choices kept against a source, are listed under M2 in `docs/DECISIONS.md`.
 
 **Stance.** Equations give a starting estimate. Mifflin-St Jeor predicted resting energy within 10 percent of measured in more people than any other equation, but one person's error can be larger (S18). The weekly check-in in section 10 is what makes a target accurate for one person. The app says so.
 
@@ -61,7 +61,7 @@ Intensity bands (S5, S13): light 1.6 to 2.9 METs, moderate 3.0 to 5.9, vigorous 
 
 Sources for the bands: S7 for gaining, S9 for losing.
 
-**Goals as asked (U1a).** Onboarding offers five goals; the engine still has three, and the two behind "Not what you're looking for?" each add one rule in the onboarding draft (`AIMS` in `src/flows/onboarding/draft.ts`), no constant and no stored field:
+**Goals as asked (U1a).** Onboarding offers five goals; the engine still has three, and the two behind "Not what you're looking for?" each add one rule in the onboarding draft (`AIMS` in `src/core/draft.ts`), no constant and no stored field:
 - **Gain weight** (for lean people) is `gain` leading with the faster gain pace (0.75, provisional, S20) wherever `paceOptions` offers it: under BMI 20 and not to advanced lifters. Elsewhere it is the gain goal's own default with the line saying why. The other paces stay on Your plan, and the surplus cap still applies (vector J).
 - **Lose fat and build muscle** is `lose` held at the gentle pace (0.25), the smallest deficit the engine has (about 10 percent under maintenance), with the cut's protein, 2.0 g per kg (S8, S9, S10). No pace is offered. A meta-regression found that lean mass gains from resistance training stopped at a deficit of about 500 kcal a day (S26); the gentle pace stays under it up to about 180 kg of body weight, and above that the plan is a slow cut. Recomposition was seen in studies both under and over maintenance, with protein above 2.0 g per kg (S26). Below BMI 18.5 it keeps the weight steady, as Lose fat does (vector K). Stored as a `lose` plan, so the check-in steers it like any cut.
 

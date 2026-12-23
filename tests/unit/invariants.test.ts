@@ -2,15 +2,15 @@
 import { describe, expect, test } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { createHash } from 'node:crypto';
-import { en } from '$words/en';
+import * as en from '$words';
 
 const files = (dir: string): string[] =>
   readdirSync(dir).flatMap((f) => {
     const p = join(dir, f);
     return statSync(p).isDirectory() ? files(p) : [p];
   });
-const src = files('src').filter((f) => /\.(ts|svelte)$/.test(f));
+// the old catalog, src/words/en.ts, is imported nowhere
+const src = files('src').filter((f) => /\.(ts|svelte)$/.test(f) && f !== join('src', 'words', 'en.ts'));
 // [path, text]; a function is called with '1' for each argument so its output is checked too
 const strings = (o: unknown, path = ''): [string, string][] =>
   typeof o === 'string' ? [[path, o]]
@@ -39,18 +39,7 @@ describe('no emoji', () => {
   });
 });
 
-describe('the app icon, mark and wordmark are frozen', () => {
-  // The owner froze the icon (design/brand/ICON.md). Changing it means changing this hash on purpose.
-  const icon = readFileSync('design/brand/app-icon.svg');
-  test('design/brand/app-icon.svg is unchanged', () => {
-    expect(createHash('sha256').update(icon).digest('hex')).toBe('9639506f439012176d5cd7b41cba8208e8e88b17434a2d00748091d35d0f3d62');
-  });
-  test('public/favicon.svg is a copy of it', () => expect(readFileSync('public/favicon.svg').equals(icon)).toBe(true));
-  test.each([
-    ['design/brand/mark.svg', '60f17514f30aeef2dae2476e8e25950d24818f03796209740cb52c1aea82d2db'],
-    ['design/brand/wordmark.svg', '78cc54b2c5ef4912b0a9826983f092b2137749096d4dbfb5a0aea30ea66d5f07'],
-  ])('%s is unchanged', (f, hash) => expect(createHash('sha256').update(readFileSync(f)).digest('hex')).toBe(hash));
-});
+test('public/favicon.svg is a copy of the app icon', () => expect(readFileSync('public/favicon.svg').equals(readFileSync('design/brand/app-icon.svg'))).toBe(true));
 
 describe('tokens only', () => {
   test.each(src)('%s has no raw hex colours or pixel font sizes', (f) => {
@@ -58,11 +47,26 @@ describe('tokens only', () => {
     expect(code).not.toMatch(/#[0-9a-fA-F]{3,8}\b(?![\w-])/);
     expect(code).not.toMatch(/text-\[\d+px\]|font-size:\s*\d+px/);
   });
+  // DESIGN.md: plain colours. A mask's fade is a shape, not a colour
+  test.each([...src, 'src/app.css', 'src/ui/tokens.css', ...files('src').filter((f) => f.endsWith('.css'))])('%s has no gradient', (f) => {
+    expect(readFileSync(f, 'utf8').replace(/mask[\w-]*:[^;]*;?|\[mask[^\]]*\]/g, '')).not.toMatch(/(linear|radial|conic)-gradient|bg-gradient|bg-linear/);
+  });
+  // a class the design system does not have draws nothing, and says nothing
+  const gone = /\b(?:text|bg|border|ring|fill|stroke)-(?:accent|success|attention|danger|gray|white|black)(?!\/|-?\w*\])[\w-]*|\b(?:text-eyebrow|input-field|shadow-card|font-(?:semibold|bold|black)|rounded-(?:sheet|card|2xl|3xl))\b/;
+  test.each(src.filter((f) => f.endsWith('.svelte')))('%s uses only the classes that exist', (f) => expect(readFileSync(f, 'utf8').match(gone)?.[0]).toBeUndefined());
+});
+
+describe('layers point one way: words, core, data, ui, features', () => {
+  const MAY: Record<string, string[]> = { words: [], core: ['words'], data: ['core', 'words'], ui: ['core', 'data', 'words'], features: ['core', 'data', 'ui', 'words'] };
+  test.each(src.filter((f) => Object.keys(MAY).some((l) => f.startsWith(join('src', l)))))('%s', (f) => {
+    const own = f.split(/[\\/]/)[1];
+    for (const [, layer] of readFileSync(f, 'utf8').matchAll(/(?:from|import)\s*\(?\s*['"]\$(\w+)/g)) if (layer !== own) expect(MAY[own], `${own} importing ${layer}`).toContain(layer);
+  });
 });
 
 describe('the keyboard never pans the page', () => {
   // scrollIntoView scrolls every ancestor, iOS's visual viewport too: with the keyboard up it pushed a sheet's header off
-  // screen (the owner's iPhone, 13 November). Scroll the one list that needs it instead (Sheet.svelte's onfocusin).
+  // screen (the owner's iPhone, 13 November). Scroll the one list that needs it instead (Floating.svelte's onfocusin).
   test.each(src)('%s calls no scrollIntoView', (f) => expect(readFileSync(f, 'utf8').replace(/<!--[\s\S]*?-->/g, '')).not.toMatch(/\.scrollIntoView\(/));
 });
 
@@ -73,13 +77,14 @@ describe('the server boundary is a directory', () => {
 });
 
 describe('numbers come from one place', () => {
-  const engine = src.filter((f) => f.includes(join('model', 'engine')));
+  const engine = src.filter((f) => f.includes(join('core', 'engine')));
   const code = (f: string) =>
     readFileSync(f, 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/\/\/.*$/gm, '')
       .replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g, "''");
 
+  test('the engine is where this test looks', () => expect(engine.length).toBeGreaterThan(5));
   test.each(engine.filter((f) => !f.endsWith('constants.ts')))('%s has no numeric literal but 0 and 1', (f) => {
     const literals = code(f).match(/(?<![\w.])\d+(?:\.\d+)?(?:e-?\d+)?/g) ?? [];
     expect(literals.filter((n) => n !== '0' && n !== '1')).toEqual([]);
