@@ -263,7 +263,8 @@
       .flash { display: block; z-index: 3; border-radius: var(--r-xl); opacity: 0; }
       .thumb { opacity: 0; }                                   /* the plate itself lands here */
 
-      .go .words, .go .plate, .shot-title, .frame, .day, .lens, .aim, .button i, .flash { animation: linear both; animation-timeline: --go; animation-range: contain 0% contain 100%; }
+      /* written out: with no name in it, the build shortens `animation: linear both` to `none`, and the scene forgets its last frame */
+      .go .words, .go .plate, .shot-title, .frame, .day, .lens, .aim, .button i, .flash { animation-timing-function: linear; animation-fill-mode: both; animation-timeline: --go; animation-range: contain 0% contain 100%; }
       /* out of reach once out of sight; apart from the fade, which then stays off the main thread */
       @keyframes hidden { from, to { visibility: hidden; } }
       .go .words { animation-name: leave, hidden; animation-range: contain 0% contain 100%, contain 16% exit 100%; animation-fill-mode: both, forwards; }

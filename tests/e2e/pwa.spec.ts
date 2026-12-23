@@ -1,4 +1,4 @@
-// What only a production build shows: airplane mode, updating, and how fast a year of data starts. Build and serve one first:
+// What only a production build shows: airplane mode, updating, how fast a year of data starts, and what the minifier did to the landing page. Build and serve one first:
 //   VITE_BACKEND=mock VISION_PROVIDER=mock pnpm vite build
 //   VITE_BACKEND=mock VISION_PROVIDER=mock pnpm vite preview --port 5297 --strictPort
 //   E2E_BASE_URL=http://localhost:5297 pnpm exec playwright test --project=pwa
@@ -207,4 +207,12 @@ test('a year of data starts at once, and taps answer in the next frames', async 
   console.log(JSON.stringify({ task: 'a year, 4x slower CPU', firstPaint: Math.round(paint ?? 0), seenMs: mid('seen'), readyMs: mid('ready'), taps }));
   expect(mid('ready')).toBeLessThan(1500);
   await browser.close();
+});
+
+test('the landing page keeps its last frame: scrolled past the first scene, the day stays and the plates stay gone', async ({ page }) => {
+  await page.goto('/');
+  const seen = (sel: string) => page.locator(sel).first().evaluate((e) => e.checkVisibility({ opacityProperty: true }));
+  await page.getByTestId('landing-hero').evaluate((e) => scrollTo(0, e.clientHeight - innerHeight + 100));
+  await expect.poll(() => seen('[data-testid="landing-day"]')).toBe(true);
+  expect(await seen('[data-testid="landing-hero"] .plate:not(.main)')).toBe(false);
 });
