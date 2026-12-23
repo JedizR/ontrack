@@ -27,7 +27,7 @@ Preview and production share one database. A preview can change real data.
 
 1. Branch from an up to date `main` (`feat-<name>`, `fix-<name>`).
 2. Bump `version` in [`package.json`](../package.json). Update [STATE.md](STATE.md).
-3. Run `pnpm verify`, then `pnpm test:e2e` on its own.
+3. Run `pnpm verify`, then `pnpm test:e2e` on its own, then `pnpm test:motion` (every animation, on a production build). CI does not run the last one: its machines draw in software and drop the frames being judged.
 4. Commit, push, `gh pr create`. Add the `full-ci` label for changes to stored data, sync, sign in, server code or row level security.
 5. Check the preview.
 6. When CI is green and the owner says deploy: `gh pr merge --squash`, `git switch main && git pull`, `git tag vX.Y.Z && git push origin vX.Y.Z`.
@@ -35,7 +35,7 @@ Preview and production share one database. A preview can change real data.
 8. `pnpm smoke:prod`. After a sync or policy change, also `pnpm test:live`.
 9. Check that CI on `main` is green.
 
-CI ([`ci.yml`](../.github/workflows/ci.yml), `ubuntu-24.04`): the quick job runs on pull requests and pushes to `main`. The full job (all Playwright projects in three shards, plus the offline pass) runs on a `v1` or later tag, the `full-ci` label or a manual run. Changes only to docs or Markdown skip CI, except `docs/SOURCES.md`.
+CI ([`ci.yml`](../.github/workflows/ci.yml), in Playwright's own image: raise its version with the package's): the quick job runs on pull requests and pushes to `main`. The full job (all Playwright projects in three shards, plus the offline pass) runs on a `v1` or later tag, the `full-ci` label or a manual run. Changes only to docs or Markdown skip CI, except `docs/SOURCES.md`.
 
 ## Roll back
 
@@ -115,5 +115,5 @@ The owner uses the app daily with real data. Every release must keep it intact.
 - **`pnpm test:live`** runs must be 5 minutes apart (sign in rate limit).
 - **Permissions-Policy** in [`vercel.json`](../vercel.json) must allow camera, microphone and location. Dev and tests never send it, so only production would block a feature.
 - **Playwright:** never two runs at once, and do not edit files during a run. A stuck port: `lsof -ti :5199 | xargs kill`. The test date is frozen at 2026-11-11.
-- **WebKit headless draws no blur**, and CI must stay on `ubuntu-24.04`.
+- **WebKit headless draws no blur.**
 - **Watching a deploy:** match the deployment URL, not the "Production deployments" header line.

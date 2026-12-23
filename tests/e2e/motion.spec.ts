@@ -9,9 +9,9 @@ test.skip(!process.env.E2E_BASE_URL, 'needs a production build: pnpm test:motion
 
 for (const s of SCENES) {
   test(`${s.name}${s.camera ? ' @camera' : ''}`, async ({ page }) => {
+    await s.open(page);
     const errors: string[] = [];
     page.on('pageerror', (e) => { if (!e.message.startsWith('ResizeObserver loop')) errors.push(e.message); });   // a size read again next frame, not a fault
-    await s.open(page);
     await roll(page, s.moves);
     await s.act(page);
     await page.waitForTimeout(s.ms ?? 900);

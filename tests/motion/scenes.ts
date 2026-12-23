@@ -91,7 +91,7 @@ export const SCENES: Scene[] = [
     moves: [m('.go .main', 'x'), m('.go .main', 'w'), m('.go .plate:not(.main)', 'x', { gone: true }), m('.go .words', 'opacity', { gone: true }), m('.frame', 'opacity'), m('.frame', 'w'), m('.shot-title', 'opacity'), m('.lens', 'opacity', { back: true }), m('.aim', 'w', { gone: true }), m('.button i', 'w', { gone: true }), m('.day', 'opacity'), m('.day .text-hero', 'text')],
   },
   {
-    name: 'scenes', of: ['features/landing/Landing.svelte'], open: async (p) => { await openFresh(p); await still(p, 1200); await scroll('top', 'held', 200)(p); await still(p, 1200); }, act: scroll('held', id('landing-end'), 5200), ms: 1200,
+    name: 'scenes', of: ['features/landing/Landing.svelte'], open: async (p) => { await openFresh(p); await still(p, 1200); await scroll('top', 'held', 200)(p); await still(p, 1200); }, act: scroll('held', id('landing-end'), 5200), ms: 1800,
     moves: [m(`${id('landing-thai')} .up`, 'opacity'), css('.roll', 'rotate'), css('.roll', 'translate'), css('.seat', 'translate'), css('.seat', 'rotate'), css(`${id('landing-table')} .bg-done`, 'scale'), m(`${id('landing-check')} .text-hero`, 'text'), m(`${id('landing-move')} .text-hero`, 'text'), css('.end .plate', 'translate'), m('.stay', 'opacity', { gone: true })],
   },
   {

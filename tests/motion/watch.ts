@@ -39,9 +39,14 @@ export const roll = (page: Page, moves: Move[]) => page.evaluate((moves) => {
     if (!r.width && !r.height) return null;
     return String({ x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height }[m.what]);
   };
+  // a late frame shows in one clock or the other, its stamp or when it was really drawn: the longer gap counts
+  let stamp = 0, drawn = 0, clock = 0;
   const frame = (now: number) => {
     if (!take.on) return;
-    take.times.push(now);
+    const real = performance.now();
+    clock += stamp ? Math.max(now - stamp, real - drawn) : 0;
+    [stamp, drawn] = [now, real];
+    take.times.push(clock);
     moves.forEach((m, i) => { const v = read(m, i); take.tracks[i].push(v); });
     requestAnimationFrame(frame);
   };

@@ -80,8 +80,10 @@ jobs:
           key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright test --shard=${{ matrix.shard }}/3
-      - name: every animation, offline, updating and speed, on a production build
-        run: sh scripts/on-build.sh --project=pwa --project=motion --project=motion-camera --shard=${{ matrix.shard }}/3
+      # not `pnpm test:motion`: this machine draws in software and drops frames, so it would judge itself. It runs before a release.
+      - name: offline, updating and speed on a production build
+        if: matrix.shard == 1
+        run: sh scripts/on-build.sh --project=pwa
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
