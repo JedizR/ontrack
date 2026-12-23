@@ -4,14 +4,12 @@
 // compute. A number that is not known is left out, so the coach never talks about it.
 import * as t from '$words';
 import { proteinOnTrack, roundTarget, type Goal } from './engine';
-import { LIBRARY } from './tables/exercises';
 import type { Food } from './tables/foods';
 import { num } from './format';
 import { heightText, weightText, type Units } from './units';
-import { lastSets, newBests, totals } from './workout';
 import type { WeekStats } from './progress';
 import { MAX_CANDIDATES, type CoachCandidate, type CoachFacts } from './coach-api';
-import type { Checkin, Profile, Program, SessionLog, Workout } from './records';
+import type { Checkin, Profile, Program } from './records';
 
 type Id = keyof typeof t.coach.facts;
 /** The facts with a value: each gets its label from the catalog, the others are left out. */
@@ -34,18 +32,12 @@ export type WeekInput = {
   units: Units;
   /** the trend weight now and seven days ago, kg, when both are known */
   trend?: { now: number; was: number };
-  /** every logged session, to find the week's new best lifts */
-  logs: SessionLog[];
 };
-/** The week recap's facts (and what Ask Ontrack is told): intake against target, days logged, protein days, sessions, trend, new bests. */
-export function weekFacts({ week, proteinG, units, trend, logs }: WeekInput): CoachFacts {
+/** The week recap's facts (and what Ask Ontrack is told): intake against target, days logged, protein days, sessions, trend. */
+export function weekFacts({ week, proteinG, units, trend }: WeekInput): CoachFacts {
   const { days, training } = week;
   const complete = days.filter((d) => d.complete);
   const proteinDays = complete.filter((d) => proteinOnTrack(d.protein, proteinG)).length;
-  const [from, to] = [days[0]?.date, days.at(-1)?.date];
-  const bests = logs
-    .filter((l) => l.workout && from && to && l.date >= from && l.date <= to)
-    .reduce((n, l) => n + newBests(logs.filter((o) => o.date < l.date), l.workout!).length, 0);
   return facts([
     ['avg_kcal', week.meanIntake != null && kcal(week.meanIntake)],
     ['target_kcal', week.meanTarget > 0 && kcal(week.meanTarget)],
@@ -53,7 +45,6 @@ export function weekFacts({ week, proteinG, units, trend, logs }: WeekInput): Co
     ['protein_days', complete.length > 0 && t.checkin.of(num(proteinDays), num(complete.length))],
     ['sessions', training.planned > 0 && t.checkin.of(num(training.done), num(training.planned))],
     ['weight_change', trend && change(trend.now - trend.was, units)],
-    ['new_bests', bests > 0 && t.coach.values.lifts(num(bests))],
   ]);
 }
 
@@ -132,37 +123,6 @@ export function checkinFacts({ stats: s, proposal: p, goal, targetRate }: Checki
     ['weigh_ins', num(s.weighIns)],
     ['maintenance', s.tdeeObserved != null && kcal(roundTarget(s.tdeeObserved))],
     ['change', moves && t.coach.values.perDay(num(Math.abs(p.kcalChange)))],
-  ]);
-}
-
-export type SessionInput = {
-  workout: Workout;
-  /** the logs before this session, with their workouts */
-  before: SessionLog[];
-  units: Units;
-};
-/** A finished strength session: its totals, its new bests, and its volume against last time on the lifts done before. */
-export function sessionFacts({ workout, before, units }: SessionInput): CoachFacts {
-  const sum = totals(workout);
-  const bests = newBests(before, workout);
-  const best = bests[0] && LIBRARY[bests[0].exerciseId];
-  // like for like: only the lifts that were done before, this time against last time
-  const volume = (lifts: Workout['lifts']) => totals({ ...workout, lifts }).volumeKg;
-  let [now, was] = [0, 0];
-  for (const lift of workout.lifts) {
-    const sets = lastSets(before, lift.exerciseId);
-    if (!sets) continue;
-    now += volume([lift]);
-    was += volume([{ exerciseId: lift.exerciseId, sets }]);
-  }
-  return facts([
-    ['sets', sum.sets > 0 && num(sum.sets)],
-    ['volume', sum.volumeKg > 0 && weightText(sum.volumeKg, units, 0)],
-    ['volume_change', now > 0 && was > 0 && change(now - was, units, 0)],
-    ['new_bests', bests.length > 0 && t.coach.values.lifts(num(bests.length))],
-    ['best_lift', best && `${best.name} ${weightText(bests[0].kg, units, 1)}`.slice(0, 40)],
-    ['time', workout.seconds >= 60 && t.after.minN(num(Math.round(workout.seconds / 60)))],
-    ['effort', workout.effort != null && t.coach.values.effort(num(workout.effort))],
   ]);
 }
 

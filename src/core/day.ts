@@ -139,10 +139,3 @@ export function recentFoods(meals: Meal[], n = 8): { foodId: string; grams?: num
   }
   return out;
 }
-
-/** The weigh-in prompt shows when the last weigh-in is this many days old or more, or there is none. */
-export const WEIGH_PROMPT_DAYS = 3;
-export function weighInDue(dates: string[], date: string) {
-  const last = dates.filter((d) => d <= date).sort().at(-1);
-  return !last || daysBetween(last, date) >= WEIGH_PROMPT_DAYS;
-}

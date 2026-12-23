@@ -240,7 +240,6 @@ export type Day = z.infer<typeof daySchema>;
 export type FoodMemory = z.infer<typeof foodSchema>;
 export type Supplement = z.infer<typeof supplementSchema>;
 export type Product = z.infer<typeof productSchema>;
-export type Social = z.infer<typeof socialSchema>;
 export type DataOf = { [C in Collection]: z.infer<(typeof SCHEMAS)[C]> };
 
 /** Deterministic ids for one-per-user and one-per-day records, so two devices converge instead of duplicating. */

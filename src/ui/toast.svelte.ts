@@ -17,5 +17,3 @@ export function dismiss(id?: string) { if (!id || toasts.now?.id === id) toasts.
 
 /** Said after something was logged or deleted, with the way back. A new one replaces the last, so Undo is never ambiguous. */
 export const undoToast = (text: string, undo: () => void) => toast(text, { id: `undo${++n}`, action: { label: t.toast.undo, onClick: undo } });
-/** Signing out: what Undo would bring back is gone. */
-export const dismissUndo = () => { if (toasts.now?.id.startsWith('undo')) toasts.now = null; };

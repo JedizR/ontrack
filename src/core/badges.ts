@@ -2,7 +2,7 @@
 // here looks at weight or calories. Three land in the first month, then further and further apart.
 import type { Meal } from './records';
 
-export type Badge = { id: 'photo' | number; day: number };
+type Badge = { id: 'photo' | number; day: number };
 export const KEEPS = [3, 7, 14, 30, 60, 100, 180, 365] as const;
 
 /** The days with something logged, oldest first. */

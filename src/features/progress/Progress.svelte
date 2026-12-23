@@ -188,7 +188,7 @@
     if (!w || !plan || !profile || !w.days.some((d) => d.complete)) return null;
     const now = acct?.trendOn(today), was = acct?.trendOn(addDays(today, -7));
     const trend = now != null && was != null ? { now, was } : undefined;
-    return { kind: 'week', facts: weekFacts({ week: w, proteinG: plan.proteinG, units: profile.units, trend, logs: db.live('slog').map((r) => r.data) }), localDate: today };
+    return { kind: 'week', facts: weekFacts({ week: w, proteinG: plan.proteinG, units: profile.units, trend }), localDate: today };
   });
   const asked = $derived.by(() => {
     if (!plan || !profile) return null;

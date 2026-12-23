@@ -101,21 +101,9 @@ export function applyTheme() {
   paintTop();
 }
 
-// the status bar continues the colour at the top of the screen (the owner, feedback 1): the canvas, or the landing
-// hero's sky. theme-color for Safari up to 18, and the page's background for Safari 26, which samples it instead. L3: the
-// body's as well as the root's, since Safari blends the body's background over the root's and the body's canvas showed
-// as the owner's white bar
-// or a function giving the colour, for the landing page, whose colour follows the section at the top of the screen
-let top: string | (() => string) = '--canvas';
-export function topColour(token: string | (() => string) = '--canvas') {
-  top = token;
-  paintTop();
-}
+// the status bar continues the page: theme-color, the canvas's own colour
 function paintTop() {
-  const root = document.documentElement;
-  const colour = typeof top === 'function' ? top() : getComputedStyle(root).getPropertyValue(top).trim();
-  if (!colour) return;
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', colour));
-  root.style.backgroundColor = document.body.style.backgroundColor = top === '--canvas' ? '' : colour;
+  const colour = getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim();
+  if (colour) document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', colour));
 }
 media?.addEventListener('change', applyTheme);

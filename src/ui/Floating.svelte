@@ -41,7 +41,7 @@
   let head = $state(0), body = $state(0), foot = $state(0);
   let settled = $state(false);   // the first height is where it opens; later ones move
   let drag = $state(0), dragging = $state(false);
-  let back = false;              // Back's step comes from the left
+  let back = $state(false);      // Back's step comes from the left
   const above = $derived(open ? stack.above(id) : 0);
 
   const close = () => { open = false; onclose?.(); };

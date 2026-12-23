@@ -7,12 +7,12 @@ import { sanitise, validate } from '../../server/coach/validate';
 import { validateProgram, PROGRAM_JSON_SCHEMA } from '../../server/coach/program';
 import type { CoachInput, CoachProvider } from '../../server/coach/provider';
 import { coachRequest, MAX_BODY_BYTES, type CoachFacts, type CoachRequest, type ProgramRequest } from '$core/coach-api';
-import { en } from '$words/en';
-import { askFacts, checkinFacts, gapCandidates, gapFacts, sessionFacts, weekFacts } from '$core/coach-facts';
+import * as en from '$words';
+import { askFacts, checkinFacts, gapCandidates, gapFacts, weekFacts } from '$core/coach-facts';
 import type { DayStats, WeekStats } from '$core/progress';
 import type { Food } from '$core/tables/foods';
 import { TEMPLATES } from '$core/tables/templates';
-import { programSchema, type Checkin, type Program, type SessionLog, type Workout } from '$core/records';
+import { programSchema, type Checkin, type Program } from '$core/records';
 
 vi.mock('$data/session.svelte', () => ({ session: { backend: { accessToken: async () => 'good' } } }));
 const { askCoach, askProgram, fill, template } = await import('$data/coach');
@@ -21,7 +21,7 @@ const DATE = '2026-11-16';
 const fact = (value: string, label = 'Label') => ({ label, value });
 const FACTS: CoachFacts = {
   avg_kcal: fact('2,310 kcal'), target_kcal: fact('2,400 kcal'), days_logged: fact('6 of 7'), protein_days: fact('5 of 6'),
-  sessions: fact('3 of 4'), weight_change: fact('+0.3 kg'), new_bests: fact('2 lifts'),
+  sessions: fact('3 of 4'), weight_change: fact('+0.3 kg'),
 };
 const CANDIDATES = [
   { id: 'chicken', name: 'Grilled chicken breast', grams: 100, kcal: 151, protein: 30.5 },
@@ -32,7 +32,7 @@ const CANDIDATES = [
 const req = (o: Partial<CoachRequest> & Pick<CoachRequest, 'kind'>): CoachRequest => ({ facts: FACTS, localDate: DATE, ...o });
 const ASK = req({ kind: 'ask', question: 'How is my protein?' });
 const GAP = req({ kind: 'gap', candidates: CANDIDATES, facts: { kcal_left: fact('640 kcal'), protein_left: fact('42 g') } });
-const KINDS = [req({ kind: 'week' }), req({ kind: 'checkin' }), req({ kind: 'session' }), GAP, ASK];
+const KINDS = [req({ kind: 'week' }), req({ kind: 'checkin' }), GAP, ASK];
 const PROFILE = { goal: 'lose', experience: 'intermediate' } as const;
 const PROGRAM: Program = { name: 'My week', sessions: TEMPLATES.find((t) => t.id === 'full-body-3')!.sessions };
 /** The owner's example, with the treadmill said */
@@ -80,10 +80,6 @@ describe('the slot rule', () => {
     expect(r('checkin', { lines: ['One.', 'Two.', 'Three.'] })).toMatchObject({ ok: false });
     expect(r('checkin', { lines: ['One. Two.'] })).toMatchObject({ ok: true });
     expect(r('checkin', { lines: ['One. Two. Three.'] })).toMatchObject({ ok: false, why: 'sentences' });
-    // session: a headline, and none or one line
-    expect(r('session', { headline: 'Stronger than last time' })).toEqual({ ok: true, text: { headline: 'Stronger than last time', lines: [] } });
-    expect(r('session', { headline: 'Done', lines: ['A.', 'B.'] })).toMatchObject({ ok: false });
-    expect(r('session', { lines: [] })).toMatchObject({ ok: false, why: 'headline' });
     // ask (27 Nov): one or two lines, 45 words, plain numbers allowed for a general fact
     expect(r('ask', { lines: [] })).toMatchObject({ ok: false });
     expect(r('ask', { lines: ['A.', 'B.', 'C.'] })).toMatchObject({ ok: false, why: 'lines' });
@@ -301,7 +297,7 @@ describe('POST /api/coach', () => {
       else expect(out.body.picks).toBeUndefined();
     }
     const week = (await read(await post(KINDS[0]))).body.text;
-    expect(week.headline).toBe('A week of new bests');
+    expect(week.headline).toBe('Training showed up');
     expect(week.lines.join(' ')).toContain('{{avg_kcal}}');
     expect(week.lines.join(' ')).not.toMatch(/\d/);
   });
@@ -411,14 +407,6 @@ describe('the app side', () => {
       expect(lines({ outcome: fact(o.data) })).toEqual([en.coach.checkin.few, en.coach.checkin.more]);
       expect(lines({ ...FACTS, outcome: fact(o.adherence) })).toEqual(['You averaged 2,310 kcal against a target of 2,400 kcal.', en.coach.checkin.first]);
     });
-    test('the session leads with a new best, then the change from last time', () => {
-      const head = (facts: CoachFacts) => template(req({ kind: 'session', facts })).text.headline;
-      expect(head({ new_bests: fact('1 lift') })).toBe(en.coach.session.best);
-      expect(head({ volume_change: fact('+450 kg') })).toBe(en.coach.session.stronger);
-      expect(head({ volume_change: fact('-450 kg') })).toBe(en.coach.session.lighter);
-      expect(head({})).toBe(en.coach.session.logged);
-      expect(template(req({ kind: 'session', facts: { volume: fact('4,250 kg'), sets: fact('18') } })).text.lines).toEqual(['You lifted 4,250 kg across 18 sets.']);
-    });
     test('the gap picks the three with the most protein per kcal, with their own numbers as the reason', () => {
       expect(template(GAP)).toEqual({
         source: 'template', text: { lines: [] },
@@ -475,7 +463,7 @@ describe('the app side', () => {
       const a = await askCoach(req({ kind: 'week' }));
       expect(a.source).toBe('ai');
       expect(a.text.lines[0]).toBe('You averaged 2,310 kcal against a target of 2,400 kcal.');
-      expect(a.text.headline).toBe('A week of new bests');
+      expect(a.text.headline).toBe('Training showed up');
       expect([...store.keys()]).toHaveLength(1);
       expect([...store.keys()][0]).toMatch(/^ot-coach:week:[0-9a-z]+$/);
       // slots are kept unfilled, the values come from the facts each time
@@ -567,26 +555,24 @@ const WEEK: WeekStats = {
   meanIntake: 2350, meanTarget: 2400, meanProtein: 115, onTrack: 2,
   training: { planned: 2, done: 1, skipped: 0, strength: 1, cardioMinutes: 0, cardioBand: 'below' },
 };
-const lifted = (kg: number, reps: number, exerciseId = 'bench-press'): Workout => ({ startedAt: '2026-11-11T03:00:00.000Z', seconds: 3300, effort: 8, lifts: [{ exerciseId, sets: [{ kg, reps }, { kg, reps }] }] });
-const log = (date: string, workout: Workout): SessionLog => ({ date, sessionKey: 'push', status: 'done', workout });
 const values = (f: CoachFacts) => Object.fromEntries(Object.entries(f).map(([id, x]) => [id, x.value]));
 /** every built set of facts is one the endpoint accepts */
 const accepted = (facts: CoachFacts, kind: CoachRequest['kind'] = 'ask') => expect(coachRequest.safeParse({ kind, facts, localDate: DATE, question: 'Why?' }).success).toBe(true);
 
 describe('weekFacts', () => {
-  const input = { week: WEEK, proteinG: 130, units: 'metric' as const, trend: { now: 72.3, was: 72 }, logs: [log('2026-11-03', lifted(60, 5)), log('2026-11-11', lifted(62.5, 5)), log('2026-11-20', lifted(70, 5))] };
-  test('intake against target, days logged, protein days, sessions, the trend and new bests', () => {
+  const input = { week: WEEK, proteinG: 130, units: 'metric' as const, trend: { now: 72.3, was: 72 } };
+  test('intake against target, days logged, protein days, sessions and the trend', () => {
     const f = weekFacts(input);
     expect(values(f)).toEqual({
-      avg_kcal: '2,350 kcal', target_kcal: '2,400 kcal', days_logged: '2 of 3', protein_days: '1 of 2', sessions: '1 of 2', weight_change: '+0.3 kg', new_bests: '1 lift',
+      avg_kcal: '2,350 kcal', target_kcal: '2,400 kcal', days_logged: '2 of 3', protein_days: '1 of 2', sessions: '1 of 2', weight_change: '+0.3 kg',
     });
     expect(f.avg_kcal.label).toBe('Average intake');
     accepted(f, 'week');
   });
-  test('leaves out what is not known, and counts only the logs of that week', () => {
-    const f = weekFacts({ ...input, week: { ...WEEK, meanIntake: null, training: { ...WEEK.training, planned: 0, done: 0 } }, trend: undefined, logs: [log('2026-11-03', lifted(60, 5))] });
+  test('leaves out what is not known', () => {
+    const f = weekFacts({ ...input, week: { ...WEEK, meanIntake: null, training: { ...WEEK.training, planned: 0, done: 0 } }, trend: undefined });
     expect(Object.keys(f)).toEqual(['target_kcal', 'days_logged', 'protein_days']);
-    expect(Object.keys(weekFacts({ ...input, week: { ...WEEK, days: [] }, logs: [] }))).toEqual(['avg_kcal', 'target_kcal', 'sessions', 'weight_change']);
+    expect(Object.keys(weekFacts({ ...input, week: { ...WEEK, days: [] }}))).toEqual(['avg_kcal', 'target_kcal', 'sessions', 'weight_change']);
   });
   test('shows the trend in the user\'s units, with its sign', () => {
     expect(weekFacts({ ...input, units: 'imperial', trend: { now: 72, was: 72.5 } }).weight_change.value).toBe('-1.1 lb');
@@ -612,25 +598,6 @@ describe('checkinFacts', () => {
     const few = of('need_data', 0, { ...stats, ratePctPerWeek: null, tdeeObserved: null, meanIntake: null, weighIns: 2 });
     expect(Object.keys(few)).toEqual(['goal', 'outcome', 'target_kcal', 'days_logged', 'weigh_ins']);
     expect(values(of('adherence', 0)).outcome).toBe('Reaching the target comes first');
-  });
-});
-
-describe('sessionFacts', () => {
-  const before = [log('2026-11-03', lifted(60, 5)), log('2026-11-05', lifted(100, 5, 'squat'))];
-  test('totals, new bests, and the volume against last time on the lifts done before', () => {
-    const f = sessionFacts({ workout: lifted(62.5, 5), before, units: 'metric' });
-    expect(values(f)).toEqual({ sets: '2', volume: '625 kg', volume_change: '+25 kg', new_bests: '1 lift', best_lift: 'Bench press 62.5 kg', time: '55 min', effort: '8 out of 10' });
-    accepted(f, 'session');
-  });
-  test('a lighter session, a first time, and a short one', () => {
-    expect(sessionFacts({ workout: lifted(55, 5), before, units: 'metric' }).volume_change.value).toBe('-50 kg');
-    expect(sessionFacts({ workout: lifted(55, 5), before, units: 'metric' }).new_bests).toBeUndefined();
-    const first = sessionFacts({ workout: { ...lifted(60, 5, 'deadlift'), seconds: 20, effort: undefined }, before, units: 'metric' });
-    expect(Object.keys(first)).toEqual(['sets', 'volume']); // nothing to compare, nothing to beat, no time or effort
-    expect(sessionFacts({ workout: { startedAt: '2026-11-11T03:00:00.000Z', seconds: 0, lifts: [] }, before: [], units: 'imperial' })).toEqual({});
-  });
-  test('in pounds', () => {
-    expect(sessionFacts({ workout: lifted(62.5, 5), before, units: 'imperial' }).volume.value).toBe('1,378 lb');
   });
 });
 

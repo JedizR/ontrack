@@ -15,7 +15,7 @@ export const MAX_HISTORY = 3;
 export const MAX_ANSWER = 400;
 /** A slot id: lower case letters and underscores, so it can never be mistaken for a number */
 export const SLOT = /^[a-z_]{1,24}$/;
-export const COACH_KINDS = ['week', 'checkin', 'session', 'gap', 'ask'] as const;
+export const COACH_KINDS = ['week', 'checkin', 'gap', 'ask'] as const;
 export type CoachKind = (typeof COACH_KINDS)[number];
 
 const str = (min: number, max: number) => z.string().check(z.minLength(min), z.maxLength(max));

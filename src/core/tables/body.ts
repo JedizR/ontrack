@@ -20,9 +20,6 @@ export const PARTS: Record<Muscle, string[]> = {
   core: ['abs', 'obliques'],
 };
 
-/** The map's fills: the body's grey, then three violet steps (tokens only), shared with the legends. */
-export const MUSCLE_STEPS = ['var(--track-bg)', 'color-mix(in srgb, var(--progress) 35%, var(--track-bg))', 'color-mix(in srgb, var(--progress) 68%, var(--track-bg))', 'var(--progress)'];
-
 /** The muscle a drawn part belongs to, or none. */
 export const muscleOf: Record<string, Muscle> = Object.fromEntries(
   (Object.entries(PARTS) as [Muscle, string[]][]).flatMap(([m, parts]) => parts.map((p) => [p, m])),

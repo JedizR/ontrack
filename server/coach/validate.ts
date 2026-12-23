@@ -9,7 +9,6 @@ const bad = (why: string): Checked => ({ ok: false, why });
 const RULES: Record<Exclude<CoachKind, 'gap'>, { headline: number; lines: [number, number]; words: number }> = {
   week: { headline: 6, lines: [2, 3], words: 40 },
   checkin: { headline: 0, lines: [1, 2], words: 40 },
-  session: { headline: 8, lines: [0, 1], words: 40 },
   // Ask Ontrack (27 Nov): super concise
   ask: { headline: 0, lines: [1, 2], words: 45 },
 };

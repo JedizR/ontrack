@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { C } from '$core/engine';
 import { SCIENCE } from '$core/tables/science';
 import { SOURCES } from '$core/tables/sources';
-import { en } from '$words/en';
+import * as en from '$words';
 
 test('every key of C is in exactly one group, and every group has a heading', () => {
   const listed = SCIENCE.flatMap((g) => g.keys);

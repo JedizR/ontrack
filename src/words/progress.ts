@@ -177,7 +177,6 @@ export const coach = {
     protein_days: 'Days protein was on track, of fully logged days',
     sessions: 'Sessions done of planned',
     weight_change: 'Weight trend change this week',
-    new_bests: 'New best lifts',
     rate: 'Weight trend',
     pace: 'Pace you chose',
     weigh_ins: 'Weigh-ins in the last three weeks',
@@ -185,12 +184,6 @@ export const coach = {
     change: 'Change to your daily target',
     outcome: 'What the check-in decided',
     goal: 'Your goal',
-    sets: 'Sets',
-    volume: 'Total lifted',
-    volume_change: 'Total lifted against last time',
-    time: 'Time',
-    effort: 'Effort',
-    best_lift: 'Biggest new best',
     kcal_left: 'Calories left today',
     protein_left: 'Protein left today',
     // Ask Ontrack (27 Nov): who the user is, their plan and their day, so the answer is about them
@@ -214,8 +207,6 @@ export const coach = {
   },
   values: {
     perDay: (n: string) => `${n} kcal a day`,
-    lifts: (n: string) => (n === '1' ? '1 lift' : `${n} lifts`),
-    effort: (n: string) => `${n} out of 10`,
     goal: { lose: 'Lose weight', maintain: 'Hold your weight', gain: 'Gain weight' },
     years: (n: string) => `${n} years`,
     sessions: (n: string) => (n === '1' ? '1 session a week' : `${n} sessions a week`),
@@ -227,7 +218,6 @@ export const coach = {
     protein: (days: string) => (days === '1' ? 'Protein was on track on 1 day.' : `Protein was on track on ${days} days.`),
     sessions: (n: string) => (n === '1' ? 'You finished 1 session.' : `You finished ${n} sessions.`),
     weight: (change: string) => `Your weight trend moved ${change} this week.`,
-    bests: (n: string) => `You set new bests on ${n}.`,
     more: 'Log a few more days and this recap fills in.',
   },
   checkin: {
@@ -239,13 +229,6 @@ export const coach = {
     first: 'Your target looks right, so reaching it comes first.',
     few: 'There are too few weigh-ins to measure your trend yet.',
     more: 'A few more weigh-ins and your next check-in can read your trend.',
-  },
-  session: {
-    best: 'A new best on the bar',
-    stronger: 'Stronger than last time',
-    lighter: 'A lighter session',
-    logged: 'Session logged',
-    lifted: (volume: string, sets: string) => `You lifted ${volume} across ${sets} sets.`,
   },
   gap: { reason: (protein: string, kcal: string) => `${protein} g protein for ${kcal} kcal` },
   ask: {

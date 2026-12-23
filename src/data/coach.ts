@@ -87,13 +87,13 @@ const leftOf = (u: CoachTextResponse['usage'] | undefined) => (u && 'usedThisMon
 /** The words the coach would have written, from the same facts and the catalog: no AI, the same on every call. */
 export function template({ kind, facts, candidates = [] }: CoachRequest): CoachAnswer {
   const v = (id: string) => facts[id]?.value;
-  const [avg, target, protein, sessions, weight, bests] = ['avg_kcal', 'target_kcal', 'protein_days', 'sessions', 'weight_change', 'new_bests'].map(v);
+  const [avg, target, protein, sessions, weight] = ['avg_kcal', 'target_kcal', 'protein_days', 'sessions', 'weight_change'].map(v);
   const some = (lines: (string | false | undefined)[]) => lines.filter((l): l is string => !!l);
   const answer = (text: CoachText, picks?: CoachPick[]): CoachAnswer => ({ source: 'template', text, ...(picks ? { picks } : {}) });
 
   if (kind === 'week') {
     const c = t.coach.week;
-    const lines = some([avg && target && c.intake(avg, target), protein && c.protein(protein), sessions && c.sessions(sessions), weight && c.weight(weight), bests && c.bests(bests)]).slice(0, 3);
+    const lines = some([avg && target && c.intake(avg, target), protein && c.protein(protein), sessions && c.sessions(sessions), weight && c.weight(weight)]).slice(0, 3);
     return answer({ headline: c.headline, lines: lines.length ? lines : [c.more] });
   }
   if (kind === 'checkin') {
@@ -103,12 +103,6 @@ export function template({ kind, facts, candidates = [] }: CoachRequest): CoachA
     const why = rate && pace ? c.trend(rate, pace) : avg && target ? c.intake(avg, target) : c.few;
     const so = outcome === o.up && change ? c.up(change) : outcome === o.down && change ? c.down(change) : outcome === o.adherence ? c.first : outcome === o.data ? c.more : c.stays;
     return answer({ lines: [why, so] });
-  }
-  if (kind === 'session') {
-    const c = t.coach.session;
-    const [volume, sets, change] = ['volume', 'sets', 'volume_change'].map(v);
-    const headline = bests ? c.best : change?.startsWith('+') ? c.stronger : change?.startsWith('-') ? c.lighter : c.logged;
-    return answer({ headline, lines: volume && sets ? [c.lifted(volume, sets)] : [] });
   }
   if (kind === 'gap') {
     // the most protein for the calories

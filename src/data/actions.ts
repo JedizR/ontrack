@@ -52,7 +52,6 @@ export function setGoalWeight(date: string, kg: number | null) {
   write('plan', rec.id, kg ? { ...rest, goalWeightKg: kg } : rest);
 }
 export const logWeight = (date: string, kg: number) => write('weight', ids.weight(date), { date, kg });
-export const deleteWeight = (date: string) => remove('weight', ids.weight(date));
 export const saveMeal = (m: Meal, id: string = uid()) => write('meal', id, m).id;
 /** Deletes a meal; its thumbnail leaves storage once Undo has had its time (M9a, the sync round). Returns the undo. */
 export function deleteMeal(id: string) {

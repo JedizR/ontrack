@@ -1,6 +1,6 @@
 // Today's numbers and the date helpers behind them.
 import { describe, expect, test } from 'vitest';
-import { dayView, mealSource, planFor, recentFoods, recentMeals, weighInDue } from '$core/day';
+import { dayView, mealSource, planFor, recentFoods, recentMeals } from '$core/day';
 import { addDays, atTime, dayTitle, dayTitleShort, daysBetween, lastWeek, timeOf, weekdayOf } from '$core/dates';
 import type { Meal, MealItem, Plan, Session } from '$core/records';
 
@@ -74,13 +74,6 @@ test('a meal is an estimate if any item is, a quick add if all are typed', () =>
   expect(mealSource([item(1), item(1, 'estimate')])).toBe('estimate');
   expect(mealSource([item(1, 'manual')])).toBe('manual');
   expect(mealSource([item(1), item(1, 'manual')])).toBe('database');
-});
-
-test('the weigh-in prompt waits three days', () => {
-  expect(weighInDue([], WED)).toBe(true);
-  expect(weighInDue(['2026-11-09'], WED)).toBe(false);
-  expect(weighInDue(['2026-11-08'], WED)).toBe(true);
-  expect(weighInDue(['2026-11-12'], WED)).toBe(true); // a later day does not count for an earlier one
 });
 
 describe('dates', () => {
