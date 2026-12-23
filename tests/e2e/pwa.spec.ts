@@ -67,9 +67,7 @@ test('airplane mode: a cold start and every feature but AI work, and all of it s
     await page.getByTestId('progress-log-weight').click();
     await pickerSave(page, '61.2');
     await page.getByTestId('avatar').click();
-    await page.getByTestId('set-checkin').click();
-    await page.getByTestId('set-checkin-day').getByRole('button', { name: 'Thursday' }).click();
-    await page.getByRole('button', { name: 'Back', exact: true }).last().click();
+    await page.getByTestId('set-checkin-day').getByRole('radio', { name: 'Thursday' }).click();
     const download = page.waitForEvent('download');
     await page.getByTestId('set-export-all').click();
     expect((await download).suggestedFilename()).toBe(`ontrack-${TODAY}.json`);

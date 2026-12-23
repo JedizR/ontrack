@@ -13,7 +13,7 @@
 /* Only the tokens exist: Tailwind's own colours, sizes, radii and shadows are gone */
 @theme {
   --color-*: initial; --font-*: initial; --text-*: initial; --radius-*: initial; --shadow-*: initial;
-  --animate-shake: shake 360ms var(--ease-out);
+  --animate-shake: shake 420ms ease-in-out;
   --animate-breathe: breathe 1.6s ease-in-out infinite alternate;
   @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
   @keyframes breathe { from { opacity: 0.35; } }
@@ -65,6 +65,11 @@
 @keyframes grow-up { from { scale: 1 0; } }
 @utility draw-in { stroke-dasharray: 1; animation: draw-in var(--d-count) var(--ease-out) backwards; }
 @keyframes draw-in { from { stroke-dashoffset: 1; } }
+
+/* the travelling dot (ui/dot.ts): it starts at its group's corner and is moved to the middle of its place */
+.here { position: absolute; top: 0; left: 0; border-radius: var(--r-full); background: var(--ink); scale: 0; pointer-events: none; transition: translate var(--d-move) var(--spring), scale var(--d-leave) var(--ease-out), width var(--d-move) var(--spring), height var(--d-move) var(--spring); }
+.here-under, .here-before { width: 10px; height: 10px; z-index: 1; }
+.here-before { width: 12px; height: 12px; }
 
 @layer base {
   html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; background: var(--canvas); }

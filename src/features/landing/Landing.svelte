@@ -13,6 +13,8 @@
   import TrendChart from '$ui/TrendChart.svelte';
   import Wordmark from '$ui/Wordmark.svelte';
   import { cards } from '$ui/cards.svelte';
+  import { reducedMotion } from '$ui/haptics';
+  import { tap } from '$ui/stage.svelte';
   import { prefs } from '$data/prefs.svelte';
   import { today, yearOf } from '$core/dates';
   import { fresh, step } from '$core/draft';
@@ -33,8 +35,27 @@
 
   const L = t.landing;
 
+  /** Everything leaves but the button, which draws in to a dot; the first question's line starts from it. */
+  let page = $state<HTMLElement>(), pill = $state<{ left: number; top: number; width: number; height: number }>();
+  async function leave(button: HTMLElement) {
+    const { left, top, width, height } = button.getBoundingClientRect(), mid = innerWidth / 2;
+    tap.x = left + width / 2;
+    tap.y = top + height / 2;
+    if (reducedMotion() || pill) return;
+    pill = { left, top, width, height };
+    button.style.visibility = 'hidden';
+    for (const el of page?.querySelectorAll<HTMLElement>('.plate') ?? []) {
+      const r = el.getBoundingClientRect(), [x = 0, y = 0] = getComputedStyle(el).translate.split(' ').map((v) => parseFloat(v) || 0);
+      if (r.bottom > 0 && r.top < innerHeight) el.animate({ translate: [`${x}px ${y}px`, `${x + (r.left + r.width / 2 - mid) * 0.7}px ${y + (r.top + r.height / 2 - innerHeight / 2) * 0.7}px`] }, { duration: LEAVE, easing: 'ease-in', fill: 'forwards' });
+    }
+    await page?.animate({ opacity: [1, 0] }, { duration: LEAVE, easing: 'ease-in', fill: 'forwards' }).finished;
+  }
+  const LEAVE = 420;
+  const draw = (el: HTMLElement) => { const { width: w, height: h } = pill!; el.animate({ clipPath: ['inset(0 0 round 40px)', `inset(${h / 2 - 8}px ${w / 2 - 8}px round 8px)`] }, { duration: LEAVE, easing: 'cubic-bezier(0.5, 0, 0.1, 1)', fill: 'forwards' }); };
+
   /** On to the first question, keeping any answers from an earlier visit. */
-  function start() {
+  async function start(e: MouseEvent) {
+    await leave(e.currentTarget as HTMLElement);
     const d = { ...(prefs.draft ?? fresh()), at: 'welcome' as const };
     prefs.draft = { ...d, at: step(d, yearOf(today()), 1) };
     scrollTo({ top: 0 });
@@ -79,7 +100,8 @@
 
 {#snippet kcal()}<span class="text-subhead text-ink-3 font-normal tracking-normal">{' '}{t.after.kcal}</span>{/snippet}
 
-<div class="page bg-canvas text-ink relative overflow-x-clip" data-testid="landing">
+{#if pill}<i class="bg-action pointer-events-none fixed z-30" style="left: {pill.left}px; top: {pill.top}px; width: {pill.width}px; height: {pill.height}px" {@attach draw} data-testid="landing-dot"></i>{/if}
+<div bind:this={page} class="page bg-canvas text-ink relative overflow-x-clip" inert={!!pill} data-testid="landing">
   <main>
     <section class="go" data-testid="landing-hero">
       <div class="pin">

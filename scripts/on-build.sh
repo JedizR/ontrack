@@ -1,0 +1,12 @@
+#!/bin/sh
+# End to end tests that only mean something on a production build: `sh scripts/on-build.sh --project=motion`. Builds with the
+# mock back end into test-results, serves it, and hands the rest of the line to Playwright. BUILT=1 uses the last build.
+set -e
+export VITE_BACKEND=mock VISION_PROVIDER=mock
+out=test-results/build port=${E2E_PORT:-5297}
+[ -n "$BUILT" ] || pnpm exec vite build --outDir $out --logLevel warn
+pnpm exec vite preview --outDir $out --port "$port" --strictPort >/dev/null 2>&1 &
+server=$!
+trap 'kill $server 2>/dev/null' EXIT
+until curl -fs "http://localhost:$port" >/dev/null; do sleep 0.3; done
+E2E_BASE_URL="http://localhost:$port" pnpm exec playwright test "$@"

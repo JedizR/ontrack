@@ -4,6 +4,7 @@
   import BoxHead from '$ui/BoxHead.svelte';
   import Button from '$ui/Button.svelte';
   import Chip from '$ui/Chip.svelte';
+  import { dot } from '$ui/dot';
   import { collapse } from '$ui/haptics';
   import { undoToast } from '$ui/toast.svelte';
   import { view } from '$ui/view.svelte';
@@ -50,7 +51,7 @@
       <BoxHead eyebrow={t.suggest.title} title={tpl.name} line={adds ? t.suggest.gainLine : t.train.suits[tpl.id]} />
       <p class="text-callout num text-ink-2 mt-3">{t.train.adds(num(perDay(program.sessions, weightKg)))}</p>
       <div class="mt-2 flex flex-wrap gap-x-2">
-        <Button size="sm" class="[&>span]:bg-canvas" onclick={() => undoToast(t.train.saved, changeProgram($state.snapshot(program)))} data-testid="suggest-use">{t.suggest.use}</Button>
+        <Button size="sm" onclick={() => undoToast(t.train.saved, changeProgram($state.snapshot(program)))} data-testid="suggest-use">{t.suggest.use}</Button>
         <Button variant="plain" size="sm" onclick={() => (prefs.suggestOff = true)} data-testid="suggest-later">{t.suggest.later}</Button>
       </div>
     </Box>
@@ -59,13 +60,13 @@
   <div out:collapse={{ leave: true }}>
     <Box data-testid="train-experience">
       <BoxHead title={t.experience.q} line={t.experience.trainLine} />
-      <div class="mt-3 flex flex-wrap gap-2 [&>button]:not-aria-pressed:bg-canvas" role="group" aria-label={t.experience.q}>
+      <div class="mt-2 -ml-3 flex flex-wrap" role="group" aria-label={t.experience.q} {@attach dot()}>
         {#each ['beginner', 'intermediate', 'advanced'] as const as level (level)}
           <Chip selected={picked === level} onclick={() => (picked = level)}>{t.experience[level]}</Chip>
         {/each}
       </div>
       <div class="mt-2 flex flex-wrap gap-x-2">
-        <Button size="sm" class="[&>span]:bg-canvas" disabled={!picked} onclick={save} data-testid="experience-save">{t.experience.save}</Button>
+        <Button size="sm" disabled={!picked} onclick={save} data-testid="experience-save">{t.experience.save}</Button>
         <Button variant="plain" size="sm" onclick={() => (prefs.liftAsked = true)} data-testid="experience-later">{t.suggest.later}</Button>
       </div>
     </Box>

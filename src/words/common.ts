@@ -24,6 +24,7 @@ export const after = {
   ofGrams: (n: string) => `of ${n} g`,
   toGo: 'to go',
   kmh: 'km/h',
+  soFar: 'so far',
   aWeek: 'a week',
   aMonth: 'a month',
   aYear: 'a year',
@@ -37,6 +38,7 @@ export const after = {
   proteinN: (n: string) => `${n} g protein`,
   carbsN: (n: string) => `${n} g carbs`,
   fatN: (n: string) => `${n} g fat`,
+  min: 'min',
   minN: (n: string) => `${n} min`,
   g: 'g',
   ml: 'ml',
@@ -122,8 +124,8 @@ export const move = {
 
 /** training days, one tap, then what is trained */
 export const days = {
-  q: 'How many days a week do you train?',
-  caption: 'Lifting, cardio and sport all count.',
+  q: 'How many days do you train?',
+  caption: 'In a usual week. Lifting, cardio and sport all count.',
   none: 'Not yet',
 };
 
@@ -174,11 +176,6 @@ export const toast = {
   mealUnsaved: 'Removed from your meals',
   changesSaved: 'Changes saved',
   notLoaded: 'That needs a connection the first time.',
-};
-
-export const wheel = {
-  /** the tenths column of a decimal wheel, read after its label */
-  tenths: (label: string) => `${label}, tenths`,
 };
 
 export const picker = {

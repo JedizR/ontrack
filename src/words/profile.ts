@@ -38,7 +38,7 @@ export const settings = {
   units: 'Units',
   evenLine: 'When off, training days get more',
   checkinDay: 'Check-in day',
-  checkinDayLine: 'The weekly check-in opens on this day.',
+  checkinDayLine: 'The weekly check-in opens on it.',
   reminders: 'Reminders',
   remindersLine: 'Cards on Today. No notifications.',
   remindCheckin: 'Check-in due',

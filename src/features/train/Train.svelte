@@ -2,7 +2,10 @@
      Training is marked Done, never logged set by set. The week runs Sunday to Saturday; weekdays are stored Monday first. -->
 <script lang="ts">
   import Check from '@lucide/svelte/icons/check';
+  import { fly } from 'svelte/transition';
   import { cards } from '$ui/cards.svelte';
+  import { dot } from '$ui/dot';
+  import { dur, haptic, pop } from '$ui/haptics';
   import { view } from '$ui/view.svelte';
   import Box from '$ui/Box.svelte';
   import BoxHead from '$ui/BoxHead.svelte';
@@ -11,6 +14,7 @@
   import Count from '$ui/Count.svelte';
   import Disclosure from '$ui/Disclosure.svelte';
   import Facts from '$ui/Facts.svelte';
+  import Floating from '$ui/Floating.svelte';
   import MuscleMap from '$ui/MuscleMap.svelte';
   import Row from '$ui/Row.svelte';
   import Tick from '$ui/Tick.svelte';
@@ -105,7 +109,8 @@
   // ----- the cards -----
   const MAX_SESSIONS = 28; // the record schema's limit
   let editing = $state<{ session: Session; isNew: boolean } | null>(null);
-  let editOpen = $state(false), templates = $state(false), daysOpen = $state(false), aiOpen = $state(false);
+  let editOpen = $state(false), templates = $state(false), daysOpen = $state(false), aiOpen = $state(false), changing = $state(false);
+  const next = (open: () => void) => { changing = false; open(); };
   function edit(s: Session) {
     editing = { session: $state.snapshot(s) as Session, isNew: false };
     editOpen = true;
@@ -140,19 +145,20 @@
       </div>
     {:else}
       <div data-testid="train-week">
-        <div class="grid grid-cols-7" role="group" aria-label={t.train.week}>
-          {#each SUNDAY_FIRST as d (d)}
+        <div class="-mx-2 grid grid-cols-7" role="group" aria-label={t.train.week} {@attach dot()}>
+          {#each SUNDAY_FIRST as d, i (d)}
             {@const state = stateOf(d)}
             {@const name = d === todayIs ? t.train.dayToday(t.train.weekdays[d]) : t.train.weekdays[d]}
-            <button type="button" class="press flex min-w-0 flex-col items-center gap-1.5 rounded-md py-2 {d === day ? 'bg-surface-2' : ''}" aria-pressed={d === day} aria-label={t.train.dayState(name, t.train.states[state])} onclick={() => (picked = d)} data-testid="train-day-{d}" data-state={state}>
-              <span class="text-caption grid size-6 place-items-center rounded-full {d === todayIs ? 'bg-ink text-canvas font-medium' : 'text-ink-2'}">{t.week.letters[d]}</span>
-              <span class="grid size-9 place-items-center rounded-sm transition-colors duration-[var(--d-settle)] {state === 'done' ? 'bg-done text-on-done' : state === 'planned' ? 'border-ink border-2' : 'bg-track'}">
-                {#if state === 'done'}<Check size={18} strokeWidth={3} aria-hidden="true" />{/if}
+            <button type="button" class="rise relative flex min-w-0 flex-col items-center gap-2 pt-1 pb-5 active:opacity-60" style="--i: {i}" aria-pressed={d === day} aria-label={t.train.dayState(name, t.train.states[state])} onclick={() => { if (d !== day) haptic(); picked = d; }} data-testid="train-day-{d}" data-state={state}>
+              <span class="text-caption transition-colors duration-[var(--d-settle)] {d === day ? 'text-ink font-medium' : 'text-ink-3'}">{t.week.letters[d]}</span>
+              <span class="grid size-10 place-items-center rounded-full border-2 transition-colors duration-[var(--d-settle)] {state === 'done' ? 'border-done bg-done text-on-done' : state === 'planned' ? 'border-ink' : 'border-transparent'}">
+                {#if state === 'done'}<span in:pop><Check size={19} strokeWidth={3} aria-hidden="true" /></span>{:else if state === 'rest'}<i class="bg-line-strong size-1.5 rounded-full"></i>{/if}
               </span>
+              <i class="absolute bottom-1.5 left-1/2 -ml-[3px] size-1.5" data-dot aria-hidden="true"></i>
             </button>
           {/each}
         </div>
-        <p class="text-callout text-ink-2 num mt-3 text-center">
+        <p class="text-callout text-ink-2 num mt-1 text-center">
           {#snippet count()}<span data-testid="train-week-done">{t.train.ofDone(num(done.length), num(sessions.length))}</span>{/snippet}
           {#snippet kcal()}<span data-testid="train-week-kcal"><Count value={burned} format={(v) => t.train.burned(num(Math.round(v)))} /></span>{/snippet}
           <Facts facts={[count, kcal]} />
@@ -160,11 +166,14 @@
       </div>
 
       <div data-testid="train-chosen">
-        <h2 class="text-subhead">{day === todayIs ? t.train.today : t.train.weekdays[day]}</h2>
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-heading">{#key day}<span class="block" in:fly={{ y: 10, duration: dur('--d-settle') }}>{day === todayIs ? t.train.today : t.train.weekdays[day]}</span>{/key}</h2>
+          <Button size="sm" onclick={() => (changing = true)} data-testid="train-edit">{t.train.edit}</Button>
+        </div>
         {#each on(day) as s (s.key)}
           <div class="flex items-start gap-2 py-1">
             <div class="pt-2"><Tick done={logOf(s) === 'done'} disabled={date > view.today} label="{sessionTitle(s)}, {t.train.done}" onclick={() => mark(s)} testid="train-session-done" /></div>
-            <button type="button" class="active:bg-surface-2 min-w-0 flex-1 rounded-md px-2 py-2 text-left" onclick={() => edit(s)} data-testid="train-session">
+            <button type="button" class="min-w-0 flex-1 px-2 py-2 text-left active:opacity-60" onclick={() => edit(s)} data-testid="train-session">
               <span class="block font-medium">{sessionTitle(s)}</span>
               <span class="text-callout text-ink-2 block"><Facts facts={factsOf(s)} /></span>
               {#if s.exercises?.length}
@@ -260,20 +269,21 @@
 
       <Suggestion {sessions} goal={plan.goal} experience={profile.experience} weightKg={plan.weightKg} />
 
-      <div class="border-line border-t pt-3" data-testid="train-summary">
-        <Row title={t.train.changeDays} onclick={() => (daysOpen = true)} chevron testid="train-days">
+      <!-- every way to change the week, one tap from it -->
+      <Floating bind:open={changing} title={t.train.yours} testid="train-summary">
+        <Row title={t.train.changeDays} onclick={() => next(() => (daysOpen = true))} chevron testid="train-days">
           {#snippet caption()}
             {#snippet count()}<span data-testid="train-sessions">{t.train.sessionsN(num(sessions.length))}</span>{/snippet}
             {#snippet minutes()}<span data-testid="train-minutes">{t.train.minWeek(num(sessions.reduce((a, s) => a + s.minutes, 0)))}</span>{/snippet}
             <Facts facts={[count, minutes]} />
           {/snippet}
         </Row>
-        <Row title={t.train.change} caption={program.name || t.train.ownProgram} onclick={() => (templates = true)} chevron testid="train-change" />
-        <Row title={t.aiProgram.title} onclick={() => (aiOpen = true)} chevron testid="program-ai-open" />
-        {#if sessions.length < MAX_SESSIONS}<Row title={t.train.addSession} onclick={() => add(day)} chevron testid="train-add" />{/if}
+        <Row title={t.train.change} caption={program.name || t.train.ownProgram} onclick={() => next(() => (templates = true))} chevron testid="train-change" />
+        <Row title={t.aiProgram.title} caption={t.aiProgram.line} onclick={() => next(() => (aiOpen = true))} chevron testid="program-ai-open" />
+        {#if sessions.length < MAX_SESSIONS}<Row title={t.train.addSession} caption={t.train.weekdays[day]} onclick={() => next(() => add(day))} chevron testid="train-add" />{/if}
         <p class="text-caption text-ink-3 mt-3">{t.train.adds(num(perDay(sessions, plan.weightKg)))}</p>
-        {#if pending}<p class="text-caption text-ink-3" data-testid="train-pending">{t.train.fromTomorrow}</p>{/if}
-      </div>
+      </Floating>
+      {#if pending}<p class="text-caption text-ink-3 text-center" data-testid="train-pending">{t.train.fromTomorrow}</p>{/if}
     {/if}
 
     <SessionCard bind:open={editOpen} {editing} {program} weightKg={plan.weightKg} />

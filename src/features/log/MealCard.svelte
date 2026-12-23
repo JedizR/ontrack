@@ -15,6 +15,7 @@
   import SourceLabel from '$ui/SourceLabel.svelte';
   import Stepper from '$ui/Stepper.svelte';
   import { cards } from '$ui/cards.svelte';
+  import { dot } from '$ui/dot';
   import { collapse, haptic } from '$ui/haptics';
   import { toast, undoToast } from '$ui/toast.svelte';
   import { db } from '$data/store.svelte';
@@ -160,13 +161,13 @@
         {#each lines as l, i (l)}
           {@const it = items[i]}
           {@const open = opened === i}
-          <div class="-mx-3 rounded-md px-3 transition-colors duration-[var(--d-settle)] {open ? 'bg-surface-2 my-1 pb-4' : ''}" data-testid="meal-item">
+          <div class="transition-opacity duration-[var(--d-settle)] {open ? 'pb-4' : opened === null ? '' : 'opacity-40'}" data-testid="meal-item">
             <button type="button" class="flex min-h-13 w-full items-center gap-3 py-1.5 text-left" aria-expanded={open} onclick={() => { opened = open ? null : i; correcting = false; }}>
               <span class="min-w-0 flex-1"><span class="text-body line-clamp-2 block leading-[1.3]">{it.name}</span><span class="text-caption text-ink-3 block"><Facts facts={[it.grams ? `${num(it.grams)} ${t.after.g}` : null, t.source[mealSource([it])]]} /></span></span>
               <span class="text-body num flex-none">{num(it.kcal)}</span>
             </button>
             {#if open}
-              <div in:collapse out:collapse={{ leave: true }}><div class="flex flex-col gap-3 pt-2 [&_.bg-surface-2]:bg-canvas">
+              <div in:collapse out:collapse={{ leave: true }}><div class="flex flex-col gap-3 pt-1">
                 {#if l.alts?.length}
                   {@const parts = differ([l.base.name, ...l.alts.map((a) => a.name)])}
                   <div data-testid="meal-alts"><p class="text-caption text-ink-2">{t.review.couldBe(parts[0])}</p><div class="mt-1.5 flex flex-wrap gap-2">{#each l.alts as a, k (a.foodId)}<Chip onclick={() => swap(i, a.foodId)}>{cap(parts[k + 1])}</Chip>{/each}</div></div>
@@ -174,7 +175,7 @@
                 {#if l.base.grams}
                   <div class="flex items-center justify-between"><Stepper bind:value={() => Math.round((l.base.grams ?? 0) * l.factor), (g) => (l.factor = g / l.base.grams!)} step={10} min={10} max={5000} unit={t.after.g} label={t.after.grams} testid="item-grams" /></div>
                 {/if}
-                <div class="flex flex-wrap gap-2" role="group" aria-label={t.search.portion}>{#each PORTIONS as [key, f] (key)}<Chip selected={l.factor === f} onclick={() => (l.factor = f)}>{t.meal.portions[key]}</Chip>{/each}</div>
+                <div class="-ml-3 flex flex-wrap" role="group" aria-label={t.search.portion} {@attach dot()}>{#each PORTIONS as [key, f] (key)}<Chip selected={l.factor === f} onclick={() => (l.factor = f)}>{t.meal.portions[key]}</Chip>{/each}</div>
                 {#if correcting}
                   <div class="flex flex-col gap-1" data-testid="item-correct">
                     {#each NUTRIENTS as [key, step, unit, label] (key)}<div class="flex flex-wrap items-center gap-x-3"><span class="text-body">{label}</span><div class="ml-auto"><Stepper bind:value={() => it[key], (v) => correct(i, key, v)} {step} min={0} max={10000} {unit} {label} testid="correct-{key}" column /></div></div>{/each}

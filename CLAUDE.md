@@ -13,6 +13,7 @@ Start with `docs/STATE.md` (where things stand) and `docs/DIRECTIONS.md` (what t
 | `pnpm look <name> [bars\|se\|tall\|wide] [dark] [camera\|scan]` | `tests/looks/<name>.ts` tiled into `screenshots/look-*.png` |
 | `pnpm check`, `pnpm test [file]`, `pnpm test:e2e [file]` | Types, unit tests, end to end tests |
 | `pnpm verify` | check, test, build, bundle budget, smoke tests. Before calling anything done |
+| `pnpm test:motion`, `pnpm film <scene>` | Every animation proved on a production build; one of them as a strip of frames |
 | `pnpm smoke:prod` | Production after a deploy |
 | `pnpm ios:build`, `pnpm ios:open` | The iPhone app |
 | `pnpm foods:build`, `pnpm icons` | The food table, the icons |
@@ -35,6 +36,7 @@ Node 22 (`nvm use`), pnpm through corepack, every dependency pinned to an exact 
 
 - The owner's `pnpm dev --host` on :5173 serves this checkout to their phone. Never `pkill vite`; use another port and kill it by PID.
 - Vercel previews sit behind Vercel Authentication: use `vercel curl`, or `VERCEL_AUTOMATION_BYPASS_SECRET` for Playwright.
+- An animation that moves in dev can stand still in the build, or jump: `docs/DESIGN.md`, Motion, has the traps. A new one needs a scene in `tests/motion/scenes.ts`.
 - Headless WebKit has no camera: `pnpm look <name> camera` uses Chromium's.
 - Two `vitest` runs at the same moment can trip over the shared cache: run one, or pass both files to it.
 

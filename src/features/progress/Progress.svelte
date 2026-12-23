@@ -19,6 +19,7 @@
   import BadgesCard from './BadgesCard.svelte';
   import HistoryCard from './HistoryCard.svelte';
   import { cards } from '$ui/cards.svelte';
+  import { dot } from '$ui/dot';
   import { view } from '$ui/view.svelte';
   import { haptic } from '$ui/haptics';
   import { db } from '$data/store.svelte';
@@ -166,10 +167,10 @@
       const v = points.length > 1 && trendNow != null ? inUnit(trendNow) : lastKg != null ? inUnit(lastKg) : null;
       return { label: t.progress.weightTrend, value: v, from: points[0]?.trend, format: one, unit, line: weightLine };
     }
-    if (show === 'calories') return { label: t.progress.eaten, value: avgKcal, unit: t.after.kcal, line: avgKcal == null ? t.progress.intakeNone : t.progress.vsTarget(gap, num(Math.abs(gap))) };
-    if (show === 'protein') return { label: t.progress.proteinAvg, value: avgProtein, unit: t.after.g, line: avgProtein == null ? t.progress.intakeNone : t.progress.inRange(num(complete.filter((d) => inBand(d.protein)).length), num(complete.length)) };
+    if (show === 'calories') return { label: t.progress.eaten, value: avgKcal, from: 0, unit: t.after.kcal, line: avgKcal == null ? t.progress.intakeNone : t.progress.vsTarget(gap, num(Math.abs(gap))) };
+    if (show === 'protein') return { label: t.progress.proteinAvg, value: avgProtein, from: 0, unit: t.after.g, line: avgProtein == null ? t.progress.intakeNone : t.progress.inRange(num(complete.filter((d) => inBand(d.protein)).length), num(complete.length)) };
     if (!training.planned) return { label: t.progress.sessions, value: null, unit: '', line: program?.sessions.length ? t.progress.trainingSoon : t.progress.trainingNone };
-    return { label: t.progress.sessions, value: training.done, unit: t.after.ofPlanned(num(training.planned)), line: thisWeek?.planned ? t.progress.weekPills(num(thisWeek.done), num(thisWeek.planned)) : '' };
+    return { label: t.progress.sessions, value: training.done, from: 0, unit: t.after.ofPlanned(num(training.planned)), line: thisWeek?.planned ? t.progress.weekPills(num(thisWeek.done), num(thisWeek.planned)) : '' };
   });
 
   // ----- check-ins -----
@@ -243,10 +244,10 @@
         {/key}
       </div>
       <!-- the training grid is always four weeks; the range still sets its numbers -->
-      <div class="mt-1 flex justify-center" role="radiogroup" aria-label={t.progress.range}>
+      <div class="mt-1 flex justify-center" role="radiogroup" aria-label={t.progress.range} {@attach dot()}>
         {#each ranges as d (d)}
-          <button type="button" role="radio" aria-checked={range === d} aria-label={t.progress.rangeName[d]} class="group grid min-h-11 min-w-12 place-items-center" onclick={() => { if (range !== d) { haptic(); range = d; } }} data-testid="range-{d}">
-            <span class="text-callout grid h-8 min-w-11 place-items-center rounded-full px-2 {range === d ? 'bg-surface-2 font-medium' : 'text-ink-2 group-active:bg-surface-2'}">{t.progress.rangeShort[d]}</span>
+          <button type="button" role="radio" aria-checked={range === d} aria-label={t.progress.rangeName[d]} class="relative grid min-h-11 min-w-12 place-items-center pb-2 active:opacity-60" onclick={() => { if (range !== d) { haptic(); range = d; } }} data-testid="range-{d}">
+            <span class="text-callout font-medium transition-colors duration-[var(--d-settle)] {range === d ? '' : 'text-ink-3'}">{t.progress.rangeShort[d]}</span><i class="absolute bottom-1 left-1/2 -ml-[3px] size-1.5" data-dot aria-hidden="true"></i>
           </button>
         {/each}
       </div>
@@ -275,10 +276,15 @@
       </Box>
     {/if}
 
+    <div class="border-line flex flex-col gap-4 border-t pt-5">
+      {#if weekReq}<div data-testid="progress-recap"><p class="text-caption text-ink-2 mb-1">{t.progress.yourWeek}</p><CoachCard req={weekReq} plain testid="progress-coach" /></div>{/if}
+      <Button full onclick={() => (asking = true)} data-testid="ask-open"><Sparkles size={18} strokeWidth={1.9} aria-hidden="true" />{t.ask.open}</Button>
+    </div>
+
     <button type="button" class="press block w-full text-left" aria-haspopup="dialog" onclick={() => (badging = true)} data-testid="days-kept">
       <span class="text-heading num block">{t.progress.kept(kept.days)}</span>
       <span class="text-callout text-ink-2 block">{t.progress.keptLine}</span>
-      <span class="mt-3 flex justify-between">{#each medals as b (b.id)}<Medal id={b.id} earned={b.earned} size={52} part={b.id === kept.next ? kept.days / b.need : 0} />{/each}</span>
+      <span class="mt-3 flex justify-between">{#each medals as b, i (b.id)}<span class="rise" style="--i: {i + 2}"><Medal id={b.id} earned={b.earned} size={52} part={b.id === kept.next ? kept.days / b.need : 0} /></span>{/each}</span>
     </button>
 
     <div class="border-line border-t pt-2">
@@ -300,9 +306,6 @@
         </div>
       </Disclosure>
     </div>
-
-    {#if weekReq}<div data-testid="progress-recap"><p class="text-caption text-ink-2 mb-1">{t.progress.yourWeek}</p><CoachCard req={weekReq} plain testid="progress-coach" /></div>{/if}
-    <Button full onclick={() => (asking = true)} data-testid="ask-open"><Sparkles size={18} strokeWidth={1.9} aria-hidden="true" />{t.ask.open}</Button>
 
     {#if asked}<AskCard bind:open={asking} facts={asked} localDate={today} />{/if}
     <BadgesCard bind:open={badging} {kept} />

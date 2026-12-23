@@ -1,10 +1,11 @@
-<!-- Change the goal: the goal as tiles, the pace, the goal weight, and the target they give from tomorrow, saved together. -->
+<!-- Change the goal: the goal in words, the pace, the goal weight, and the target they give from tomorrow, saved together. -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import Floating from '$ui/Floating.svelte';
   import Button from '$ui/Button.svelte';
   import Row from '$ui/Row.svelte';
   import Segmented from '$ui/Segmented.svelte';
+  import Words from '$ui/Words.svelte';
   import { cards } from '$ui/cards.svelte';
   import { view } from '$ui/view.svelte';
   import { picker } from '$ui/picker.svelte';
@@ -17,7 +18,7 @@
   import { addDays, yearOf } from '$core/dates';
   import { kgToLb, lbToKg, weightText } from '$core/units';
   import { goalsFor, moves, nextPlan, pacesFor, targetsOf } from '$core/replan';
-  import { LIMITS, weightWheel } from '$core/draft';
+  import { LIMITS, weightRange } from '$core/draft';
   import { num } from '$core/format';
   import type { Plan, Profile, Session } from '$core/records';
   import * as t from '$words';
@@ -61,7 +62,7 @@
   async function askGoalWeight() {
     const { units, heightCm } = was!.profile, metric = units === 'metric';
     const minKg = Math.max(guardrails({ age: 0, heightCm, weightKg: was!.latest }).minGoalWeightKg, LIMITS.weightKg[0]);
-    const { min, max } = weightWheel(units, minKg);
+    const { min, max } = weightRange(units, minKg);
     const inUnit = Math.round((metric ? (goalKg ?? was!.latest) : kgToLb(goalKg ?? was!.latest)) * 10) / 10;
     const v = await picker.ask({
       title: t.plan.goalWeight, value: Math.min(max, Math.max(min, inUnit)), min, max, decimals: 1, unit: metric ? t.after.kg : t.after.lb, clearable: !!goalKg,
@@ -93,12 +94,7 @@
     {#if base.flags.includes('maintainOnly')}
       <p class="text-body" data-testid="set-maintain-only">{t.goalSheet.maintainOnly}</p>
     {:else}
-      <div class="grid auto-cols-fr grid-flow-col gap-2" role="radiogroup" aria-label={t.goalSheet.title} data-testid="set-goal">
-        {#each goalsFor(profile.heightCm, base.weightKg) as g (g)}
-          <button type="button" role="radio" aria-checked={g === goal} class="press text-callout min-h-18 rounded-md px-2 py-3 text-center font-medium text-balance {g === goal ? 'bg-ink text-canvas' : 'bg-surface-2'}" onclick={() => pickGoal(g)}>{t.goal[g]}</button>
-        {/each}
-      </div>
-      <p class="text-callout text-ink-2 mt-2 text-center">{t.goal[`${goal}Line`]}</p>
+      <Words small label={t.goalSheet.title} options={(['lose', 'gain', 'maintain'] as const).filter((g) => goalsFor(profile.heightCm, base.weightKg).includes(g)).map((g) => ({ title: t.goal[g], line: t.goal[`${g}Line`], on: g === goal, pick: () => pickGoal(g) }))} testid="set-goal" />
       {#if paces.length}
         <div class="mt-4" data-testid="set-pace">
           {#if paces.length > 1}<Segmented label={t.pace.q} value={rate} onchange={(v) => (rate = v)} options={paces.map((p) => ({ value: p.rate, label: t.pace[p.name] }))} />{/if}

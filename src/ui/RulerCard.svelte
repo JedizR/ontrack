@@ -1,9 +1,9 @@
-<!-- One number on a wheel, on a card of its own. Mounted once; opened with picker.ask(). -->
+<!-- One number on a ruler, on a card of its own. Mounted once; opened with picker.ask(). -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import Floating from './Floating.svelte';
   import Button from './Button.svelte';
-  import Wheel from './Wheel.svelte';
+  import Ruler from './Ruler.svelte';
   import { picker } from './picker.svelte';
   import { haptic } from './haptics';
   import * as t from '$words';
@@ -17,7 +17,7 @@
 <Floating bind:open={() => picker.open, (v) => { if (!v) picker.finish(null); }} title={o?.title ?? ''} testid="picker">
   {#if o}
     <p class="text-callout text-ink-2 min-h-[1lh]" role={clamped !== null ? 'alert' : undefined} data-testid="picker-hint">{clamped !== null && o.range ? o.range(clamped) : (o.hint ?? '')}</p>
-    <div class="mt-1"><Wheel bind:value min={o.min} max={o.max} step={o.step} decimals={o.decimals} unit={o.unit} label={o.title} testid="picker-wheel" onchange={() => (clamped = null)} onclamp={(v) => (clamped = v)} /></div>
+    <div class="mt-2"><Ruler bind:value min={o.min} max={o.max} step={o.step} decimals={o.decimals} unit={o.unit} label={o.title} testid="picker-ruler" onchange={() => (clamped = null)} onclamp={(v) => (clamped = v)} {...o.ruler} /></div>
   {/if}
   {#snippet footer()}
     <Button variant="primary" size="lg" full onclick={() => { haptic(); picker.finish(value); }} data-testid="picker-save">{o?.saveLabel ? o.saveLabel(value) : t.picker.save}</Button>

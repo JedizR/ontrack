@@ -2,7 +2,7 @@
 // saved, and that every page fits the smallest phone. Most tests open on a draft, past what another test already walks through.
 import { expect, test, type Page } from '@playwright/test';
 import type { Draft } from '../../src/core/draft';
-import { EMAIL, TODAY, choose, onboard, openDraft, openFresh, pickerSave, seedAccount, signIn, startPlan, wheelType } from './helpers';
+import { EMAIL, TODAY, choose, onboard, openDraft, openFresh, pickerSave, seedAccount, signIn, startPlan, rulerType } from './helpers';
 
 type Hook = { ontrack: { db: { get(c: string, id: string): unknown; live(c: string): { data: unknown }[] } } };
 const record = (page: Page, c: string, id: string) => page.evaluate(([c, id]) => (window as unknown as Hook).ontrack.db.get(c, id), [c, id] as const);
@@ -23,29 +23,27 @@ test('a stranger has a saved plan in under 90 seconds', { tag: '@smoke' }, async
   await choose(page, 'choice-gain');
   await choose(page, 'screen-none');
   await choose(page, 'choice-male');
-  // the wheels start at a 25 year old and the median man
-  await expect(page.getByTestId('wheel-year').getByRole('slider')).toHaveAttribute('aria-valuenow', '2001');
+  // the rulers start at a 25 year old and the median man
+  await expect(page.getByTestId('ruler-year').getByRole('slider')).toHaveAttribute('aria-valuenow', '2001');
   await page.getByTestId('continue').click();
-  await expect(page.getByTestId('wheel-height').getByRole('slider')).toHaveAttribute('aria-valuenow', '175');
-  await expect(page.getByTestId('wheel-weight').getByRole('slider').first()).toHaveAttribute('aria-valuetext', '67 kg');
+  await expect(page.getByTestId('ruler-height').getByRole('slider')).toHaveAttribute('aria-valuenow', '175');
+  await page.getByTestId('continue').click();
+  await expect(page.getByTestId('ruler-weight').getByRole('slider').first()).toHaveAttribute('aria-valuetext', '67 kg');
   await expect(page.getByTestId('so-far-value')).toHaveCount(0); // no number before the body is known
-  await wheelType(page, 'wheel-weight', '60');
+  await rulerType(page, 'ruler-weight', '60');
   await page.getByTestId('continue').click();
   await expect(page.getByTestId('goal-range')).toContainText('Healthy for you: 57 kg to 77 kg');
-  await wheelType(page, 'wheel-goal-weight', '66');
+  await rulerType(page, 'ruler-goal-weight', '66');
   await page.getByTestId('continue').click();
 
   // the plan grows on the tap that answers, before Continue
-  const soFar = page.getByTestId('so-far');
   await expect(page.getByTestId('so-far-value')).toHaveText('1,574');
   await page.getByTestId('choice-seated').click();
   await expect(page.getByTestId('so-far-value')).toHaveText('1,890');
-  await expect(soFar).toContainText('Mostly sitting');
   await page.getByTestId('continue').click();
   await choose(page, 'days-4');
   await choose(page, 'choice-lifting');
   await expect(page.getByTestId('so-far-value')).toHaveText('2,130');
-  await expect(soFar).toHaveText(/Build muscle.*Male.*Age 25.*175 cm.*60 kg.*To 66 kg.*Mostly sitting.*4 days a week.*Lifting/);
   await choose(page, 'choice-beginner');
 
   await expect(page.getByTestId('building')).toBeVisible();
@@ -82,7 +80,7 @@ test('a stranger has a saved plan in under 90 seconds', { tag: '@smoke' }, async
 test('a tap selects and stays; Continue moves on, and before an answer it shakes the choices', async ({ page }) => {
   await openDraft(page, {});
   const cont = page.getByTestId('continue'), way = page.getByRole('progressbar');
-  const shaking = () => page.locator('[data-answers]').evaluate((el) => el.getAnimations().length);
+  const shaking = () => page.locator('[data-answers]').evaluate((el) => el.getAnimations().filter((a) => !(a instanceof CSSAnimation)).length);   // its own arrival is one
   await expect(cont).toHaveAttribute('aria-disabled', 'true');
   expect(await shaking()).toBe(0);
   await cont.click({ force: true }); // Playwright counts aria-disabled as disabled; a finger does not
@@ -94,7 +92,7 @@ test('a tap selects and stays; Continue moves on, and before an answer it shakes
   const [b, c] = [await page.getByTestId('back').boundingBox(), await cont.boundingBox()];
   expect(b!.x + b!.width).toBeLessThan(c!.x);
   await cont.click();
-  await expect(way).toHaveAttribute('aria-label', 'Step 2 of 9');
+  await expect(way).toHaveAttribute('aria-label', 'Step 2 of 10');
   // None of these unticks like any box, and a tick takes it back
   const none = page.getByTestId('screen-none');
   await none.click();
@@ -154,7 +152,7 @@ test('under BMI 16 a doctor comes first, and a goal weight under the healthy ran
   await expect(page.getByTestId('plan-doctor')).toContainText('See a doctor first');
   const row = page.getByTestId('tune-goalweight');
   await row.click();
-  await wheelType(page, 'picker-wheel', '50');
+  await rulerType(page, 'picker-ruler', '50');
   await expect(page.getByTestId('picker-hint')).toContainText('A goal weight below 56.7 kg is not offered');
   await pickerSave(page, '62');
   await expect(row).toContainText('62 kg');
@@ -199,7 +197,6 @@ test('an eating disorder is advised against tracking, and leaving comes first', 
   await expect(page.getByTestId('step-advice')).toContainText('Plan this with your doctor');
   await page.getByTestId('advice-continue').click();
   await expect(page.getByTestId('step-sex')).toBeVisible();
-  await expect(page.getByTestId('so-far')).toContainText('Maintain');
   await page.getByTestId('back').click();
   await page.getByTestId('advice-leave').click();
   await expect(page.getByTestId('landing')).toBeVisible();
@@ -208,28 +205,27 @@ test('an eating disorder is advised against tracking, and leaving comes first', 
 
 test('under 18 there is no plan, and a wrong year can be put right', async ({ page }) => {
   await openDraft(page, { ...A, at: 'born' });
-  await wheelType(page, 'wheel-year', '1850');
+  await rulerType(page, 'ruler-year', '1850');
   await expect(page.getByRole('alert')).toHaveText('Enter a year from 1916 to 2026.');
-  await wheelType(page, 'wheel-year', '2012');
+  await rulerType(page, 'ruler-year', '2012');
   await page.getByTestId('continue').click();
   await expect(page.getByTestId('step-young')).toContainText('people 18 and over');
   await expect(page.getByTestId('continue')).toHaveCount(0);
   await page.getByTestId('back').click();
-  await expect(page.getByTestId('wheel-year').getByRole('slider')).toHaveAttribute('aria-valuenow', '2012');
+  await expect(page.getByTestId('ruler-year').getByRole('slider')).toHaveAttribute('aria-valuenow', '2012');
   await page.getByTestId('continue').click();
   await page.getByTestId('young-leave').click();
   await expect(page.getByTestId('landing')).toBeVisible();
 });
 
 test('feet and pounds are kept in cm and kg, and Google brings the draft back signed in', async ({ page }) => {
-  await openDraft(page, { ...A, goal: 'lose', at: 'body' });
+  await openDraft(page, { ...A, goal: 'lose', at: 'height' });
   await page.getByRole('radio', { name: 'Imperial' }).click();
-  await wheelType(page, 'wheel-height-ft', '8');
-  await page.getByTestId('continue').click(); // 8 ft 9 in is taller than anyone
+  await rulerType(page, 'ruler-height', '8 9'); // taller than anyone
   await expect(page.getByRole('alert')).toContainText('Enter a height from');
-  await wheelType(page, 'wheel-height-ft', '5');
-  await wheelType(page, 'wheel-height-in', '6');
-  await wheelType(page, 'wheel-weight', '200');
+  await rulerType(page, 'ruler-height', '5 6');
+  await page.getByTestId('continue').click();
+  await rulerType(page, 'ruler-weight', '200');
   await page.getByTestId('continue').click();
   await page.getByTestId('goal-skip').click();
   expect(await draft(page)).toMatchObject({ heightCm: 167.6, weightKg: 90.72, units: 'imperial' });
@@ -269,13 +265,13 @@ test('a signed in account without a plan saves without signing in again', async 
 test('on an iPhone SE every page shows its last answer and Continue', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 548 });
   await openDraft(page, { ...A, at: 'goal', aim: 'weight', goalWeightKg: 66 });
-  for (const at of ['goal', 'screening', 'sex', 'born', 'body', 'goalWeight', 'move', 'days', 'kind', 'experience', 'plan'] as const) {
+  for (const at of ['goal', 'screening', 'sex', 'born', 'height', 'weight', 'goalWeight', 'move', 'days', 'kind', 'experience', 'plan'] as const) {
     if (at === 'plan') { await expect(page.getByTestId('your-plan')).toBeVisible({ timeout: 15_000 }); await expect(page.getByTestId('plan-save')).toBeInViewport({ ratio: 1 }); break; }
     await expect(page.getByTestId(at === 'goalWeight' ? 'step-goal-weight' : `step-${at}`)).toBeVisible();
     await page.waitForTimeout(600);
     await expect(page.getByTestId('continue')).toBeInViewport({ ratio: 1 });
-    const [answers, card] = [await page.locator('[data-answers]').boundingBox(), await page.getByTestId('so-far').boundingBox()];
-    expect(answers!.y + answers!.height, at).toBeLessThanOrEqual(card!.y + 1);
+    const [answers, way] = [await page.locator('[data-answers]').boundingBox(), await page.getByTestId('way').boundingBox()];
+    expect(answers!.y + answers!.height, at).toBeLessThanOrEqual(way!.y + 1);
     await page.getByTestId('continue').click();
   }
 });

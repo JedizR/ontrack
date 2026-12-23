@@ -1,5 +1,5 @@
-// One wheel sheet for the bounded numbers asked in a sheet (weigh in, goal weight, body fat): `await picker.ask({...})`.
-// Callers read a number, 0 for Clear, or null when the sheet was dismissed.
+// One card with a ruler for a number asked over the page (weigh in, goal weight, body fat): `await picker.ask({...})`.
+// Callers read a number, 0 for Clear, or null when the card was dismissed.
 export interface PickerOptions {
   title: string;
   value: number;
@@ -16,6 +16,8 @@ export interface PickerOptions {
   clearable?: boolean;
   /** a typed value outside min and max: the words that say the range, which may depend on the side it fell */
   range?: (typed: number) => string;
+  /** what else the ruler shows (Ruler.svelte) */
+  ruler?: { major?: number; band?: [number, number]; mark?: { at: number; name: string }; show?: (v: number) => string; say?: (v: number) => string; read?: (text: string) => number };
 }
 export type PickerResult = number | null;
 

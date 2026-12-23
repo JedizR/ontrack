@@ -24,14 +24,17 @@ const look: Look = async ({ page, shot }) => {
     await shot(label);
   };
   const close = async () => { await page.getByTestId('card-close').last().click(); await page.waitForTimeout(600); };
+  await page.evaluate(() => scrollTo(0, 0));
+  await card('train-edit', 'change the week');
   await card('train-change', 'programs');
   await card('template-full-body-cardio-3', 'program');
   await close();
+  await page.getByTestId('train-edit').click(); await page.waitForTimeout(600);
   await card('train-days', 'days');
   await close();
+  await page.getByTestId('train-edit').click(); await page.waitForTimeout(600);
   await card('program-ai-open', 'ai');
   await close();
-  await page.evaluate(() => scrollTo(0, 0));
   await card('train-session', 'session');
   await page.getByTestId('session-exercise').first().click();
   await page.waitForTimeout(600);

@@ -6,6 +6,7 @@
   import Button from '$ui/Button.svelte';
   import Chip from '$ui/Chip.svelte';
   import Count from '$ui/Count.svelte';
+  import { dot } from '$ui/dot';
   import Facts from '$ui/Facts.svelte';
   import Row from '$ui/Row.svelte';
   import Skeleton from '$ui/Skeleton.svelte';
@@ -15,7 +16,7 @@
   import { view } from '$ui/view.svelte';
   import { haptic } from '$ui/haptics';
   import { undoToast } from '$ui/toast.svelte';
-  import { parse } from '$ui/wheel';
+  import { parse } from '$ui/ruler';
   import { db } from '$data/store.svelte';
   import { prefs, thaiFirst } from '$data/prefs.svelte';
   import { productCode } from '$data/barcode';
@@ -113,7 +114,7 @@
         <p class="text-display num" aria-live="polite"><span aria-hidden="true" data-testid="portion-kcal"><Count value={item.kcal} /></span><span class="sr-only">{num(item.kcal)}</span> <span class="text-subhead text-ink-3">{t.after.kcal}</span></p>
         <p class="text-callout text-ink-2 mt-1.5"><Facts facts={[t.after.proteinN(num(item.protein, 1)), t.after.carbsN(num(item.carbs, 1)), t.after.fatN(num(item.fat, 1))]} /></p>
       </div>
-      <div class="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5" role="group" aria-label={t.search.portion}>
+      <div class="no-scrollbar -mx-5 flex overflow-x-auto px-2" role="group" {@attach dot()} aria-label={t.search.portion}>
         {#each picked.food.portions as p, i (p.label)}
           <!-- the first portion is the serving: off every chip, it follows the amount to the nearest half -->
           {@const n = i === 0 && p.label.startsWith('1 ') && !picked.food.portions.some((o) => o.grams === picked?.grams) ? servingsNear(picked.grams, p.grams) : 1}

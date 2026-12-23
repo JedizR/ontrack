@@ -4,7 +4,7 @@
 <script lang="ts">
   import Minus from '@lucide/svelte/icons/minus';
   import Plus from '@lucide/svelte/icons/plus';
-  import { parse, parseWhole } from './wheel';
+  import { parse, parseWhole } from './ruler';
   import * as t from '$words';
 
   let {

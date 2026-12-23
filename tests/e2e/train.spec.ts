@@ -55,10 +55,12 @@ test('Done counts the week, a new session and its exercises change the week, del
 
 test('another program and other days change the calorie target at once', async ({ page }) => {
   await train(page);
+  await page.getByTestId('train-edit').click();
   await page.getByTestId('train-change').click();
   await page.getByTestId('template-full-body-cardio-3').click();
   await expect(page.getByTestId('template-cardio')).toHaveText('150 cardio minutes a week. 150 to 300 is the range');
   await page.getByTestId('template-confirm').click();
+  await page.getByTestId('train-edit').click();
   await expect(page.getByTestId('train-sessions')).toHaveText('6 sessions');
   await expect(page.getByTestId('train-minutes')).toHaveText('300 min a week');
   await expect(day(page, 2)).toHaveAttribute('data-state', 'planned');

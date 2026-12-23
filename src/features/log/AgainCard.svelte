@@ -1,8 +1,8 @@
 <!-- Everything eaten before, once each, newest first, and the meals saved on purpose. One tap puts one on the day. -->
 <script lang="ts">
   import Plus from '@lucide/svelte/icons/plus';
-  import Bookmark from '@lucide/svelte/icons/bookmark';
   import Floating from '$ui/Floating.svelte';
+  import Plate from '$ui/Plate.svelte';
   import Row from '$ui/Row.svelte';
   import SwipeRow from '$ui/SwipeRow.svelte';
   import Segmented from '$ui/Segmented.svelte';
@@ -19,7 +19,6 @@
   import * as t from '$words';
   import type { Meal } from '$core/records';
   import Thumb from './Thumb.svelte';
-  import { ICON } from './icons';
 
   let tab = $state<'all' | 'saved'>('all');
   let find = $state('');
@@ -57,16 +56,15 @@
     {#each saved.filter((r) => has(r.data)) as { id, data: s } (id)}
       <SwipeRow ondelete={() => undoToast(t.saved.deleted(titleOf(s)), deleteSaved(id))} testid="saved-row" surface>
         <Row title={titleOf(s)} caption={t.saved.items(num(s.items.length))} value={kcal(s.items)} unit={t.after.kcal}>
-          {#snippet leading()}<div class="bg-surface-2 text-ink-2 grid size-full place-items-center"><Bookmark size={22} strokeWidth={1.9} /></div>{/snippet}
+          {#snippet leading()}<Plate />{/snippet}
           {#snippet trailing()}{@render plus(titleOf(s), () => log(titleOf(s), logSaved(id, view.date, stampOn(view.date))))}{/snippet}
         </Row>
       </SwipeRow>
     {/each}
   {:else}
     {#each all.slice(0, most) as { id, data: m } (id)}
-      {@const Icon = ICON[m.method]}
       <Row title={titleOf(m)} caption={t.meals.last(shortDate(m.date))} value={kcal(m.items)} unit={t.after.kcal} testid="again-row-all">
-        {#snippet leading()}{#snippet icon()}<div class="bg-surface-2 text-ink-2 grid size-full place-items-center"><Icon size={22} strokeWidth={1.9} /></div>{/snippet}{#if m.thumb}<Thumb {id} class="size-full" fallback={icon} />{:else}{@render icon()}{/if}{/snippet}
+        {#snippet leading()}{#snippet empty()}<Plate />{/snippet}{#if m.thumb}<Thumb {id} class="size-full" fallback={empty} />{:else}<Plate />{/if}{/snippet}
         {#snippet trailing()}{@render plus(titleOf(m), () => again(m))}{/snippet}
       </Row>
     {:else}<p class="text-callout text-ink-2 py-5" data-testid="again-empty">{q ? t.meals.none : t.add.noRecent}</p>{/each}

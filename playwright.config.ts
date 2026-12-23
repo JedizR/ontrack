@@ -43,6 +43,9 @@ export default defineConfig({
     },
     // offline, updating and the start time, against a production build (E2E_BASE_URL, see pwa.spec.ts)
     { name: 'pwa', testMatch: /pwa\.spec\.ts/, use: { ...phone } },
+    // every animation, measured on a production build (motion.spec.ts); the camera's in Chromium
+    { name: 'motion', testMatch: /motion\.spec\.ts/, grepInvert: /@camera/, use: { ...phone } },
+    { name: 'motion-camera', testMatch: /motion\.spec\.ts/, grep: /@camera/, use: { ...devices['Pixel 7'], locale: 'en-US', timezoneId: 'Asia/Bangkok', permissions: ['camera', 'microphone'], launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] } } },
     // every screen at the edges: small and large phones, large text
     { name: 'layout', testMatch: /layout\.spec\.ts/, use: { ...phone } },
   ],

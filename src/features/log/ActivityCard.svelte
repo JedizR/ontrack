@@ -10,6 +10,8 @@
   import Flower from '@lucide/svelte/icons/flower-2';
   import Floating from '$ui/Floating.svelte';
   import Button from '$ui/Button.svelte';
+  import Kinds from '$ui/Kinds.svelte';
+  import Minutes from '$ui/Minutes.svelte';
   import Segmented from '$ui/Segmented.svelte';
   import { cards } from '$ui/cards.svelte';
   import { haptic } from '$ui/haptics';
@@ -32,7 +34,6 @@
     { key: 'sport', type: 'sport', icon: Volleyball },
     { key: 'yoga', type: 'mobility', icon: Flower },
   ];
-  const MINUTES = [15, 30, 45, 60, 90];
 
   let kind = $state<Kind>('walk');
   let minutes = $state(30);
@@ -43,7 +44,6 @@
   const plan = $derived(date ? planFor(db.live('plan'), date) : undefined);
   const session = $derived<Session | null>(date ? { key: 'x', weekday: weekdayOf(date), name: t.activity.kinds[kind], type: KINDS.find((k) => k.key === kind)!.type, minutes, intensity } : null);
   const kcal = $derived(plan && session ? Math.round(sessionKcal(session, plan.weightKg)) : 0);
-  const pick = (on: boolean) => `press num min-w-0 ${on ? 'bg-ink text-canvas' : 'bg-surface-2 active:bg-surface-3'}`;
 
   function add() {
     if (!date || !session) return;
@@ -61,17 +61,9 @@
 {/snippet}
 
 <Floating bind:open={() => cards.activity !== null, (v) => { if (!v) cards.activity = null; }} title={t.activity.title} testid="activity-card" {footer}>
-  <div class="flex flex-col gap-3">
-    <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t.activity.kind} data-testid="activity-kind">
-      {#each KINDS as { key, icon: Icon } (key)}
-        <button type="button" role="radio" aria-checked={key === kind} class="grid min-h-18 content-center justify-items-center gap-1 rounded-md px-1 py-2 {pick(key === kind)}" onclick={() => { haptic(); kind = key; }} data-testid="activity-{key}"><Icon size={22} strokeWidth={2} /><span class="text-callout font-medium">{t.activity.kinds[key]}</span></button>
-      {/each}
-    </div>
-    <div class="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label={t.activity.minutes} data-testid="activity-minutes">
-      {#each MINUTES as m (m)}
-        <button type="button" role="radio" aria-checked={minutes === m} class="text-callout min-h-12 rounded-md font-medium {pick(minutes === m)}" onclick={() => { haptic(); minutes = m; }}>{t.after.minN(num(m))}</button>
-      {/each}
-    </div>
+  <div class="flex flex-col gap-5">
+    <Kinds value={kind} options={KINDS.map((k) => ({ value: k.key, label: t.activity.kinds[k.key], icon: k.icon }))} label={t.activity.kind} onpick={(k) => (kind = k)} testid="activity-kind" prefix="activity" />
+    <Minutes value={minutes} label={t.activity.minutes} unit={t.after.min} onpick={(m) => (minutes = m)} testid="activity-minutes" />
     <div data-testid="activity-effort"><Segmented bind:value={intensity} label={t.activity.effort} options={(['light', 'moderate', 'hard'] as const).map((i) => ({ value: i, label: t.train.intensities[i] }))} /></div>
   </div>
 </Floating>

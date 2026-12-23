@@ -7,6 +7,7 @@
   import Button from '$ui/Button.svelte';
   import Chip from '$ui/Chip.svelte';
   import Count from '$ui/Count.svelte';
+  import { dot } from '$ui/dot';
   import Disclosure from '$ui/Disclosure.svelte';
   import Facts from '$ui/Facts.svelte';
   import Skeleton from '$ui/Skeleton.svelte';
@@ -248,7 +249,7 @@
   {:else if step === 'form'}
     <div class="flex flex-col gap-3" data-testid="supplement-form">
       {#if !id}
-        <div class="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5" role="group" aria-label={t.supplement.kind} data-testid="supplement-kinds">
+        <div class="no-scrollbar -mx-5 flex overflow-x-auto px-2" role="group" {@attach dot()} aria-label={t.supplement.kind} data-testid="supplement-kinds">
           {#each kinds as k (k)}<Chip selected={kind === k} onclick={() => void choose(k)} testid="kind-{k}">{t.supplement.kinds[k]}</Chip>{/each}
         </div>
       {/if}
@@ -284,7 +285,7 @@
       {/if}
       <div class="flex flex-wrap items-center justify-between gap-x-3"><span class="text-body">{t.supplement.scoops}</span><div class="ml-auto"><Stepper bind:value={scoops} step={0.5} min={0.5} max={MAX_SCOOPS} label={t.supplement.scoops} testid="supplement-scoops" column /></div></div>
       {#if !zero}
-        <div class="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5" role="group" aria-label={t.supplement.mix} data-testid="supplement-mix">
+        <div class="no-scrollbar -mx-5 flex overflow-x-auto px-2" role="group" {@attach dot()} aria-label={t.supplement.mix} data-testid="supplement-mix">
           <Chip selected={!mix} onclick={() => (mix = null)}>{t.supplement.water}</Chip>
           {#each milks as f (f.id)}<Chip selected={mix === f.id} onclick={() => pour(f)}>{t.supplement.milks[f.id as keyof typeof t.supplement.milks] ?? f.name}</Chip>{/each}
         </div>

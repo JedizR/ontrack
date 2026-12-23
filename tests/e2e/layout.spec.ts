@@ -53,7 +53,7 @@ const CARDS: Record<string, Record<string, Go>> = {
     add: tap('add'), write: tap('add', 'add-write'), again: tap('add', 'again-all'), meal: tap('meal'), how: tap('hero-open'),
     me: tap('avatar'), 'me profile': tap('avatar', 'set-profile'), 'me goal': tap('avatar', 'set-goal-open'), 'me science': tap('avatar', 'set-science'), paywall: tap('avatar', 'set-plan'),
   },
-  'tab-1': { templates: tap('train-change'), days: tap('train-days'), session: tap('train-session') },
+  'tab-1': { week: tap('train-edit'), templates: tap('train-edit', 'train-change'), days: tap('train-edit', 'train-days'), 'by AI': tap('train-edit', 'program-ai-open'), session: tap('train-session') },
   'tab-2': { badges: tap('days-kept'), 'check-in': tap('checkin-ready', 'checkin-skip'), goal: tap('progress-goal-row'), history: tap('progress-history'), ask: tap('ask-open') },
 };
 
@@ -110,6 +110,7 @@ for (const { name, width, height, ...prefs } of SIZES) {
       await openFresh(page);
       await check(page, 'landing');
       await page.getByTestId('landing-signin').click();
+      await expect(page.getByTestId('signin-email')).toBeVisible();
       await check(page, 'sign in');
       await closeAll(page);
       await startPlan(page);

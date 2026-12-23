@@ -31,7 +31,7 @@
 
 ## Rules a test enforces
 
-`tests/unit/invariants.test.ts`: layers point one way, no server code in the app, no raw colours or pixel font sizes, no gradients, only classes the design has, no emoji, no dashes or exclamation marks in words, no science number outside the engine. `contrast.test.ts`: every colour pair can be read.
+`tests/unit/invariants.test.ts`: layers point one way, no server code in the app, no raw colours or pixel font sizes, no gradients, only classes the design has, no emoji, no dashes or exclamation marks in words, no science number outside the engine. `contrast.test.ts`: every colour pair can be read. `motion.test.ts`: a file that animates something has a scene that proves it.
 
 ## Tests
 
@@ -39,6 +39,7 @@
 | --- | --- | --- |
 | Unit (`tests/unit`) | the engine against published vectors, sync, actions, the server's handlers, the rules above | `pnpm test [file]`, about 2 seconds |
 | End to end (`tests/e2e`) | the journeys people take, in WebKit at iPhone size | `pnpm test:e2e [file]` |
+| Motion (`tests/motion`) | every animation, frame by frame, on a production build | `pnpm test:motion`, `pnpm film <scene>` to see one |
 | Looks (`tests/looks`) | nothing: they show you a screen | `pnpm look <name> [bars\|se\|tall] [dark]` |
 
 Test a journey once, end to end. Test a rule once, in a unit. Do not test the same thing twice.

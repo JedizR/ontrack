@@ -1,5 +1,5 @@
-<!-- One thing eaten: its photo, its name, its number. While a plate is being read the row says so; the number then counts
-     in where it stands. A plate that could not be read keeps its photo and offers the next step. -->
+<!-- One thing eaten: its plate, its name, its number. While it is being read the dot runs round the plate's edge; the number
+     then counts in where it stands. One that could not be read keeps its photo and offers the next step. -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { fade } from 'svelte/transition';
@@ -16,11 +16,11 @@
   import * as t from '$words';
   import type { Meal } from '$core/records';
   import Thumb from '$features/log/Thumb.svelte';
-  import { ICON } from '$features/log/icons';
+  import Plate from '$ui/Plate.svelte';
+  import ShakerIcon from '$ui/ShakerIcon.svelte';
 
   let { id, meal, read, caption, onclick }: { id: string; meal?: Meal; read?: Read; /** instead of the time (a supplement's amount) */ caption?: string; onclick: () => void } = $props();
 
-  const Icon = $derived(ICON[meal?.method ?? read?.kind ?? 'text']);
   const landed = $derived(!!meal && reads.fresh === id);
   const pic = $derived(reads.pics[id]);
   const words = $derived(read ? [read.kind === 'photo' ? t.review.looking : t.review.reading, ...t.review.steps] : []);
@@ -43,11 +43,11 @@
 </script>
 
 {#snippet picture()}
-  <div class="bg-surface-2 text-ink-2 relative grid size-15 flex-none place-items-center overflow-hidden rounded-sm" data-pic={id}>
-    <Icon size={22} strokeWidth={1.8} />
-    {#if pic}<img src={pic} alt="" class="absolute inset-0 size-full object-cover" />
-    {:else if meal?.thumb}<Thumb {id} class="absolute inset-0 size-full" />{/if}
-    {#if read?.state === 'reading'}<span class="absolute inset-0 grid place-items-center bg-black/25" out:fade={{ duration: 200 }} data-testid="reading"><i class="border-snow size-6 animate-spin rounded-full border-[2.5px] border-r-transparent"></i></span>{/if}
+  <div class="relative size-15 flex-none rounded-full" data-pic={id}>
+    <Plate>{#if meal?.method === 'supplement'}<ShakerIcon size={18} strokeWidth={1.8} />{/if}</Plate>
+    {#if pic}<img src={pic} alt="" class="absolute inset-0 size-full rounded-full object-cover" />
+    {:else if meal?.thumb}<Thumb {id} class="absolute inset-0 size-full rounded-full" />{/if}
+    {#if read?.state === 'reading'}<span class="orbit absolute -inset-1" out:fade={{ duration: 200 }} data-testid="reading"><i class="bg-ink ring-canvas absolute -top-0.5 left-1/2 -ml-1.5 size-3 rounded-full ring-3"></i></span>{/if}
   </div>
 {/snippet}
 
@@ -79,3 +79,8 @@
     </div>
   </div>
 {/if}
+
+<style>
+  .orbit { animation: orbit 1500ms cubic-bezier(0.5, 0.15, 0.5, 0.85) infinite; }
+  @keyframes orbit { to { rotate: 360deg; } }
+</style>

@@ -7,7 +7,7 @@
   import { num } from '$core/format';
   import * as t from '$words';
   import type { Program } from '$core/records';
-  import DayPicker from './DayPicker.svelte';
+  import DayPicker from '$ui/DayPicker.svelte';
   import { perDay } from './kcal';
 
   let { open = $bindable(), program, weightKg }: { open: boolean; program: Program; weightKg: number } = $props();

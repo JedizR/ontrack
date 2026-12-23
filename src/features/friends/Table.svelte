@@ -10,7 +10,9 @@
   import Burst from '$ui/Burst.svelte';
   import Floating from '$ui/Floating.svelte';
   import { cards } from '$ui/cards.svelte';
-  import { pop } from '$ui/haptics';
+  import { flip } from 'svelte/animate';
+  import { dur, pop } from '$ui/haptics';
+  import { spring } from '$ui/stage.svelte';
   import { toast } from '$ui/toast.svelte';
   import { view } from '$ui/view.svelte';
   import { shareMeal } from '$data/actions';
@@ -72,7 +74,7 @@
   <div class="bg-canvas @container relative mx-auto aspect-square w-full max-w-90 rounded-full">
     <div class="absolute inset-0" style="translate: 0 calc(-8px - {up.toFixed(4)} * {r})">
       {#each seats as s, i (s.id)}
-        <div class={PLACE} style={at(i)} data-testid={i ? 'seat' : 'seat-me'} data-on={!!s.meals.length}>
+        <div class={PLACE} style={at(i)} animate:flip={{ duration: dur('--d-move'), easing: spring }} data-testid={i ? 'seat' : 'seat-me'} data-on={!!s.meals.length}>
           {#if s.meals.length}
             <button type="button" class="press {PLATE}" aria-label={t.social.seatFull(s.name, s.meals[0].title)} onclick={() => onopen(s.meals)}><Photo meal={s.meals[0]} class="size-full rounded-full" />{@render tag(s.name)}</button>
           {:else if i}

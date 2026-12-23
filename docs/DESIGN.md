@@ -7,11 +7,13 @@ The values live in [`src/ui/tokens.css`](../src/ui/tokens.css), their classes in
 ## The ideas
 
 1. **Paper.** The page is plain white (near black in the dark). Nothing on it has a shadow, a border or a gradient. Space and type size do the grouping.
-2. **Food is the colour.** Photos are the only colourful thing. **Green** is the one interface colour and always means *done* or *reached*. Red (`alert`) is for an error or a delete, never for a number on the day. Going over a target shows in ink.
-3. **The mark is the meter.** Ontrack's logo is a track with a dot on it. Today's meter is that track; a kept day is that dot. No other ornament.
-4. **What floats is a card.** Anything over the page is a `Floating` card: it grows out of the finger, stands clear of every edge, changes height with its content, drags away, and the page behind steps back. A place (the camera, your profile, a friend) is the same card at full screen, opening as a circle from the finger. There are no bottom sheets.
-5. **One thing to do.** Each screen has at most one ink button. Everything else is grey, or words.
-6. **Say less.** If a line can go, it goes. A number needs a unit and a label, not a sentence.
+2. **Food is the colour.** Photos are the only colourful thing, and every meal is a round plate. **Green** is the one interface colour and always means *done* or *reached*. Red (`alert`) is for an error or a delete, never for a number on the day. Going over a target shows in ink.
+3. **A line with a dot on it.** That is the logo, and it is the whole interface: the line is the way, the dot is where you are. Today's meter, a choice, a tab, a number on a ruler, the questions at the start: all the same line and the same dot.
+4. **Words are choices, the dot is the answer.** A choice has no box. It is words (or an icon, or a letter), and the dot travels to the one you pick while the others go quiet (`ink-3`). Before anything is picked they are all in ink. **A grey fill means a button, or a field to type in.**
+5. **One number, one ruler.** A number is set by one big figure over a line you drag, or typed by tapping the figure.
+6. **When something opens, the page goes quiet.** What floats is a `Floating` card: it grows out of the finger, stands clear of every edge, changes height with its content, drags away, and the page behind fades into the paper. A place (the camera, your profile, a friend) is the same card at full screen, opening as a circle from the finger. There are no bottom sheets.
+7. **One thing to do.** Each screen has at most one ink button.
+8. **Say less.** If a line can go, it goes. A number needs a unit and a label, not a sentence.
 
 ## Type
 
@@ -32,11 +34,11 @@ Google Sans (variable, Latin and Thai, in `src/ui/fonts`). Sentence case everywh
 
 ## Colour
 
-`canvas` page, `surface` what floats, `surface-2` what can be touched (tiles, fields, quiet buttons, boxes), `surface-3` the same pressed, `line` hairlines, `edge` a control known only by its shape, `track` the empty part of a meter, `action`/`on-action` the one button, `done`/`done-ink`/`done-soft`, `alert`/`alert-soft`, `night`/`snow` over a photo. No other colour exists: Tailwind's own palette is switched off. `tests/unit/contrast.test.ts` checks the pairs.
+`canvas` page, `surface` what floats, `surface-2` buttons, fields and boxes, never a choice, `surface-3` the same pressed, `line` hairlines, `edge` a control known only by its shape, `track` the empty part of a meter, `action`/`on-action` the one button, `done`/`done-ink`/`done-soft`, `alert`/`alert-soft`, `night`/`snow` over a photo. No other colour exists: Tailwind's own palette is switched off. `tests/unit/contrast.test.ts` checks the pairs.
 
 ## Shape and space
 
-4 px grid. Page gutter 20 (`px-5`), 24 to 32 between groups, 8 to 12 inside one. Radii: `rounded-sm` 12 thumbnails, `rounded-md` 18 tiles and fields, `rounded-lg` 24 boxes and photos, `rounded-xl` 34 what floats, `rounded-full` buttons and chips. A corner inside a corner is the outer one less the gap. **Never a box in a box**: inside a `Box` or a card, use rows, space or a hairline. Touch targets are at least 44.
+4 px grid. Page gutter 20 (`px-5`), 24 to 32 between groups, 8 to 12 inside one. Radii: `rounded-md` 18 fields, `rounded-lg` 24 boxes and photos, `rounded-xl` 34 what floats, `rounded-full` buttons and chips. A corner inside a corner is the outer one less the gap. **Never a box in a box**: inside a `Box` or a card, use rows, space or a hairline. Touch targets are at least 44.
 
 ## Parts
 
@@ -45,14 +47,22 @@ Google Sans (variable, Latin and Thai, in `src/ui/fonts`). Sentence case everywh
 | `Floating` | every card over the page: `bind:open`, `title`, `footer` for the one action, `onback`/`backLabel`/`step` for steps inside it, `trailing`, `bare` when it draws its own head, `full` for a place, `dark` for the camera |
 | `cards` (`cards.svelte.ts`) | which card is up. Open one by setting its field; `App.svelte` mounts each once |
 | `Button` | `primary` (ink pill, one a screen), `neutral` (grey), `plain`, `danger`; `lg` for the main action, `md`, `sm` |
-| `Box`, `BoxHead` | the grey panel on the page, its title, line and action. `list` when it holds `Row`s |
+| `Dock`, `Header` | the three places as words with the dot under one, and the plus beside them; the place's name, friends and you. A hairline appears under a head once the page has moved beneath it |
+| `Plate` | a meal without a photo: an empty plate drawn in two lines, round like the photos beside it |
+| `Box`, `BoxHead` | a group on the page under a hairline, its title, line and action. `list` when it holds `Row`s |
 | `Row` | a line in a list: leading, title, caption, value and unit, or a trailing control |
-| `Chip`, `Segmented`, `Switch`, `Stepper` | choices. Selected is ink |
+| `Segmented` | two to four answers on a line, the dot under the picked one |
+| `Words` | answers as large words, one under another, the dot before the picked one. `many` when several can be true |
+| `Chip` | a word in a longer row, inside a group with `{@attach dot()}`; with no `selected` it is a button |
+| `DayPicker`, any grid | letters, numbers or icons, with `{@attach dot('behind')}` on the group: the dot sits behind the picked one |
+| `dot()` (`dot.ts`) | the travelling dot itself. It reads `aria-checked`, `aria-pressed` or `aria-current`, so a group that says what is picked has its dot |
+| `Kinds`, `Minutes` | what the activity was, as icons; how long, as numbers. The dot behind the picked one |
+| `Ruler` | a number: the figure over a line of ticks. `RulerCard` via `picker.ask()` when it needs a card of its own |
+| `Switch`, `Stepper` | on or off; a small count |
 | `Tick` | done or not, for anything on the day |
 | `Meter`, `Bar` | the hero track; a thin bar. Green once inside its zone |
 | `Facts` | two or more facts on a line, with hairlines. Never a comma, dot or slash |
 | `Count` | a number that counts to its value |
-| `WheelCard` via `picker.ask()` | one bounded number |
 | `toast`, `undoToast` | one short line at the top. Everything that deletes offers Undo |
 | `Medal` | a badge |
 | `Skeleton`, `Disclosure`, `SwipeRow`, `CoachCard`, `SourceLabel` | loading, more on demand, swipe to delete, a line from the coach, where a number is from |
@@ -61,9 +71,21 @@ Icons are Lucide, stroke 1.9 to 2, 20 or 22 px. No emoji, anywhere.
 
 ## Motion
 
-Things move because a finger or a number moved them. Coming uses `--spring` over `--d-move`; going is `--d-leave` and faster; a drag follows the finger one to one. Only `transform`, `translate`, `scale`, `opacity` and `clip-path` animate (a card's height is the one exception), so nothing drops a frame. `rise` with `--i` staggers a screen's first arrival, once. Reduced motion keeps cross fades only. Nothing loops except a thing still working.
+Things move because a finger or a number moved them. Coming uses `--spring` over `--d-move`; going is `--d-leave` and faster; a drag follows the finger one to one. `transform`, `translate`, `scale`, `opacity` and `clip-path` animate; a card's height and the drawn line (`src/features/onboarding/Line.svelte`) are the two exceptions, and both are measured. `rise` with `--i` staggers a screen's first arrival, once. Reduced motion keeps cross fades only. Nothing loops except a thing still working.
 
 The payoffs, in order of size: the photo flies from the camera into the day; the number counts and the dot runs along the track; the day's dot fills; a badge lands. Each happens once, straight after the thing that earned it.
+
+**Onboarding is one line.** The button that starts it becomes the dot. The dot draws the line, the line answers each question (it falls or climbs with the goal, beats, stands as tall as you, bends under your weight, walks, turns into your week), and rolls up into the ring that Today keeps. From a line to a ring it bends (`bend` in `shapes.ts`): every piece turns towards where it will point, so it never crosses itself.
+
+**An animation is finished when it is proved.** `tests/e2e/motion.spec.ts` plays each one in a production build, reads it frame by frame, and says it started, moved, ended where it should and left nothing behind. `tests/unit/motion.test.ts` fails when a file animates something that has no proof. To look at one, `pnpm film <name>` tiles its frames into `screenshots/film-<name>.png`.
+
+Traps, each of which stopped something here from moving:
+
+- An `animation` shorthand without its name: the minifier shortens `animation: linear both` to `none`.
+- `{@attach on ? undefined : dot('before')}` makes a new dot every time `on` is read again, so it starts over and jumps. Keep the attachment in a `const`.
+- `in:` and `out:` inside a `{#key}` or `{#if}` that is itself being replaced do not play. Use `|global`.
+- A keyed `{#each}` that reorders cancels CSS transitions on what it moves. Use `animate:flip`.
+- `class=` after `{...spread}` replaces the class the spread gave.
 
 ## Words
 

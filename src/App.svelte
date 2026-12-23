@@ -34,7 +34,7 @@
     train: () => import('$features/train/Train.svelte'),
     progress: () => import('$features/progress/Progress.svelte'),
     log: () => import('$features/log/LogCards.svelte'),
-    wheel: () => import('$ui/WheelCard.svelte'),
+    ruler: () => import('$ui/RulerCard.svelte'),
     me: () => import('$features/profile/Me.svelte'),
     friends: () => import('$features/friends/Friends.svelte'),
     signin: () => import('$features/signin/SignInCard.svelte'),
@@ -57,7 +57,7 @@
   }
   $effect(() => { if (prefs.tab) void load(prefs.tab === 1 ? 'train' : 'progress'); });
   $effect(() => { if (logOpen()) void load('log'); });
-  $effect(() => { if (picker.open) void load('wheel'); });
+  $effect(() => { if (picker.open) void load('ruler'); });
   $effect(() => { if (cards.me || cards.account || cards.profile) void load('me'); });
   $effect(() => { if (cards.friends) void load('friends'); });
   $effect(() => { if (cards.signin) void load('signin'); });
@@ -127,7 +127,8 @@
   let dragX = $state(0), dragging = $state(false);
   const swipeOpts = {
     onDrag: (dx: number) => { dragging = true; dragX = dx * 0.35; },
-    onSwipe: (d: 1 | -1) => { dragging = false; dragX = 0; void go(((prefs.tab + d + 3) % 3) as Tab, d); },
+    // the next place comes in from where the finger was going; what the finger moved is put back unseen
+    onSwipe: (d: 1 | -1) => void go(((prefs.tab + d + 3) % 3) as Tab, d).then(() => { dragX = 0; return tick(); }).then(() => (dragging = false)),
     onCancel: () => { dragging = false; dragX = 0; },
   };
   const MARK: Record<typeof sync.status, SyncState> = { idle: 'idle', syncing: 'syncing', offline: 'offline', error: 'attention', auth: 'attention' };
@@ -137,7 +138,7 @@
     applyTheme();
     applyFontSize();
     void session.boot();
-    const ahead = setTimeout(() => { for (const p of ['log', 'wheel', 'train', 'progress', 'me'] as const) void load(p, true); }, 700);
+    const ahead = setTimeout(() => { for (const p of ['log', 'ruler', 'train', 'progress', 'me'] as const) void load(p, true); }, 700);
     // a tab can stay open past midnight, and a friend's answer can arrive without a reload
     const wake = () => {
       if (document.visibilityState !== 'visible') { if (onboarded && !onboarding && !prefs.tab && !stack.open && !view.past) keep(view.today); return; }
@@ -173,7 +174,7 @@
 {/if}
 
 {#if loaded.signin}{@const SignIn = loaded.signin as Component<{ open: boolean; title?: string }>}<SignIn bind:open={cards.signin} title={onboarding && prefs.draft?.at === 'plan' ? t.signin.save : t.signin.welcomeBack} />{/if}
-{#each ['me', 'friends', 'log', 'checkin', 'goal', 'paywall', 'wheel'] as const as part (part)}
+{#each ['me', 'friends', 'log', 'checkin', 'goal', 'paywall', 'ruler'] as const as part (part)}
   {#if loaded[part]}{@const Part = loaded[part]}<Part />{/if}
 {/each}
 <Toasts />

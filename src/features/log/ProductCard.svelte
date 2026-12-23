@@ -6,6 +6,7 @@
   import Button from '$ui/Button.svelte';
   import Chip from '$ui/Chip.svelte';
   import Count from '$ui/Count.svelte';
+  import { dot } from '$ui/dot';
   import Facts from '$ui/Facts.svelte';
   import Skeleton from '$ui/Skeleton.svelte';
   import SourceLabel from '$ui/SourceLabel.svelte';
@@ -192,7 +193,7 @@
         <p class="text-display num" aria-live="polite"><span aria-hidden="true" data-testid="product-kcal"><Count value={item.kcal} /></span><span class="sr-only">{num(item.kcal)}</span> <span class="text-subhead text-ink-3">{t.after.kcal}</span></p>
         <p class="text-callout text-ink-2 mt-1"><Facts facts={[t.after.proteinN(num(item.protein, 1)), t.after.carbsN(num(item.carbs, 1)), t.after.fatN(num(item.fat, 1))]} /></p>
       </div>
-      <div class="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5" role="group" aria-label={t.search.portion}>
+      <div class="no-scrollbar -mx-5 flex overflow-x-auto px-2" role="group" {@attach dot()} aria-label={t.search.portion}>
         {#each portions as p (p.key)}
           <!-- off every chip, the serving one follows the amount to the nearest half serving; a tap snaps to it -->
           {@const n = p.key === 'serving' && !portions.some((o) => o.grams === grams) ? servingsNear(grams, p.grams) : 1}

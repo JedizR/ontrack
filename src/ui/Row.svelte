@@ -22,7 +22,7 @@
 </script>
 
 {#snippet body()}
-  {#if leading}<div class="size-13 flex-none overflow-hidden rounded-sm">{@render leading()}</div>{/if}
+  {#if leading}<div class="size-13 flex-none overflow-hidden rounded-full">{@render leading()}</div>{/if}
   <div class="flex min-h-15 min-w-0 flex-1 items-center gap-3 py-2 {wrap ? 'flex-wrap justify-end gap-y-1' : ''}">
     <div class="min-w-0 flex-1 text-left {wrap ? 'basis-[5.5em]' : ''}">
       <div class="text-body line-clamp-2 leading-[1.3] font-medium">{title}</div>

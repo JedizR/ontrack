@@ -5,6 +5,8 @@
   import Button from '$ui/Button.svelte';
   import Chip from '$ui/Chip.svelte';
   import Count from '$ui/Count.svelte';
+  import DayPicker from '$ui/DayPicker.svelte';
+  import { dot } from '$ui/dot';
   import Row from '$ui/Row.svelte';
   import Segmented from '$ui/Segmented.svelte';
   import Switch from '$ui/Switch.svelte';
@@ -35,7 +37,7 @@
   import { reads } from '$data/reads.svelte';
   import { deleteAccount, exportAll, exportMeals, saveSettings, signOut, syncNow } from '$data/actions';
 
-  type Step = 'main' | 'profile' | 'checkin' | 'science' | 'delete';
+  type Step = 'main' | 'profile' | 'science' | 'delete';
   const open = $derived(cards.me || cards.account);
   let step = $state<Step>('main');
   let busy = $state(false), unsent = $state(false), typed = $state(''), error = $state('');
@@ -64,7 +66,7 @@
   // the friends list is the server's: ask when the page opens
   $effect(() => { if (open && social) untrack(() => void refreshFriends()); });
 
-  const TITLES: Record<Step, string> = { main: t.profile.title, profile: t.settings.profile, checkin: t.settings.checkinDay, science: t.science.title, delete: t.account.delete };
+  const TITLES: Record<Step, string> = { main: t.profile.title, profile: t.settings.profile, science: t.science.title, delete: t.account.delete };
   let scroller: Element | null = null;
   function go(s: Step) {
     if (step === 'main') left = scroller?.scrollTop ?? 0;
@@ -122,7 +124,10 @@
     {/if}
     <Row title={t.settings.profile} caption={t.settings.profileLine} onclick={() => go('profile')} chevron testid="set-profile" />
     {@render toggle(t.plan.even, profile.calorieMode === 'even', (v) => set({ calorieMode: v ? 'even' : 'matched' }), 'set-even', t.settings.evenLine)}
-    <Row title={t.settings.checkinDay} value={t.train.weekdays[profile.checkinWeekday]} onclick={() => go('checkin')} chevron testid="set-checkin" />
+    <div class="py-2">
+      <Row title={t.settings.checkinDay} caption={t.settings.checkinDayLine} value={t.train.weekdays[profile.checkinWeekday]} testid="set-checkin" />
+      <DayPicker value={profile.checkinWeekday} onpick={(d) => set({ checkinWeekday: d })} label={t.settings.checkinDay} testid="set-checkin-day" />
+    </div>
     {#snippet units()}<Segmented label={t.settings.units} value={profile!.units} onchange={(v) => set({ units: v })} options={[{ value: 'metric', label: t.body.metric }, { value: 'imperial', label: t.body.imperial }]} />{/snippet}
     {@render choice(t.settings.units, units)}
   {/if}
@@ -136,7 +141,7 @@
 {#snippet look()}
   {#snippet theme()}<Segmented label={t.prefs.theme} bind:value={() => prefs.theme, (v) => (prefs.theme = v)} options={THEMES} />{/snippet}
   {#snippet size()}
-    <div class="flex flex-wrap gap-2" role="group" aria-label={t.prefs.textSize} data-testid="set-text-size">
+    <div class="-ml-3 flex flex-wrap" role="group" aria-label={t.prefs.textSize} data-testid="set-text-size" {@attach dot()}>
       {#each SIZES as o (o.value)}<Chip selected={prefs.fontSize === o.value} onclick={() => (prefs.fontSize = o.value)}>{o.label}</Chip>{/each}
     </div>
   {/snippet}
@@ -184,11 +189,6 @@
   <div {@attach place}>
     {#if step === 'profile'}
       <BodyPage bind:this={page} done={() => go('main')} />
-    {:else if step === 'checkin' && profile}
-      <p class="text-callout text-ink-2 mb-4">{t.settings.checkinDayLine}</p>
-      <div class="flex flex-wrap gap-2" role="group" aria-label={t.settings.checkinDay} data-testid="set-checkin-day">
-        {#each t.train.weekdays as day, i (day)}<Chip selected={profile.checkinWeekday === i} onclick={() => set({ checkinWeekday: i })}>{day}</Chip>{/each}
-      </div>
     {:else if step === 'science'}
       <Science />
     {:else if step === 'delete'}

@@ -2,10 +2,10 @@
 
 Where things stand. Read first, update last, one screen. Why things are as they are: [DECISIONS.md](DECISIONS.md). What the app does: [PRODUCT.md](PRODUCT.md).
 
-## Now (23 December 2026)
+## Now (24 December 2026)
 
 - **Live:** v2.7.0 at https://ontrack-black.vercel.app, from `main`. The owner uses it every day with real data.
-- **Ready to merge:** v3.0.0 on `feat-quiet`, "the quietest calorie tracker": every screen, the landing page, the server functions, the folders and the docs made again, and the first iPhone app. Same database, same records, nothing to migrate on the phone.
+- **Ready to merge:** v3.0.0 on `feat-quiet`, "the quietest calorie tracker": every screen, the landing page, the server functions, the folders and the docs made again, and the first iPhone app. On 24 December, after the owner's look at the preview, a second pass: one way to choose, one ruler, onboarding as one drawn line, and a proof for every animation. Same database, same records, nothing to migrate on the phone.
 
 ### Before or just after merging v3.0.0
 

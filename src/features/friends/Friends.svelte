@@ -80,7 +80,7 @@
     <!-- a drawing, not a map: the map itself loads when it opens -->
     <button type="button" class="press bg-surface-2 relative h-40 w-full flex-none overflow-hidden rounded-lg text-left" onclick={() => (map = true)} data-testid="open-map">
       <svg viewBox="0 0 350 160" preserveAspectRatio="xMidYMid slice" class="stroke-canvas absolute inset-0 size-full" fill="none" aria-hidden="true"><path stroke-width="11" d="M-10 108C80 92 130 132 210 102S320 44 370 58" /><path stroke-width="5" d="M70-10 98 180M180-10C176 60 216 96 206 180M292-10 262 180M-10 40C90 54 200 22 370 14M-10 156 128 112M206 104 370 150" /></svg>
-      {#each pins.slice(0, 3) as m, i (m.owner + m.mealId)}<span class="border-snow absolute size-15 overflow-hidden rounded-md border-[3px] {['top-6 left-[48%]', 'top-16 left-[74%]', 'top-4 left-[16%]'][i]}"><Photo meal={m} class="size-full" /></span>{/each}
+      {#each pins.slice(0, 3) as m, i (m.owner + m.mealId)}<span class="border-snow absolute size-15 overflow-hidden rounded-full border-[3px] {['top-6 left-[48%]', 'top-16 left-[74%]', 'top-4 left-[16%]'][i]}"><Photo meal={m} class="size-full" /></span>{/each}
       <span class="absolute bottom-4 left-5"><span class="text-subhead block">{t.social.map}</span>{#if pins.length}<span class="text-callout text-ink-2 num block">{t.social.mapCount(num(pins.length))}</span>{/if}</span>
     </button>
 

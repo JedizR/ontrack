@@ -113,9 +113,9 @@
           {#if place}
             {@const who = whoOf(lead.owner)}
             <div class="absolute top-0 left-0" style={place}>
-              <button type="button" class="press shadow-float bg-snow pointer-events-auto absolute size-16 -translate-x-1/2 -translate-y-full rounded-md p-1" aria-label={t.social.pin(who.name, lead.title || t.social.sharedMeal, num(more.length))} onclick={() => onopen([lead, ...more])} data-testid="pin">
-                <Photo meal={lead} class="size-full rounded-[14px]" />
-                <Avatar name={who.initial} path={who.path} local={who.local} size="sm" class="ring-snow absolute -right-1.5 -bottom-1.5 ring-2" />
+              <button type="button" class="press shadow-float bg-snow pointer-events-auto absolute size-16 -translate-x-1/2 -translate-y-full rounded-full p-1" aria-label={t.social.pin(who.name, lead.title || t.social.sharedMeal, num(more.length))} onclick={() => onopen([lead, ...more])} data-testid="pin">
+                <Photo meal={lead} class="size-full rounded-full" />
+                <Avatar name={who.initial} path={who.path} local={who.local} size="sm" class="ring-snow absolute -right-1 -bottom-1 ring-2" />
                 {#if more.length}<span class="bg-ink text-canvas text-caption num absolute -top-2 -right-2 rounded-full px-1.5 font-medium" data-testid="pin-more">{t.social.more(num(more.length))}</span>{/if}
               </button>
             </div>

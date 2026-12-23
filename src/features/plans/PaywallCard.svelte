@@ -4,6 +4,7 @@
   import Check from '@lucide/svelte/icons/check';
   import Floating from '$ui/Floating.svelte';
   import Button from '$ui/Button.svelte';
+  import Words from '$ui/Words.svelte';
   import Burst from '$ui/Burst.svelte';
   import { cards } from '$ui/cards.svelte';
   import { membership } from '$data/membership.svelte';
@@ -80,17 +81,10 @@
     {#if __NATIVE__}
       <p class="text-callout text-ink-2 mt-4">{p.web}</p>
     {:else}
-      <div class="mt-5 grid grid-cols-2 gap-2" role="radiogroup" aria-label={p.plans} data-testid="paywall-plans">
-        {#each ['year', 'month'] as const as k (k)}
-          {@const on = pick === k}
-          <button type="button" role="radio" aria-checked={on} class="press flex min-w-0 flex-col items-start rounded-md p-3 text-left {on ? 'bg-ink text-canvas' : 'bg-surface-2'}" onclick={() => { if (!on) { haptic(); pick = k; } }} data-testid="paywall-{k}">
-            <span class="text-callout">{k === 'year' ? p.yearly : p.monthly}</span>
-            <span class="text-heading num">{p.baht(num(PRICES[k]))}</span>
-            <span class="text-caption num opacity-70">{k === 'year' ? p.perMonthOf(num(Math.round(PRICES.year / 12))) : t.after.aMonth}</span>
-            {#if k === 'year'}<span class="text-caption font-medium" data-testid="paywall-save">{p.save(num(saving))}</span>{/if}
-          </button>
-        {/each}
-      </div>
+      <div class="mt-4"><Words small label={p.plans} options={[
+        { id: 'paywall-year', title: `${p.yearly}, ${p.baht(num(PRICES.year))}`, line: `${p.perMonthOf(num(Math.round(PRICES.year / 12)))}. ${p.save(num(saving))}`, on: pick === 'year', pick: () => (pick = 'year') },
+        { id: 'paywall-month', title: `${p.monthly}, ${p.baht(num(PRICES.month))}`, on: pick === 'month', pick: () => (pick = 'month') },
+      ]} testid="paywall-plans" /></div>
       <p class="text-caption text-ink-2 mt-3" data-testid="paywall-fine">{p.fine(days, p.baht(num(PRICES[pick])), pick === 'year' ? t.after.aYear : t.after.aMonth)}</p>
       {#if failed}<p class="text-callout text-alert mt-2" role="alert" data-testid="paywall-error">{p.unavailable}</p>{/if}
     {/if}

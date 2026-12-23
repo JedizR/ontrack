@@ -6,6 +6,7 @@
   import X from '@lucide/svelte/icons/x';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import { fade, fly } from 'svelte/transition';
+  import { innerHeight as screen } from 'svelte/reactivity/window';
   import * as t from '$words';
   import { dur } from './haptics';
   import { float, grow, stack } from './stage.svelte';
@@ -38,11 +39,14 @@
   const id = Symbol();
   let card = $state<HTMLElement>();
   let scroller = $state<HTMLElement>();
+  let scrolled = $state(false);
   let head = $state(0), body = $state(0), foot = $state(0);
   let settled = $state(false);   // the first height is where it opens; later ones move
   let drag = $state(0), dragging = $state(false);
   let back = $state(false);      // Back's step comes from the left
   const above = $derived(open ? stack.above(id) : 0);
+  // more in it than fits: a hairline says the content goes on behind the button
+  const tall = $derived(!full && head + body + foot > (screen.current ?? 0) - 40);
 
   const close = () => { open = false; onclose?.(); };
   // a new step starts at its top
@@ -141,7 +145,7 @@
       data-testid={testid}
     >
       {#if !bare}
-        <div class="flex flex-none items-start gap-1 px-3 pt-3 pb-1" bind:offsetHeight={head}>
+        <div class="flex flex-none items-start gap-1 border-b px-3 pt-3 pb-1 transition-colors duration-[var(--d-settle)] {scrolled ? 'border-line' : 'border-transparent'}" bind:offsetHeight={head}>
           {#if onback}
             <button type="button" class={icon} aria-label={backLabel} onclick={() => { back = true; onback(); void tick().then(() => (back = false)); }} data-testid="card-back"><ChevronLeft size={24} strokeWidth={2} /></button>
           {/if}
@@ -150,12 +154,12 @@
           <button type="button" class="{icon} text-ink-2" aria-label={t.sheet.close} onclick={close} data-testid="card-close"><X size={22} strokeWidth={2} /></button>
         </div>
       {/if}
-      <div bind:this={scroller} class="min-h-0 flex-1 overflow-y-auto overscroll-contain" onfocusin={reveal}>
+      <div bind:this={scroller} class="min-h-0 flex-1 overflow-y-auto overscroll-contain" onfocusin={reveal} onscroll={() => (scrolled = scroller!.scrollTop > 4)}>
         <div class={full && bare ? 'h-full' : bare ? '' : 'px-5 pt-2 pb-5'} bind:offsetHeight={body}>
           {#key step}<div class={full && bare ? 'h-full' : ''} in:fly={{ x: back ? -28 : 28, duration: settled ? dur('--d-settle') : 0 }}>{@render children()}</div>{/key}
         </div>
       </div>
-      {#if footer}<div class="flex-none px-5 pb-5" bind:offsetHeight={foot}>{@render footer()}</div>{/if}
+      {#if footer}<div class="flex-none px-5 pb-5 {tall ? 'border-line border-t pt-3' : ''}" bind:offsetHeight={foot}>{@render footer()}</div>{/if}
     </div>
   </div>
 {/if}

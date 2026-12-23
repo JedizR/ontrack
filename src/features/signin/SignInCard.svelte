@@ -4,6 +4,7 @@
   import { untrack } from 'svelte';
   import Floating from '$ui/Floating.svelte';
   import Button from '$ui/Button.svelte';
+  import { pop } from '$ui/haptics';
   import * as t from '$words';
   import { session } from '$data/session.svelte';
   import { sendEmailCode, signInWithGoogle, verifyEmailCode } from '$data/actions';
@@ -96,8 +97,14 @@
     </form>
   {:else}
     <p class="text-body break-words">{t.signin.codeSent(email.trim())}</p>
-    <div class="mt-4 {shake ? 'animate-shake' : ''}" onanimationend={() => (shake = false)}>
-      <input bind:this={field} {@attach (el) => el.focus({ preventScroll: true })} value={code} oninput={typed} type="text" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="done" aria-label={t.signin.code} readonly={busy} class="field num text-title! text-center tracking-[0.4em]" data-testid="signin-code" />
+    <!-- one field over six places: a pasted or suggested code lands in it whole -->
+    <div class="relative mt-3 mb-1 {shake ? 'animate-shake' : ''}" onanimationend={(e) => { if (e.target === e.currentTarget) shake = false; }}>
+      <div class="text-title num grid grid-cols-6 gap-2.5" aria-hidden="true">
+        {#each Array.from({ length: CODE_LENGTH }, (_, i) => i) as i (i)}
+          <span class="grid h-12 place-items-center border-b-2 transition-colors duration-[var(--d-settle)] {i === Math.min(code.length, CODE_LENGTH - 1) && !busy ? 'border-ink' : 'border-line-strong'}">{#if code[i]}<span in:pop>{code[i]}</span>{/if}</span>
+        {/each}
+      </div>
+      <input bind:this={field} {@attach (el) => el.focus({ preventScroll: true })} value={code} oninput={typed} type="text" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="done" aria-label={t.signin.code} readonly={busy} class="absolute inset-0 w-full bg-transparent text-transparent caret-transparent outline-none selection:bg-transparent" data-testid="signin-code" />
     </div>
   {/if}
   <p class="text-callout mt-2 min-h-5 {error === t.signin.sentAgain ? 'text-ink-2' : 'text-alert'}" role="alert" data-testid="signin-error">{error}</p>

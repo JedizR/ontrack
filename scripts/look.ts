@@ -37,6 +37,7 @@ try { await run({ page, shot }); } catch (e) { console.log('STOPPED', (e as Erro
 // one image, the shots side by side
 const sheet = await browser.newPage({ viewport: { width: Math.min(shots.length, 6) * (width / 1.5 + 12) + 12, height: 100 }, deviceScaleFactor: 1.5 });
 await sheet.setContent(`<body style="margin:0;padding:12px;background:#9aa;display:flex;flex-wrap:wrap;gap:12px;font:12px sans-serif">${shots.map((s) => `<div style="width:${width / 1.5}px"><img src="data:image/png;base64,${s.data}" style="width:100%;display:block"><b>${s.label}</b></div>`).join('')}`);
+await sheet.evaluate(() => Promise.all([...document.images].map((i) => i.decode())));
 mkdirSync('screenshots', { recursive: true });
 const out = `screenshots/look-${name}-${size}${flags.includes('dark') ? '-dark' : ''}${fake ? '-camera' : ''}.png`;
 await sheet.screenshot({ path: out, fullPage: true });

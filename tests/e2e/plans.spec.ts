@@ -26,7 +26,7 @@ test('a free account gets its daily AI logs, then the plans, then Pro through Ch
   await expect(page.getByTestId('read')).toContainText('5 free');
   await page.getByTestId('read-pro').click();
   await expect(page.getByTestId('paywall-hero')).toContainText("Today's free photo reads are used");
-  await expect(page.getByTestId('paywall-save')).toHaveText('Save 45%');
+  await expect(page.getByTestId('paywall-year')).toContainText('Save 45%');
   await page.getByTestId('paywall-month').click();
   await expect(page.getByTestId('paywall-fine')).toContainText('7 days free, then ฿149 a month.');
 

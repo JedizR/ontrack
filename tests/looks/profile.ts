@@ -15,7 +15,7 @@ const look: Look = async ({ page, shot }) => {
   await card.getByTestId('account-delete').scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
   await shot('foot');
-  for (const id of ['set-checkin', 'set-goal-open', 'account-delete']) {
+  for (const id of ['set-profile', 'account-delete']) {
     await card.getByTestId(id).click();
     await page.waitForTimeout(700);
     await shot(id);

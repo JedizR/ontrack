@@ -9,9 +9,12 @@
   import Zap from '@lucide/svelte/icons/zap';
   import ZapOff from '@lucide/svelte/icons/zap-off';
   import Flower from '@lucide/svelte/icons/flower-2';
+  import Footprints from '@lucide/svelte/icons/footprints';
+  import Scale from '@lucide/svelte/icons/scale';
   import Floating from '$ui/Floating.svelte';
   import ShakerIcon from '$ui/ShakerIcon.svelte';
   import { cards } from '$ui/cards.svelte';
+  import { dot } from '$ui/dot';
   import { view } from '$ui/view.svelte';
   import { fly } from '$ui/fly';
   import { haptic } from '$ui/haptics';
@@ -27,6 +30,7 @@
   import type { Meal } from '$core/records';
   import Viewfinder from './Viewfinder.svelte';
   import { Lens } from './lens.svelte';
+  import { weighIn } from './weigh';
 
   let label = $state(false); // the two things a photo can be of
   $effect(() => { if (cards.add) label = false; }); // it always opens on a meal
@@ -57,7 +61,7 @@
   function picked() {
     const file = input?.files?.[0];
     if (input) input.value = '';
-    if (file) void take(file);
+    if (file) void take(file, box?.getBoundingClientRect());
   }
   function again(m: Meal) {
     haptic();
@@ -79,9 +83,9 @@
   <div class="flex h-full flex-col pb-3">
     <div class="flex h-14 flex-none items-center px-2">
       <button type="button" class="press grid size-11 place-items-center rounded-full" aria-label={t.sheet.close} onclick={() => (cards.add = false)} data-testid="card-close"><X size={24} strokeWidth={2} /></button>
-      <div class="flex flex-1 justify-center" role="radiogroup" aria-label={t.scan.modes}>
+      <div class="flex flex-1 justify-center" role="radiogroup" aria-label={t.scan.modes} {@attach dot()}>
         {#each [false, true] as l (l)}
-          <button type="button" role="radio" aria-checked={label === l} class="text-callout h-11 px-3.5 font-medium transition-colors duration-[var(--d-press)] {label === l ? 'text-ink' : 'text-ink-3'}" onclick={() => { haptic(); label = l; }} data-testid={l ? 'mode-label' : 'mode-meal'}>{l ? t.scan.modeLabel : t.scan.modeMeal}</button>
+          <button type="button" role="radio" aria-checked={label === l} class="text-callout relative h-11 px-3.5 pb-2 font-medium transition-colors duration-[var(--d-settle)] {label === l ? 'text-ink' : 'text-ink-3'}" onclick={() => { haptic(); label = l; }} data-testid={l ? 'mode-label' : 'mode-meal'}>{l ? t.scan.modeLabel : t.scan.modeMeal}<i class="absolute bottom-1.5 left-1/2 -ml-[3px] size-1.5" data-dot aria-hidden="true"></i></button>
         {/each}
       </div>
       {#if lens.torch !== null}
@@ -108,6 +112,8 @@
         <button type="button" class={pill} onclick={() => go(() => { cards.supplement = { id: r.id }; })} data-testid="supplement"><ShakerIcon size={18} /><span class="truncate">{r.data.name}</span></button>
       {/each}
       <button type="button" class={pill} onclick={() => go(() => { cards.supplement = supplements.length ? { id: null } : { id: null, kind: 'whey' }; })} data-testid="supplement-entry"><ShakerIcon size={18} />{supplements.length ? t.add.supplementAnother : t.add.supplement}</button>
+      <button type="button" class={pill} onclick={() => go(() => (cards.activity = view.date))} data-testid="add-activity"><Footprints size={18} strokeWidth={2} aria-hidden="true" />{t.activity.title}</button>
+      <button type="button" class={pill} onclick={() => go(() => void weighIn(view.date))} data-testid="add-weigh"><Scale size={18} strokeWidth={2} aria-hidden="true" />{t.weigh.action}</button>
     </div>
 
     <div class="mt-3 flex flex-none items-center justify-between px-4">

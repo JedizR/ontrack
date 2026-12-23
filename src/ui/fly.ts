@@ -19,7 +19,7 @@ export async function fly(src: string, from: DOMRect, to: () => HTMLElement | nu
   await img.animate([
     { transform: 'none', clipPath: 'inset(0px 0px round 24px)', easing: 'cubic-bezier(.3,0,.3,1)' },
     { offset: 0.42, transform: `translate(${mx - from.left}px, ${my - from.top}px) scale(${mid}) rotate(-4deg)`, clipPath: `inset(${crop * 0.35}px 0px round 32px)`, easing: 'cubic-bezier(.4,0,.1,1)' },
-    { transform: `translate(${r.left - from.left}px, ${r.top - from.top - crop * s}px) scale(${s})`, clipPath: `inset(${crop}px 0px round ${12 / s}px)` },
+    { transform: `translate(${r.left - from.left}px, ${r.top - from.top - crop * s}px) scale(${s})`, clipPath: `inset(${crop}px 0px round ${from.width / 2}px)` },
   ], { duration: 820, fill: 'forwards' }).finished.catch(() => undefined);
   el.style.visibility = '';
   img.remove();

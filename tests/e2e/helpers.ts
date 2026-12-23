@@ -173,23 +173,17 @@ export async function openSeeded(page: Page, outcome: Outcome, path = '/') {
   return s;
 }
 
-/**
- * Type a value into a wheel: Enter on its first column opens the field (as tapping the band does), then type and Enter.
- * The keyboard path, because Playwright scrolls a tapped row into view first, which moves the wheel under the tap.
- */
-export async function wheelType(page: Page, testid: string, value: string) {
-  const wheel = page.getByTestId(testid);
-  await wheel.getByRole('slider').first().press('Enter');
-  const field = wheel.getByRole('textbox');
+/** Type a value on a ruler: its figure is the field. */
+export async function rulerType(page: Page, testid: string, value: string) {
+  const field = page.getByTestId(testid).getByRole('textbox');
   await field.fill(value);
   await field.press('Enter');
-  await expect(field).toHaveCount(0);
 }
 
-/** The wheel sheet: type a value and save it. */
+/** The ruler's card: type a value and save it. */
 export async function pickerSave(page: Page, value: string) {
   await expect(page.getByTestId('picker')).toBeVisible();
-  await wheelType(page, 'picker-wheel', value);
+  await rulerType(page, 'picker-ruler', value);
   await page.getByTestId('picker-save').click();
   await expect(page.getByTestId('picker')).toBeHidden();
 }
@@ -242,19 +236,14 @@ export async function onboard(page: Page, a: Answers) {
 
   await choose(page, `choice-${a.sex ?? 'male'}`);
   await expect(page.getByTestId('step-born')).toBeVisible();
-  await wheelType(page, 'wheel-year', a.year ?? '2001');
+  await rulerType(page, 'ruler-year', a.year ?? '2001');
   await page.getByTestId('continue').click();
-  await expect(page.getByTestId('step-body')).toBeVisible();
-  if (a.units === 'imperial') {
-    await page.getByRole('radio', { name: 'Imperial' }).click();
-    const [ft, inches] = (a.height ?? '5 9').split(' ');
-    await wheelType(page, 'wheel-height-ft', ft);
-    await wheelType(page, 'wheel-height-in', inches);
-    await wheelType(page, 'wheel-weight', a.weight ?? '132');
-  } else {
-    await wheelType(page, 'wheel-height', a.height ?? '175');
-    await wheelType(page, 'wheel-weight', a.weight ?? '60');
-  }
+  await expect(page.getByTestId('step-height')).toBeVisible();
+  const imperial = a.units === 'imperial';
+  if (imperial) await page.getByRole('radio', { name: 'Imperial' }).click();
+  await rulerType(page, 'ruler-height', a.height ?? (imperial ? '5 9' : '175'));
+  await page.getByTestId('continue').click();
+  await rulerType(page, 'ruler-weight', a.weight ?? (imperial ? '132' : '60'));
   await page.getByTestId('continue').click();
   // a goal to change weight asks for a goal weight next, skipped here
   const goalStep = page.getByTestId('step-goal-weight');

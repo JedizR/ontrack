@@ -13,7 +13,7 @@ import type { Plan, Profile, Program, Session, Weight } from './records';
 
 export type Screening = { pregnant: boolean; medical: boolean; eatingDisorder: boolean };
 export type Screen =
-  | 'welcome' | 'goal' | 'screening' | 'advice' | 'sex' | 'born' | 'young' | 'body' | 'goalWeight' | 'move' | 'days' | 'kind' | 'experience' | 'plan';
+  | 'welcome' | 'goal' | 'screening' | 'advice' | 'sex' | 'born' | 'young' | 'height' | 'weight' | 'goalWeight' | 'move' | 'days' | 'kind' | 'experience' | 'plan';
 
 /**
  * The two goals behind "Not what you're looking for?", each an engine goal with one rule: Gain weight is the gain
@@ -51,12 +51,12 @@ export type Draft = {
 
 export const fresh = (): Draft => ({ at: 'welcome', units: 'metric' }); // metric first, whatever the region
 
-type Before = Omit<Draft, 'at'> & { at: Screen | 'train' | 'pace'; train?: { kind: 'custom'; days: number; type: string } | { kind: 'template'; id: string } | { kind: 'later' } };
-/** A draft saved before O1 (its training step and pace screen), in O1's terms: the answers kept, the screen moved on. */
+type Before = Omit<Draft, 'at'> & { at: Screen | 'train' | 'pace' | 'body'; train?: { kind: 'custom'; days: number; type: string } | { kind: 'template'; id: string } | { kind: 'later' } };
+/** A draft saved by an older version, in today's screens: the answers kept, the screen moved on. */
 export function upgrade(d: Draft | null): Draft | null {
   if (!d) return null;
   const { train, at: was, ...rest } = d as Before;
-  const at: Screen = was === 'train' ? 'days' : was === 'pace' ? 'plan' : was;
+  const at: Screen = was === 'train' ? 'days' : was === 'pace' ? 'plan' : was === 'body' ? 'height' : was;
   if (!train) return was === at ? d : { ...rest, at };
   const tpl = train.kind === 'template' ? TEMPLATES.find((x) => x.id === train.id) : undefined;
   const days = train.kind === 'custom' ? train.days : (tpl?.daysPerWeek ?? 0);
@@ -71,7 +71,7 @@ export function upgrade(d: Draft | null): Draft | null {
 /** What the fields accept, before the engine's own guardrails. Wider than any adult, narrower than the database. */
 export const LIMITS = { heightCm: [100, 250], weightKg: [30, 300], oldestAge: 110 } as const;
 /**
- * Where the wheels start when there is no answer yet: interface defaults, not science. Age 25 is the middle of the 18 to
+ * Where the rulers start when there is no answer yet: interface defaults, not science. Age 25 is the middle of the 18 to
  * 35 persona (owner, onboarding RESEARCH section 11). Height and weight start at the sex's median adult height (CDC
  * NCHS 2021, Vital Health Stat 3(46)) and BMI 22 there; prefer not to say between the two.
  */
@@ -79,17 +79,17 @@ export const START = {
   ageYears: 25,
   weightKg: 70,
   bodyFatPct: 20,
-  // the wheel shows whole centimetres; kg is BMI 22 at the rounded height
+  // the ruler shows whole centimetres; kg is BMI 22 at the rounded height
   body: { male: { cm: Math.round(175.4), kg: 67 }, female: { cm: Math.round(161.3), kg: 57 }, unspecified: { cm: 168, kg: 62 } },
 } as const;
 
-/** A weight wheel's ends in the user's units, to the tenth, inside the given kg (the field limits by default). */
-export function weightWheel(units: Units, minKg: number = LIMITS.weightKg[0], maxKg: number = LIMITS.weightKg[1]) {
+/** A weight ruler's ends in the user's units, to the tenth, inside the given kg (the field limits by default). */
+export function weightRange(units: Units, minKg: number = LIMITS.weightKg[0], maxKg: number = LIMITS.weightKg[1]) {
   const shown = (kg: number) => +((units === 'metric' ? kg : kgToLb(kg)) * 10).toFixed(6);
   return { min: Math.ceil(shown(minKg)) / 10, max: Math.floor(shown(maxKg)) / 10 };
 }
-/** The nine questions in order. The advice and age screens belong to the question before them. */
-export const STEPS: Screen[] = ['goal', 'screening', 'sex', 'born', 'body', 'goalWeight', 'move', 'days', 'kind', 'experience'];
+/** The questions in order. The advice and age screens belong to the question before them. */
+export const STEPS: Screen[] = ['goal', 'screening', 'sex', 'born', 'height', 'weight', 'goalWeight', 'move', 'days', 'kind', 'experience'];
 
 export const flagged = (d: Draft) => !!d.screening && (d.screening.pregnant || d.screening.medical || d.screening.eatingDisorder);
 export const ageOf = (d: Draft, year: number) => year - (d.birthYear ?? year);
@@ -104,7 +104,7 @@ export function route(d: Draft, year: number): Screen[] {
   if (flagged(d)) r.push('advice');
   r.push('sex', 'born');
   if (d.birthYear && ageOf(d, year) < V.minAge) return [...r, 'young'];
-  r.push('body');
+  r.push('height', 'weight');
   // a goal weight as its own step when the goal is to change weight
   // unanswered counts as yes, so the step count can only shrink as answers come in
   if ((d.goal ?? 'gain') !== 'maintain' && !flagged(d)) r.push('goalWeight');

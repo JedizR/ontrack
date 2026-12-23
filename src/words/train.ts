@@ -81,6 +81,8 @@ export const train = {
   dayList: (most: string, last: string) => `${most} and ${last}`,
 
   // changing it
+  edit: 'Change',
+  yours: 'Your week',
   changeDays: 'Change days',
   change: 'Change program',
   ownProgram: 'Your own program',
@@ -157,6 +159,7 @@ export const experience = {
 /** the program, adjusted by the coach from what the user asks (Train) */
 export const aiProgram = {
   title: 'Adjust with AI',
+  line: 'Say it in your own words',
   lead: 'Say how you train or what to change. You see the whole week before anything changes.',
   placeholder: 'I train 4 days, upper and lower, an hour each, then 30 minutes on the treadmill',
   chips: ['Upper and lower, 4 days, 60 min, then 30 min treadmill', 'Add a leg day', 'Shorter sessions, 45 min', 'Push, pull, legs, 6 days'],

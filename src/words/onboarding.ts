@@ -29,12 +29,10 @@ export const onboarding = {
   continue: 'Continue',
   progress: (n: string, total: string) => `Step ${n} of ${total}`,
   leave: 'Leave setup',
-  soFar: 'Your plan so far',
   soFarLabel: (n: string) => `${n} kcal a day so far`,
-  age: (n: string) => `Age ${n}`,
-  goalWeight: (w: string) => `To ${w}`,
-  days: (n: string) => (n === '1' ? '1 day a week' : `${n} days a week`),
-  noDays: 'No training yet',
+  age: (n: string) => `${n} years old`,
+  toLose: (w: string) => `${w} to lose`,
+  toGain: (w: string) => `${w} to gain`,
   /** while the plan is worked out: what, and where the method is from (docs/SOURCES.md S1, S5, S4, S8, S9, S7, S15) */
   building: 'Building your plan',
   built: 'Your plan is ready',
@@ -89,12 +87,11 @@ export const goalStep = {
 };
 
 export const body = {
-  q: 'Height and weight',
+  qHeight: 'How tall are you?',
+  qWeight: 'What do you weigh?',
   caption: 'Only you see it.',
   height: 'Height',
   weight: 'Weight',
-  feet: 'Height in feet',
-  inches: 'Height in inches',
   units: 'Units',
   metric: 'Metric',
   imperial: 'Imperial',

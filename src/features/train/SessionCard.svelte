@@ -16,7 +16,9 @@
   import Segmented from '$ui/Segmented.svelte';
   import Stepper from '$ui/Stepper.svelte';
   import Switch from '$ui/Switch.svelte';
-  import { haptic } from '$ui/haptics';
+  import { dot } from '$ui/dot';
+  import Kinds from '$ui/Kinds.svelte';
+  import Minutes from '$ui/Minutes.svelte';
   import { toast, undoToast } from '$ui/toast.svelte';
   import { changeProgram } from '$data/actions';
   import { sessionKcal, type Intensity, type SessionType } from '$core/engine';
@@ -24,7 +26,7 @@
   import { num } from '$core/format';
   import type { Program, Session } from '$core/records';
   import * as t from '$words';
-  import DayPicker from './DayPicker.svelte';
+  import DayPicker from '$ui/DayPicker.svelte';
   import ExercisePicker from './ExercisePicker.svelte';
 
   let { open = $bindable(), editing, program, weightKg }: {
@@ -36,7 +38,8 @@
   } = $props();
 
   type Setup = NonNullable<Session['setup']>;
-  const TYPES: Record<SessionType, Component<{ size?: number; strokeWidth?: number }>> = { strength: Dumbbell, circuit: Repeat, cardio: HeartPulse, sport: Volleyball, mobility: Flower, walk: Footprints };
+  const ICONS: Record<SessionType, Component<{ size?: number; strokeWidth?: number }>> = { strength: Dumbbell, circuit: Repeat, cardio: HeartPulse, sport: Volleyball, mobility: Flower, walk: Footprints };
+  const KINDS = (Object.keys(ICONS) as SessionType[]).map((value) => ({ value, label: t.train.types[value], icon: ICONS[value] }));
   const MACHINES: Setup['machine'][] = ['treadmill', 'bike', 'elliptical', 'rower', 'stairs', 'outdoor'];
   const INTENSITIES = (['light', 'moderate', 'hard'] as Intensity[]).map((i) => ({ value: i, label: t.train.intensities[i] }));
   // the record schema's limits: 600 minutes a session, 20 exercises, 20 sets, 100 reps
@@ -65,8 +68,7 @@
   const nameOf = (id: string) => LIBRARY[id]?.name ?? id;
 
   function setType(ty: SessionType) {
-    if (!s || s.type === ty) return;
-    haptic();
+    if (!s) return;
     s.type = ty;
     if (isCardio(ty)) s.setup ??= setupFor(ty);
   }
@@ -101,7 +103,7 @@
 
 {#snippet setupOf(setup: Setup, testid: string)}
   <div class="flex flex-col gap-2" data-testid={testid}>
-    <div class="flex flex-wrap gap-2" role="group" aria-label={t.train.machine}>
+    <div class="-ml-3 flex flex-wrap" role="group" aria-label={t.train.machine} {@attach dot()}>
       {#each MACHINES as m (m)}<Chip selected={setup.machine === m} onclick={() => (setup.machine = m)}>{t.train.machines[m]}</Chip>{/each}
     </div>
     {#if setup.machine === 'treadmill' || setup.machine === 'outdoor'}
@@ -144,25 +146,10 @@
     </div>
   {:else if s}
     <div class="flex flex-col gap-6">
-      <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t.train.type} data-testid="session-type">
-        {#each Object.entries(TYPES) as [ty, Icon] (ty)}
-          <button type="button" role="radio" aria-checked={s.type === ty} class="press flex min-h-18 min-w-0 flex-col items-center justify-center gap-1 rounded-md px-1 py-2 {s.type === ty ? 'bg-ink text-canvas' : 'bg-surface-2'}" onclick={() => setType(ty as SessionType)} data-testid="session-type-{ty}">
-            <Icon size={22} strokeWidth={1.9} /><span class="text-callout font-medium">{t.train.types[ty as SessionType]}</span>
-          </button>
-        {/each}
-      </div>
+      <Kinds value={s.type} options={KINDS} label={t.train.type} onpick={setType} testid="session-type" prefix="session-type" />
       <DayPicker value={s.weekday} onpick={(d) => (s!.weekday = d)} label={t.train.day} testid="session-day" />
-      <div>
-        <h3 class="text-caption text-ink-2 mb-2">{t.train.minutes}</h3>
-        <!-- quick picks; a length the session already has joins them -->
-        <div class="grid auto-cols-fr grid-flow-col gap-1" role="radiogroup" aria-label={t.train.minutes} data-testid="session-minutes">
-          {#each [...new Set([15, 30, 45, 60, 90, s.minutes])].sort((a, b) => a - b) as m (m)}
-            <button type="button" role="radio" aria-checked={s.minutes === m} class="press text-callout num min-h-11 min-w-0 rounded-full font-medium {s.minutes === m ? 'bg-ink text-canvas' : 'bg-surface-2'}" onclick={() => { haptic(); s!.minutes = m; }}>{num(m)}</button>
-          {/each}
-        </div>
-      </div>
+      <Minutes value={s.minutes} label={t.train.minutes} unit={t.after.min} onpick={(m) => (s!.minutes = m)} testid="session-minutes" />
       <div data-testid="session-intensity">
-        <h3 class="text-caption text-ink-2 mb-2">{t.train.intensity}</h3>
         <Segmented bind:value={s.intensity} label={t.train.intensity} options={INTENSITIES} />
         <p class="text-caption text-ink-2 mt-2">{t.train.intensityLines[s.intensity]}</p>
       </div>

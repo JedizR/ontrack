@@ -36,9 +36,7 @@ test('who you are, and every setting saves on the tap', { tag: '@smoke' }, async
   await expect(page.locator('html')).toHaveAttribute('data-fs', 'l');
   expect(await prefs(page)).toMatchObject({ thai: true, remind: { easy: false } });
 
-  await s.getByTestId('set-checkin').click();
-  await s.getByRole('button', { name: 'Thursday' }).click();
-  await s.getByTestId('card-back').click();
+  await s.getByTestId('set-checkin-day').getByRole('radio', { name: 'Thursday' }).click();
   await expect(s.getByTestId('set-checkin')).toContainText('Thursday');
   await s.getByTestId('card-close').click();
   await expect(s).toBeHidden();

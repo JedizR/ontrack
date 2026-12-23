@@ -1,15 +1,15 @@
 import type { Look } from '../../scripts/look.ts';
-import { choose, openDraft, wheelType } from '../e2e/helpers.ts';
+import { openDraft, rulerType } from '../e2e/helpers.ts';
 
 /** A person who wants to lose weight, from the first question to the saved plan. */
 const look: Look = async ({ page, shot }) => {
-  const rest = () => page.waitForTimeout(700);
+  const rest = () => page.waitForTimeout(1050);
   await openDraft(page, {}, { fontSize: process.env.LOOK_FONT ?? 'm' });
   await rest();
   await shot('goal');
   await page.getByTestId('choice-lose').click();
   await page.waitForTimeout(160);
-  await shot('the answer drops');
+  await shot('the line bends');
   await page.getByTestId('continue').click(); await rest();
   await page.getByTestId('screen-none').click(); await rest();
   await shot('screening');
@@ -19,8 +19,10 @@ const look: Look = async ({ page, shot }) => {
   await page.getByTestId('continue').click(); await rest();
   await shot('born');
   await page.getByTestId('continue').click(); await rest();
-  await wheelType(page, 'wheel-weight', '74.5'); await rest();
-  await shot('body');
+  await shot('height');
+  await page.getByTestId('continue').click(); await rest();
+  await rulerType(page, 'ruler-weight', '74.5'); await rest();
+  await shot('weight');
   await page.getByTestId('continue').click(); await rest();
   await shot('goal weight');
   await page.getByTestId('continue').click(); await rest();
@@ -31,10 +33,12 @@ const look: Look = async ({ page, shot }) => {
   await shot('days');
   await page.getByTestId('continue').click(); await rest();
   await shot('kind');
-  await choose(page, 'choice-both');
-  await page.waitForTimeout(250);
-  await shot('it lifts into the ring');
-  await page.waitForTimeout(900);
+  await page.getByTestId('choice-both').click(); await rest();
+  await shot('both');
+  await page.getByTestId('continue').click();
+  await page.waitForTimeout(350);
+  await shot('it closes into the ring');
+  await page.waitForTimeout(1200);
   await shot('building');
   await page.getByTestId('your-plan').waitFor();
   await page.waitForTimeout(500);

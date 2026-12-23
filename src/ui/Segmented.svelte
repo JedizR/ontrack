@@ -1,9 +1,9 @@
-<!-- Two to four choices, one always picked: an ink pill slides to it. A radio group, with arrow keys. -->
+<!-- Two to four answers on a line, one always picked: the dot runs to it. A radio group, with arrow keys. -->
 <script lang="ts" generics="T extends string | number">
+  import { dot } from './dot';
   import { haptic } from './haptics';
 
   let { value = $bindable(), options, label, onchange }: { value: T; options: { value: T; label: string; short?: string }[]; label: string; onchange?: (v: T) => void } = $props();
-  const at = $derived(options.findIndex((o) => o.value === value));
 
   function pick(v: T) {
     if (v === value) return;
@@ -21,10 +21,13 @@
   }
 </script>
 
-<div class="bg-surface-2 relative grid auto-cols-fr grid-flow-col rounded-full p-1" role="radiogroup" aria-label={label}>
-  {#if at >= 0}<span class="bg-ink absolute inset-y-1 left-1 rounded-full transition-transform duration-[var(--d-move)] ease-[var(--spring)]" style="width: calc((100% - 8px) / {options.length}); transform: translateX({at * 100}%)" aria-hidden="true"></span>{/if}
+<div class="relative grid auto-cols-fr grid-flow-col" role="radiogroup" aria-label={label} {@attach dot()}>
+  <span class="bg-track absolute bottom-2.5 h-0.5 rounded-full" style="inset-inline: {50 / options.length}%" aria-hidden="true"></span>
   {#each options as o, i (o.value)}
     {@const on = value === o.value}
-    <button type="button" role="radio" aria-checked={on} tabindex={on ? 0 : -1} class="text-callout relative min-h-[var(--tap)] min-w-0 truncate rounded-full px-2 font-medium transition-colors duration-[var(--d-press)] {on ? 'text-canvas' : 'text-ink-2'}" onclick={() => pick(o.value)} onkeydown={(e) => key(e, i)} aria-label={o.short ? o.label : undefined}>{o.short ?? o.label}</button>
+    <button type="button" role="radio" aria-checked={on} tabindex={on ? 0 : -1} class="text-body relative min-h-13 min-w-0 px-1 pb-4 font-medium transition-colors duration-[var(--d-settle)] {on ? 'text-ink' : 'text-ink-3'}" onclick={() => pick(o.value)} onkeydown={(e) => key(e, i)} aria-label={o.short ? o.label : undefined}>
+      <span class="block truncate">{o.short ?? o.label}</span>
+      <i class="bg-line-strong absolute bottom-2 left-1/2 -ml-[3px] size-1.5 rounded-full" data-dot aria-hidden="true"></i>
+    </button>
   {/each}
 </div>

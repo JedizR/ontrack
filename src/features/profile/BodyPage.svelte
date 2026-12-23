@@ -4,7 +4,7 @@
   import { untrack } from 'svelte';
   import { toast } from '$ui/toast.svelte';
   import Row from '$ui/Row.svelte';
-  import Options from './Options.svelte';
+  import Words from '$ui/Words.svelte';
   import * as t from '$words';
   import { num } from '$core/format';
   import { db } from '$data/store.svelte';
@@ -14,7 +14,7 @@
   import { V } from '$core/engine';
   import { planFor } from '$core/day';
   import { addDays, yearOf } from '$core/dates';
-  import { ftInToCm, heightText } from '$core/units';
+  import { cmToIn, feet, ftInToCm, heightText, readFeet } from '$core/units';
   import { moves, nextPlan, targetsOf } from '$core/replan';
   import { LIMITS } from '$core/draft';
   import type { Profile } from '$core/records';
@@ -57,19 +57,12 @@
   }
   async function askHeight() {
     const metric = draft.units === 'metric';
-    // shortcut: imperial height is one wheel of inches here, not onboarding's feet and inches pair; good enough to correct a height
-    const inch = ftInToCm(0, 1);
-    const [lo, hi] = LIMITS.heightCm;
-    const start = metric ? Math.round(draft.heightCm) : Math.round(draft.heightCm / inch);
+    const inch = ftInToCm(0, 1), [lo, hi] = LIMITS.heightCm, start = metric ? Math.round(draft.heightCm) : cmToIn(draft.heightCm);
     const v = await picker.ask({
-      title: t.settings.height,
-      value: start,
-      min: metric ? lo : Math.ceil(lo / inch),
-      max: metric ? hi : Math.floor(hi / inch),
-      unit: metric ? t.after.cm : t.after.in,
-      hint: metric ? undefined : heightText(draft.heightCm, 'imperial'),
+      title: t.settings.height, value: start, min: metric ? lo : Math.ceil(lo / inch), max: metric ? hi : Math.floor(hi / inch), unit: metric ? t.after.cm : '',
+      ruler: metric ? undefined : { major: 12, show: feet, read: readFeet, say: (v) => heightText(v * inch, 'imperial') },
     });
-    if (v && v !== start) edit({ heightCm: metric ? v : Math.round(v * inch * 10) / 10 }); // Save on an unchanged wheel keeps the exact height
+    if (v && v !== start) edit({ heightCm: metric ? v : Math.round(v * inch * 10) / 10 }); // Save on an unmoved ruler keeps the exact height
   }
   async function askBodyFat() {
     const r = V.bodyFatRange;
@@ -86,17 +79,18 @@
     { value: 'physical', label: t.move.physical, caption: t.move.over(num(steps.moving)) },
   ] as const;
   const LEVELS = [{ value: 'beginner', label: t.experience.beginner }, { value: 'intermediate', label: t.experience.intermediate }, { value: 'advanced', label: t.experience.advanced }] as const;
+  const words = <T,>(list: readonly { value: T; label: string; caption?: string }[], now: T, pick: (v: T) => void) => list.map((o) => ({ title: o.label, line: o.caption, on: now === o.value, pick: () => pick(o.value) }));
 </script>
 
 <div class="flex flex-col gap-6" data-testid="plan-page">
-  <section><h3 class="text-subhead mb-1">{t.settings.sex}</h3><Options label={t.settings.sex} value={draft.sex} onchange={(v) => edit({ sex: v })} options={SEXES} testid="set-sex" /></section>
+  <section><h3 class="text-subhead mb-1">{t.settings.sex}</h3><Words small label={t.settings.sex} options={words(SEXES, draft.sex, (v) => edit({ sex: v }))} testid="set-sex" /></section>
   <div>
-    <Row title={t.settings.birthYear} value={String(draft.birthYear)} onclick={askYear} testid="set-born" />
-    <Row title={t.settings.height} value={heightText(draft.heightCm, draft.units)} onclick={askHeight} testid="set-height" />
-    <Row title={t.plan.bodyFat} value={draft.bodyFatPct ? `${num(draft.bodyFatPct)}${t.after.percent}` : t.plan.noneYet} onclick={askBodyFat} testid="set-bodyfat" />
+    <Row title={t.settings.birthYear} value={String(draft.birthYear)} onclick={askYear} chevron testid="set-born" />
+    <Row title={t.settings.height} value={heightText(draft.heightCm, draft.units)} onclick={askHeight} chevron testid="set-height" />
+    <Row title={t.plan.bodyFat} value={draft.bodyFatPct ? `${num(draft.bodyFatPct)}${t.after.percent}` : t.plan.noneYet} onclick={askBodyFat} chevron testid="set-bodyfat" />
   </div>
-  <section><h3 class="text-subhead mb-1">{t.settings.movement}</h3><Options label={t.settings.movement} value={draft.neat} onchange={(v) => edit({ neat: v })} options={MOVES} testid="set-move" /></section>
-  <section><h3 class="text-subhead mb-1">{t.settings.experience}</h3><Options label={t.settings.experience} value={draft.experience} onchange={(v) => edit({ experience: v })} options={LEVELS} testid="set-experience" /></section>
+  <section><h3 class="text-subhead mb-1">{t.settings.movement}</h3><Words small label={t.settings.movement} options={words(MOVES, draft.neat, (v) => edit({ neat: v }))} testid="set-move" /></section>
+  <section><h3 class="text-subhead mb-1">{t.settings.experience}</h3><Words small label={t.settings.experience} options={words(LEVELS, draft.experience, (v) => edit({ experience: v }))} testid="set-experience" /></section>
 
   <!-- the payoff before saving: the target this gives, from tomorrow -->
   <div class="bg-surface-2 rounded-lg p-4" data-testid="set-target" aria-live="polite">

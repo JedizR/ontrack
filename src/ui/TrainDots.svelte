@@ -1,4 +1,4 @@
-<!-- Four weeks of seven rounded squares, Sunday to Saturday, this week at the bottom, each row named by its Sunday.
+<!-- Four weeks of seven circles, Sunday to Saturday, this week at the bottom, each row named by its Sunday.
      Green a workout, grey a training day without one, an outline a rest day, faint the days to come or before the plan. -->
 <script lang="ts">
   import { addDays, monthShort, weekdayOf } from '$core/dates';
@@ -26,10 +26,10 @@
       <text x={LEFT - 8} y={HEAD + r * P + P / 2 + 4} text-anchor="end" class="fill-ink-2 text-caption num">{Number(d.slice(8))} {monthShort(d)}</text>
     {/each}
     {#each cells as c (c.date)}
-      <rect x={LEFT + (c.i % 7) * P + (P - S) / 2} y={HEAD + Math.floor(c.i / 7) * P + (P - S) / 2} width={S} height={S} rx="8" stroke-width={c.state === 'rest' ? 1.5 : 0} class={CLS[c.state]} data-testid="dot-{c.state}" />
+      <rect x={LEFT + (c.i % 7) * P + (P - S) / 2} y={HEAD + Math.floor(c.i / 7) * P + (P - S) / 2} width={S} height={S} rx={S / 2} stroke-width={c.state === 'rest' ? 1.5 : 0} class={CLS[c.state]} data-testid="dot-{c.state}" />
     {/each}
   </svg>
   <div class="text-caption text-ink-2 mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1" aria-hidden="true">
-    {#each KEY as [state, name] (state)}<span class="inline-flex items-center gap-1.5"><svg width="10" height="10"><rect x="0.75" y="0.75" width="8.5" height="8.5" rx="2.5" stroke-width={state === 'rest' ? 1.5 : 0} class={CLS[state]} /></svg>{name}</span>{/each}
+    {#each KEY as [state, name] (state)}<span class="inline-flex items-center gap-1.5"><svg width="10" height="10"><rect x="0.75" y="0.75" width="8.5" height="8.5" rx="4.25" stroke-width={state === 'rest' ? 1.5 : 0} class={CLS[state]} /></svg>{name}</span>{/each}
   </div>
 </div>

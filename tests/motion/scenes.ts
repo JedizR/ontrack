@@ -1,0 +1,217 @@
+// Every animation in the app, as something a person does and what has to move because of it. tests/e2e/motion.spec.ts plays each
+// one on a production build and measures it frame by frame (watch.ts); `pnpm film <name>` shows it as a strip of pictures.
+// tests/unit/motion.test.ts fails when a file moves something and no scene here says it proves it.
+import type { Page } from '@playwright/test';
+import { befriend, openFriends, person, quietTiles, scene as map, shareAt } from '../e2e/social';
+import { MEALS, open, openDraft, openFresh, openSeeded, SEED, showMetric, SUPPLEMENTS, TODAY, withPrefs } from '../e2e/helpers';
+import type { Move, What } from './watch';
+
+export type Scene = {
+  name: string;
+  /** the files whose motion this proves */
+  of: string[];
+  open: (page: Page) => Promise<unknown>;
+  act: (page: Page) => Promise<unknown>;
+  moves: Move[];
+  /** how long to watch, in ms */
+  ms?: number;
+  /** a camera or a microphone: played in Chromium, which can pretend to have one */
+  camera?: true;
+};
+
+// ----- ways to get somewhere -----
+const id = (t: string) => `[data-testid="${t}"]`;
+const on = (page: Page, t: string) => page.getByTestId(t).first();
+const still = (page: Page, ms = 900) => page.waitForTimeout(ms);
+type Seed = NonNullable<Parameters<typeof open>[2]>[number];
+/** the app with these records, the badges they earn already seen, then a tap on each of these */
+const app = (records: Seed[] = MEALS, ...taps: string[]) => async (page: Page) => {
+  await withPrefs(page, { badges: ['photo', 3, 7, 14, 30, 60, 100] });
+  await open(page, '/', records);
+  await still(page, 1300);
+  for (const t of taps) { await on(page, t).click(); await still(page, 800); }
+};
+const seeded = (...taps: string[]) => async (page: Page) => {
+  await withPrefs(page, { badges: ['photo', 3, 7, 14, 30, 60, 100] });
+  await openSeeded(page, 'need_data');
+  await still(page, 1300);
+  for (const t of taps) { await on(page, t).click(); await still(page, 900); }
+};
+const A = { goal: 'lose', sex: 'male', birthYear: 1996, heightCm: 175, weightKg: 78, neat: 'light', days: 3, kind: 'lifting', experience: 'beginner', screening: { pregnant: false, medical: false, eatingDisorder: false } } as const;
+const draft = (at: string, more = {}) => async (page: Page) => { await openDraft(page, { ...A, ...more, at } as never); await still(page, 1300); };
+/** an answer that takes as long as a real one */
+const slow = (page: Page, url: string, ms: number) => page.route(url, async (r) => { await new Promise((ok) => setTimeout(ok, ms)); await r.continue(); });
+const tap = (t: string) => (page: Page) => on(page, t).click();
+const LIFTS: Seed = { collection: 'program', id: 'program', updatedAt: 2, data: { name: 'Upper lower 4 days', sessions: [0, 2, 4, 5].map((weekday, i) => ({ key: `s${i}`, weekday, name: i % 2 ? 'Lower A' : 'Upper A', type: 'strength', minutes: 60, intensity: 'moderate', exercises: [{ exerciseId: 'bench-press', sets: 4, repsMin: 6, repsMax: 8 }, { exerciseId: 'db-fly', sets: 3, repsMin: 10, repsMax: 12 }] })) } };
+/** the seeded plan, holding weight: what asks how long someone has lifted */
+const HOLD: Seed = { collection: 'plan', id: 'seed-plan', updatedAt: 2, data: { ...(SEED[1].data as object), goal: 'maintain', ratePctPerWeek: 0, delta: 0 } };
+
+/** A finger drawn across the glass over `ms`, as touch events: WebKit has no other way to send them. */
+export const drag = (page: Page, el: string, dx: number, dy: number, ms = 260, lift = true) => page.evaluate(({ el, dx, dy, ms, lift }) => new Promise<void>((done) => {
+  const target = document.querySelector(el)!, r = target.getBoundingClientRect(), x = Math.min(innerWidth - 12, Math.max(12, r.x + r.width / 2)), y = Math.min(innerHeight - 12, r.y + Math.min(24, r.height / 2));
+  const fire = (type: string, k: number) => {
+    const p = { clientX: x + dx * k, clientY: y + dy * k }, e = new Event(type, { bubbles: true, cancelable: true });
+    Object.assign(e, { touches: type === 'touchend' ? [] : [p], changedTouches: [p] });
+    target.dispatchEvent(e);
+  };
+  fire('touchstart', 0);
+  const t0 = performance.now();
+  const step = (now: number) => {
+    const k = Math.min(1, Math.max(0, (now - t0) / ms));
+    fire('touchmove', k);
+    if (k < 1) requestAnimationFrame(step); else { if (lift) fire('touchend', 1); done(); }
+  };
+  requestAnimationFrame(step);
+}), { el, dx, dy, ms, lift });
+
+/** The page scrolled by hand from one place to another. */
+const scroll = (from: string, to: string, ms: number) => (page: Page) => page.evaluate(({ from, to, ms }) => new Promise<void>((done) => {
+  const at = (s: string) => (s === 'top' ? 0 : s === 'held' ? document.querySelector('.go')!.clientHeight - innerHeight : document.querySelector(s)!.getBoundingClientRect().bottom + scrollY - innerHeight);
+  const a = at(from), b = at(to), t0 = performance.now();
+  const step = (now: number) => { const k = Math.min(1, (now - t0) / ms); scrollTo(0, a + (b - a) * k); if (k < 1) requestAnimationFrame(step); else done(); };
+  requestAnimationFrame(step);
+}), { from, to, ms });
+/** Plays an arrival again: it ran before anything could watch it. */
+const again = (el: string) => (page: Page) => page.evaluate((el) => { for (const n of document.querySelectorAll<HTMLElement>(el)) { n.style.animation = 'none'; void n.offsetWidth; n.style.animation = ''; }
+  const { take } = window as unknown as { take?: { times: number[]; tracks: unknown[][] } };   // what it was before is another life
+  if (take) for (const t of [take.times, ...take.tracks]) t.length = 0;
+}, el);
+
+// ----- what to look at -----
+const m = (el: string, what: What, more: Partial<Move> = {}): Move => ({ el, what, ...more });
+const dot = (group: string, what: What = 'x') => m(`${group} > .here`, what);
+const css = (el: string, prop: string, more: Partial<Move> = {}) => m(el, 'style', { css: prop, ...more });
+const INK = `${id('line')} path:first-child`, DOT = `${id('line')} [data-dot]`;
+
+export const SCENES: Scene[] = [
+  // ----- the landing page -----
+  { name: 'arrive', of: ['features/landing/Landing.svelte'], open: async (p) => { await openFresh(p); await still(p, 1600); }, act: again('.go .plate img'), ms: 2100, moves: [m('.go .plate img', 'opacity'), m('.go .plate img', 'y'), css('.go .plate img', 'rotate'), m('.go .main img', 'w')] },
+  {
+    name: 'plate', of: ['features/landing/Landing.svelte', 'ui/Count.svelte'], open: async (p) => { await openFresh(p); await still(p, 1600); }, act: scroll('top', 'held', 3600), ms: 1500,
+    moves: [m('.go .main', 'x'), m('.go .main', 'w'), m('.go .plate:not(.main)', 'x', { gone: true }), m('.go .words', 'opacity', { gone: true }), m('.frame', 'opacity'), m('.frame', 'w'), m('.shot-title', 'opacity'), m('.lens', 'opacity', { back: true }), m('.aim', 'w', { gone: true }), m('.button i', 'w', { gone: true }), m('.day', 'opacity'), m('.day .text-hero', 'text')],
+  },
+  {
+    name: 'scenes', of: ['features/landing/Landing.svelte'], open: async (p) => { await openFresh(p); await still(p, 1200); await scroll('top', 'held', 200)(p); await still(p, 1200); }, act: scroll('held', id('landing-end'), 5200), ms: 1200,
+    moves: [m(`${id('landing-thai')} .up`, 'opacity'), css('.roll', 'rotate'), css('.roll', 'translate'), css('.seat', 'translate'), css('.seat', 'rotate'), css(`${id('landing-table')} .bg-done`, 'scale'), m(`${id('landing-check')} .text-hero`, 'text'), m(`${id('landing-move')} .text-hero`, 'text'), css('.end .plate', 'translate'), m('.stay', 'opacity', { gone: true })],
+  },
+  {
+    name: 'start', of: ['features/landing/Landing.svelte', 'features/onboarding/Line.svelte', 'features/onboarding/Say.svelte'], open: async (p) => { await openFresh(p); await still(p, 1800); }, act: tap('landing-start'), ms: 2000,
+    moves: [css(id('landing-dot'), 'clip-path', { gone: true }), m(id('landing'), 'opacity', { gone: true }), m('.go .plate', 'x', { gone: true }), m(DOT, 'x'), m(DOT, 'y'), m(INK, 'shape'), m('.say', 'opacity'), m('.say', 'y'), m(`${id('step-goal')} [data-answers]`, 'opacity')],
+  },
+
+  // ----- the questions -----
+  { name: 'goal', of: ['ui/dot.ts', 'ui/Words.svelte', 'features/onboarding/Line.svelte', 'features/onboarding/Onboarding.svelte'], open: draft('goal', { goal: undefined }), act: tap('choice-lose'), ms: 1300, moves: [m(INK, 'shape'), m(DOT, 'y'), css(`${id('step-goal')} [role=radiogroup] > .here`, 'scale'), m(`${id('choice-lose')} span span`, 'x'), m(`${id('continue')} > span`, 'w'), css(`${id('way')} circle:last-child`, 'stroke-dashoffset')] },
+  { name: 'another', of: ['ui/dot.ts', 'ui/Words.svelte'], open: draft('goal'), act: tap('choice-maintain'), ms: 1200, moves: [m(INK, 'shape'), m(DOT, 'y'), m(`${id('step-goal')} [role=radiogroup] > .here`, 'y'), m(`${id('choice-lose')} span span`, 'x'), m(`${id('choice-maintain')} span span`, 'x')] },
+  { name: 'ticks', of: ['ui/Words.svelte'], open: draft('screening', { screening: undefined }), act: tap('screen-medical'), moves: [m(`${id('screen-medical')} .mark`, 'w')] },
+  { name: 'next', of: ['features/onboarding/Onboarding.svelte', 'features/onboarding/Say.svelte', 'features/onboarding/Line.svelte'], open: draft('sex'), act: tap('continue'), ms: 1500, moves: [m(`div:has(> ${id('step-sex')})`, 'opacity', { gone: true }), m(id('step-sex'), 'y', { gone: true }), m(`${id('step-born')} .say:last-child`, 'opacity'), m(`${id('step-born')} .say:last-child`, 'y'), m(`${id('step-born')} [data-answers]`, 'opacity'), m(INK, 'shape'), m(DOT, 'x'), css(`${id('way')} circle:last-child`, 'stroke-dashoffset')] },
+  { name: 'back', of: ['features/onboarding/Onboarding.svelte'], open: draft('born'), act: tap('back'), ms: 1500, moves: [m(`div:has(> ${id('step-born')})`, 'opacity', { gone: true }), m(`${id('step-sex')} .say`, 'opacity'), m(INK, 'shape')] },
+  { name: 'nudge', of: ['features/onboarding/Onboarding.svelte'], open: draft('goal', { goal: undefined }), act: (p) => on(p, 'continue').click({ force: true }), ms: 700, moves: [m('[data-answers]', 'x', { back: true })] },
+  {
+    name: 'ruler', of: ['ui/Ruler.svelte', 'features/onboarding/Line.svelte'], open: draft('height'), ms: 1500,
+    act: async (p) => { const b = (await p.locator(`${id('ruler-height')} [role=slider]`).boundingBox())!, x = b.x + b.width / 2, y = b.y + 24; await p.mouse.move(x, y); await p.mouse.down(); for (let i = 1; i <= 24; i++) { await p.mouse.move(x - i * 7, y); await p.waitForTimeout(14); } await p.waitForTimeout(500); await p.mouse.up(); },
+    moves: [m(`${id('ruler-height')} [role=slider] > div`, 'x'), m(`${id('ruler-height')} .num.invisible`, 'text'), m(`${id('ruler-height')} [role=slider] + span`, 'w', { back: true }), m(INK, 'shape')],
+  },
+  { name: 'units', of: ['ui/Segmented.svelte'], open: draft('height'), act: (p) => p.getByRole('radio', { name: 'Imperial' }).click(), moves: [dot(`${id('step-height')} [role=radiogroup]`)] },
+  { name: 'week', of: ['features/onboarding/Onboarding.svelte'], open: draft('days', { days: 2 }), act: tap('days-7'), ms: 1200, moves: [m(INK, 'shape'), dot(`${id('step-days')} [role=radiogroup]`), dot(`${id('step-days')} [role=radiogroup]`, 'y')] },
+  { name: 'so-far', of: ['features/onboarding/Onboarding.svelte', 'ui/Count.svelte'], open: draft('days', { days: undefined }), act: tap('days-5'), ms: 1200, moves: [m(id('so-far-value'), 'text')] },
+  { name: 'so-far-arrives', of: ['features/onboarding/Onboarding.svelte'], open: draft('weight', { weightKg: undefined }), act: tap('continue'), ms: 1200, moves: [m(id('so-far'), 'opacity')] },
+  {
+    name: 'ring', of: ['features/onboarding/Line.svelte', 'features/onboarding/Plan.svelte'], open: draft('experience', { goal: 'gain' }), act: tap('continue'), ms: 7600,
+    moves: [m(INK, 'shape', { gone: true }), m(DOT, 'x', { gone: true }), m(DOT, 'y', { gone: true }), m(id('build-line'), 'y', { gone: true }), m(id('plan-count'), 'text'), m(id('plan-count'), 'y'), m(id('plan-macros'), 'y'), m(id('tune-goalweight'), 'y')],
+  },
+  { name: 'behind', of: ['features/onboarding/Onboarding.svelte'], open: async (p) => { await draft('experience', { goal: 'gain' })(p); await on(p, 'continue').click(); await on(p, 'tune-goalweight').waitFor({ timeout: 15000 }); await still(p, 2500); }, act: tap('tune-goalweight'), ms: 1100, moves: [m(id('onboarding'), 'w'), m(id('picker'), 'w')] },
+
+  // ----- places -----
+  { name: 'tab', of: ['App.svelte', 'ui/Dock.svelte', 'ui/Header.svelte', 'ui/MuscleMap.svelte'], open: app([...MEALS, LIFTS]), act: tap('tab-1'), ms: 1600, moves: [dot(`${id('dock')} nav`), m(`${id('header')} h1 span`, 'y'), m(`${id('header')} h1 span`, 'opacity'), m(id('tab-train'), 'x'), m(id('train-day-5'), 'y'), css('.muscle[style*="--i: 0"]', 'fill')] },
+  { name: 'swipe', of: ['App.svelte'], open: app(), act: (p) => drag(p, id('hero'), -150, 0), ms: 900, moves: [m(id('tab-train'), 'x'), m(`div:has(> ${id('tab-train')})`, 'opacity'), dot(`${id('dock')} nav`)] },
+  { name: 'swipe-back', of: ['App.svelte'], open: app(), act: (p) => drag(p, id('hero'), -36, 0, 400), ms: 900, moves: [m('main > div', 'x', { back: true })] },
+  { name: 'top', of: ['App.svelte'], open: async (p) => { await app()(p); await p.evaluate(() => scrollTo(0, 400)); await still(p, 300); }, act: tap('tab-0'), ms: 1300, moves: [m(id('hero'), 'y')] },
+  { name: 'day', of: ['ui/WeekStrip.svelte', 'ui/Meter.svelte', 'ui/Bar.svelte', 'features/today/Today.svelte'], open: app(), act: (p) => p.locator(`${id('week-slide')} button`).nth(-2).click(), ms: 2200, moves: [dot(id('week-slide')), m(id('hero-value'), 'text'), css(`${id('meter')} path:nth-of-type(2)`, 'stroke-dasharray'), css(`${id('macro-carbs')} [role=progressbar] > div`, 'scale'), m(`${id('tab-today')} > div:last-child`, 'opacity')] },
+  { name: 'enter', of: ['features/today/Today.svelte'], open: app(), act: again(`${id('tab-today')} .rise`), ms: 1000, moves: [m(id('hero'), 'y'), m(id('meals'), 'opacity'), m(id('list'), 'y')] },
+  { name: 'press', of: ['ui/Button.svelte', 'app.css'], open: app(MEALS, 'add', 'add-write'), act: async (p) => { await p.getByTestId('write-field').fill('450'); await still(p, 600); const b = (await on(p, 'quick-add').boundingBox())!; await p.mouse.move(b.x + 40, b.y + 20); await p.mouse.down(); await still(p, 260); await p.mouse.move(b.x + 40, b.y - 300); await p.mouse.up(); }, ms: 500, moves: [m(`${id('quick-add')} > span`, 'w', { back: true })] },
+
+  // ----- cards -----
+  { name: 'card', of: ['ui/Floating.svelte', 'App.svelte', 'ui/Dock.svelte'], open: app(), act: (p) => p.locator(`${id('meals')} button`).first().click(), ms: 1200, moves: [m(id('meal-card'), 'w'), m(id('meal-card'), 'y'), m(id('scrim'), 'opacity'), m('main.stage', 'w'), m(id('dock'), 'y')] },
+  { name: 'card-close', of: ['ui/Floating.svelte'], open: async (p) => { await app()(p); await p.locator(`${id('meals')} button`).first().click(); await still(p, 1000); }, act: tap('card-close'), ms: 1100, moves: [m(id('meal-card'), 'w', { gone: true }), m(id('scrim'), 'opacity', { gone: true }), m('main.stage', 'w'), m(id('dock'), 'y')] },
+  { name: 'card-drag', of: ['ui/Floating.svelte'], open: app(MEALS, 'weigh-open'), act: (p) => drag(p, `${id('picker')} h2`, 0, 240), ms: 900, moves: [m(id('picker'), 'y', { gone: true }), m(id('scrim'), 'opacity', { gone: true })] },
+  { name: 'card-let-go', of: ['ui/Floating.svelte'], open: app(MEALS, 'weigh-open'), act: (p) => drag(p, `${id('picker')} h2`, 0, 80, 500), ms: 900, moves: [m(id('picker'), 'y', { back: true })] },
+  { name: 'card-behind', of: ['ui/Floating.svelte'], open: async (p) => { await seeded('tab-2', 'checkin-ready')(p); }, act: tap('checkin-weigh'), ms: 1200, moves: [css('[role=dialog]', 'scale'), m('[role=dialog]', 'w'), m(id('picker'), 'w')] },
+  { name: 'card-step', of: ['ui/Floating.svelte', 'features/signin/SignInCard.svelte'], open: async (p) => { await openFresh(p); await on(p, 'landing-signin').click(); await still(p, 900); await on(p, 'signin-email').fill('me@example.com'); }, act: tap('signin-send'), ms: 1500, moves: [m(id('signin-code'), 'x'), m(id('signin-sheet'), 'h')] },
+  { name: 'code', of: ['features/signin/SignInCard.svelte', 'app.css'], open: async (p) => { await openFresh(p); await on(p, 'landing-signin').click(); await on(p, 'signin-email').fill('me@example.com'); await on(p, 'signin-send').click(); await still(p, 1400); }, act: async (p) => { await on(p, 'signin-code').pressSequentially('000000', { delay: 90 }); }, ms: 1300, moves: [m(`${id('signin-sheet')} .grid-cols-6 span span`, 'w', { gone: true }), m(`${id('signin-sheet')} .grid-cols-6`, 'x', { back: true })] },
+
+  // ----- a meal -----
+  { name: 'camera', of: ['features/log/Camera.svelte', 'ui/Floating.svelte'], open: app(), act: tap('add'), ms: 1000, moves: [css(id('add-card'), 'clip-path')] },
+  { name: 'camera-close', of: ['ui/Floating.svelte'], open: app(MEALS, 'add'), act: tap('card-close'), ms: 900, moves: [css(id('add-card'), 'clip-path', { gone: true })] },
+  { name: 'modes', of: ['features/log/Camera.svelte'], open: app(MEALS, 'add'), act: tap('mode-label'), moves: [dot(`${id('add-card')} [role=radiogroup]`)] },
+  {
+    name: 'photo', of: ['ui/fly.ts', 'features/today/MealRow.svelte', 'ui/Count.svelte'], open: async (p) => { await app(MEALS, 'add')(p); await slow(p, '**/api/analyze', 2600); }, act: (p) => p.getByTestId('photo-input').setInputFiles('tests/fixtures/krapao.jpg'), ms: 4600,
+    moves: [m('body > img', 'x', { gone: true }), m('body > img', 'y', { gone: true }), css('body > img', 'clip-path', { gone: true }), m(`${id('reading')} i`, 'x', { gone: true, loops: true }), m(`${id('reading')} i`, 'y', { gone: true, loops: true }), m(`${id('read')} [role=status] span`, 'opacity', { gone: true }), m(id('hero-value'), 'text')],
+  },
+  { name: 'badge', of: ['ui/Medal.svelte'], open: async (p) => { await withPrefs(p, { badges: [] }); await open(p); await still(p, 1300); await on(p, 'add').click(); await still(p, 700); await p.getByTestId('photo-input').setInputFiles('tests/fixtures/krapao.jpg'); }, act: (p) => p.getByTestId('moment').waitFor({ timeout: 9000 }), ms: 1900, moves: [m('.land', 'w'), m('.land', 'opacity'), m(`${id('moment')} .dot`, 'w')] },
+  { name: 'first', of: ['ui/SwipeRow.svelte', 'ui/Meter.svelte', 'ui/WeekStrip.svelte'], open: app([], 'add', 'add-write'), act: async (p) => { await p.getByTestId('write-field').fill('450'); await on(p, 'quick-add').click(); }, ms: 2000, moves: [m(id('meal'), 'h'), m(id('hero-value'), 'text'), m(`${id('meter')} g circle`, 'x'), m(`${id('meter')} g circle`, 'y'), m(`${id('week-today')} .mark`, 'w')] },
+  { name: 'reached', of: ['ui/Meter.svelte'], open: app(MEALS, 'add', 'add-write'), act: async (p) => { await p.getByTestId('write-field').fill('420'); await on(p, 'quick-add').click(); }, ms: 2400, moves: [m('.pulse', 'w', { gone: true }), m('.pulse', 'opacity'), css(`${id('meter')} path:nth-of-type(2)`, 'stroke')] },
+  { name: 'delete', of: ['ui/SwipeRow.svelte', 'ui/Toasts.svelte', 'ui/haptics.ts'], open: app(), act: (p) => drag(p, `${id('meal')} button`, -300, 0), ms: 1300, moves: [m(`${id('meal')} > div`, 'x', { gone: true }), m(id('toast'), 'y'), m(id('meals'), 'h')] },
+  { name: 'open-row', of: ['ui/SwipeRow.svelte'], open: app(), act: (p) => drag(p, `${id('meal')} button`, -70, 0, 220), ms: 700, moves: [m(`${id('meal')} > div`, 'x')] },
+  { name: 'toast-leaves', of: ['ui/Toasts.svelte'], open: async (p) => { await app()(p); await drag(p, `${id('meal')} button`, -300, 0); await still(p, 1100); }, act: (p) => p.locator(`${id('toast')} button`).first().click(), ms: 900, moves: [m(id('toast'), 'opacity', { gone: true }), m(id('meals'), 'h')] },
+  { name: 'item', of: ['features/log/MealCard.svelte'], open: async (p) => { await app()(p); await p.locator(`${id('meals')} button`).filter({ hasText: 'Chicken rice bowl' }).click(); await still(p, 1000); }, act: (p) => p.locator(`${id('meal-item')} button`).first().click(), ms: 1100, moves: [m(id('meal-item'), 'h'), m(`${id('meal-item')}:nth-child(2)`, 'opacity'), m(id('meal-card'), 'h')] },
+  { name: 'portion', of: ['features/log/MealCard.svelte', 'ui/Chip.svelte'], open: async (p) => { await app()(p); await p.locator(`${id('meals')} button`).filter({ hasText: 'Chicken rice bowl' }).click(); await still(p, 1000); await p.locator(`${id('meal-item')} button`).first().click(); await still(p, 900); }, act: (p) => p.locator(`${id('meal-item')} [aria-pressed=false]`).last().click(), ms: 1200, moves: [dot(`${id('meal-item')} [role=group]`), m(id('meal-total'), 'text'), m(`div:has(> ${id('meal-save')})`, 'h')] },
+  { name: 'food', of: ['features/log/WriteCard.svelte'], open: async (p) => { await app(MEALS, 'add', 'add-write')(p); await p.getByTestId('write-field').fill('banana'); await still(p, 900); await on(p, 'result').click(); await still(p, 900); }, act: (p) => p.locator(`${id('portion')} [aria-pressed=false]`).last().click(), moves: [dot(`${id('portion')} [role=group]`), m(id('portion-kcal'), 'text')] },
+  { name: 'product', of: ['features/log/ProductCard.svelte'], open: async (p) => { await app(MEALS, 'add', 'add-write')(p); await p.getByTestId('write-field').fill('8850987101021'); await on(p, 'write-code').click(); await on(p, 'product').waitFor(); await still(p, 900); }, act: (p) => p.locator(`${id('product')} [aria-pressed=false]`).last().click(), moves: [dot(`${id('product')} [role=group]`), m(id('product-kcal'), 'text')] },
+  { name: 'scoop', of: ['features/log/SupplementCard.svelte'], open: app([...MEALS, SUPPLEMENTS[0]], 'add', 'supplement'), act: (p) => p.locator(`${id('supplement-mix')} [aria-pressed=false]`).first().click(), moves: [dot(id('supplement-mix'))] },
+  { name: 'tub', of: ['features/log/SupplementCard.svelte'], open: app(MEALS, 'add', 'supplement-entry'), act: (p) => p.locator(`${id('supplement-kinds')} [aria-pressed=false]`).first().click(), ms: 1600, moves: [dot(id('supplement-kinds'))] },
+  { name: 'values', of: ['ui/Disclosure.svelte'], open: app([LIFTS], 'tab-1'), act: (p) => p.locator(`${id('train-balance')} button`).first().click(), ms: 900, moves: [m(id('train-balance'), 'h'), css(`${id('train-balance')} button svg`, 'rotate')] },
+  { name: 'why', of: ['features/progress/Breakdown.svelte'], open: app(MEALS, 'hero-open'), act: (p) => p.locator('[data-testid^="line-"]').first().click(), ms: 900, moves: [m('[data-testid^="line-"]', 'h')] },
+  { name: 'activity', of: ['ui/Kinds.svelte', 'ui/Minutes.svelte'], open: app(MEALS, 'add', 'add-activity'), act: async (p) => { await p.locator(`${id('activity-kind')} [aria-checked=false]`).last().click(); await p.locator(`${id('activity-minutes')} [aria-checked=false]`).last().click(); }, ms: 1200, moves: [dot(id('activity-kind')), dot(`${id('activity-minutes')} [role=radiogroup]`)] },
+
+  // ----- the day's list -----
+  { name: 'tick', of: ['ui/Tick.svelte'], open: app(), act: tap('session-done'), ms: 1200, moves: [m(`${id('session-done')} .fill`, 'w'), css(`${id('session-done')} .draw`, 'stroke-dashoffset'), m(`${id('session-done')} .ring`, 'w', { gone: true }), m(`${id('session-done')} .ring`, 'opacity')] },
+  { name: 'untick', of: ['ui/Tick.svelte'], open: app(MEALS, 'session-done'), act: tap('session-done'), moves: [css(`${id('session-done')} .fill`, 'scale')] },
+  { name: 'guide', of: ['features/today/Today.svelte'], open: app(), act: tap('session-done'), ms: 1200, moves: [m(`${id('guide-track')} span:last-child i`, 'x'), m(`${id('guide-track')} span:nth-child(2)`, 'w')] },
+  { name: 'guide-goes', of: ['features/today/Today.svelte'], open: app(), act: tap('guide-hide'), ms: 700, moves: [m(`div:has(> ${id('say-guide')})`, 'h', { gone: true })] },
+
+  // ----- training -----
+  { name: 'trained', of: ['features/train/Train.svelte'], open: app([LIFTS], 'tab-1'), act: tap('train-session-done'), ms: 1200, moves: [m(`${id('train-day-2')} svg`, 'w'), m(id('train-week-kcal'), 'text')] },
+  { name: 'train-day', of: ['features/train/Train.svelte'], open: app([LIFTS], 'tab-1'), act: tap('train-day-5'), moves: [dot(`${id('train-week')} [role=group]`), m(`${id('train-chosen')} h2 span`, 'y')] },
+  { name: 'exercises', of: ['features/train/ExercisePicker.svelte'], open: app([LIFTS], 'tab-1', 'train-session', 'exercise-add'), act: (p) => p.locator(`${id('exercise-picker')} [aria-pressed=false]`).nth(1).click(), moves: [dot(`${id('exercise-picker')} [role=group]`)] },
+  { name: 'machine', of: ['features/train/SessionCard.svelte', 'ui/DayPicker.svelte', 'ui/Kinds.svelte'], open: async (p) => { await app([LIFTS], 'tab-1', 'train-session')(p); await on(p, 'session-type-cardio').click(); await still(p, 700); await p.locator(`${id('train-session-sheet')} [aria-label="Machine"]`).scrollIntoViewIfNeeded(); }, act: async (p) => { await p.locator(`${id('train-session-sheet')} [aria-label="Machine"] [aria-pressed=false]`).last().click(); await p.locator(`${id('session-day')} [aria-checked=false]`).last().click(); }, ms: 1300, moves: [dot(`${id('train-session-sheet')} [aria-label="Machine"]`), dot(id('session-day'))] },
+  { name: 'experience', of: ['features/train/Suggestion.svelte'], open: app([LIFTS, HOLD], 'tab-1'), act: async (p) => { await p.locator(`${id('train-experience')} [aria-pressed=false]`).last().click(); }, moves: [css(`${id('train-experience')} .here`, 'scale')] },
+  { name: 'suggestion', of: ['features/train/Suggestion.svelte'], open: async (p) => { await app([], 'tab-1')(p); await on(p, 'suggest-later').scrollIntoViewIfNeeded(); }, act: tap('suggest-later'), ms: 700, moves: [m(`div:has(> ${id('train-suggest')})`, 'h', { gone: true })] },
+
+  // ----- progress -----
+  { name: 'metric', of: ['ui/DayChart.svelte', 'app.css', 'ui/Segmented.svelte'], open: seeded('tab-2'), act: (p) => showMetric(p, 'Calories'), ms: 1600, moves: [m(id('bar'), 'h'), m(`${id('bar')}:nth-of-type(12)`, 'h'), m(id('progress-value'), 'text'), dot(`${id('tab-progress')} > [role=radiogroup]`)] },
+  { name: 'trend', of: ['ui/TrendChart.svelte', 'app.css'], open: async (p) => { await seeded('tab-2')(p); await showMetric(p, 'Calories'); await still(p, 700); }, act: (p) => showMetric(p, 'Weight'), ms: 1200, moves: [css(`${id('weight-chart')} path`, 'stroke-dashoffset')] },
+  { name: 'range', of: ['features/progress/Progress.svelte'], open: seeded('tab-2'), act: (p) => p.locator('[data-testid^="range-"][aria-checked=false]').last().click(), ms: 1100, moves: [dot(`${id('progress-weight')} [role=radiogroup]`), css(`${id('weight-chart')} path`, 'stroke-dashoffset')] },
+  { name: 'coach', of: ['ui/CoachCard.svelte'], open: seeded(), act: tap('tab-2'), ms: 2200, moves: [m(`${id('days-kept')} .rise:last-child`, 'y'), m(`${id('progress-coach')} .rise`, 'opacity'), m(`${id('progress-coach')} .rise`, 'y')] },
+  { name: 'ask', of: ['features/progress/AskCard.svelte', 'ui/Skeleton.svelte', 'app.css'], open: async (p) => { await seeded('tab-2', 'ask-open')(p); await slow(p, '**/api/coach', 1500); }, act: tap('ask-chip'), ms: 3000, moves: [m(`${id('ask-sheet')} .animate-breathe`, 'opacity', { gone: true }), m(id('ask-a'), 'opacity')] },
+
+  // ----- you -----
+  { name: 'switch', of: ['ui/Switch.svelte'], open: app(MEALS, 'avatar'), act: (p) => p.locator(`${id('me-sheet')} [role=switch]`).first().click(), moves: [m(`${id('me-sheet')} [role=switch] span span:last-child`, 'x'), m(`${id('me-sheet')} [role=switch] span span:last-child`, 'w'), m(`${id('me-sheet')} [role=switch] span span:first-child`, 'opacity')] },
+  { name: 'text-size', of: ['features/profile/Me.svelte'], open: async (p) => { await app(MEALS, 'avatar')(p); await on(p, 'set-text-size').scrollIntoViewIfNeeded(); await still(p, 300); }, act: (p) => p.locator(`${id('set-text-size')} button:not([aria-checked=true]):not([aria-pressed=true])`).last().click(), ms: 1000, moves: [m(`${id('set-text-size')} .here`, 'x')] },
+  { name: 'syncing', of: ['ui/SyncMark.svelte', 'app.css'], open: async (p) => { await app()(p); await slow(p, '**/__mock/push', 4000); }, act: tap('session-done'), ms: 3000, moves: [m(`${id('sync-mark')} span`, 'opacity', { loops: true })] },
+
+  // ----- friends -----
+  { name: 'request', of: ['features/friends/Friends.svelte'], open: async (p) => { await map(p); await openFriends(p); await still(p, 1500); }, act: tap('request-decline'), ms: 900, moves: [m(`div:has(> ${id('request')})`, 'h', { gone: true }), m(id('table'), 'y')] },
+  {
+    name: 'table', of: ['features/friends/Table.svelte', 'ui/Burst.svelte'], ms: 2000,
+    open: async (p) => {
+      await quietTiles(p);
+      const share = { lat: 13.7, lng: 100.5 }, mine = { date: TODAY, at: new Date(`${TODAY}T07:50:00+07:00`).toISOString(), title: 'Oats', method: 'photo', thumb: true, share, items: [{ name: 'Oats', grams: 80, kcal: 303, protein: 10, carbs: 54, fat: 5, source: 'db' }] };
+      const s = (await open(p, '/', [{ collection: 'social', id: 'social', updatedAt: 1, data: { handle: 'nan_eats', name: 'Nan' } }, { collection: 'meal', id: 'n1', updatedAt: 1, data: mine }]))!;
+      const nan = await person(p, s, 'me@example.com', null), people = [];
+      for (const name of ['Rin', 'Kai', 'Mai']) { const who = await person(p, s, `${name}@example.com`, { handle: `${name.toLowerCase()}_x`, name }); await befriend(p, nan, who); people.push(who); }
+      await shareAt(p, people[0], { id: 'r1', title: 'Som tam', kcal: 300, lat: 13.7, lng: 100.5, time: '08:10' });
+      await p.reload();
+      await openFriends(p);
+      await still(p, 1500);
+      await shareAt(p, people[2], { id: 'm1', title: 'Som tam', kcal: 300, lat: 13.7, lng: 100.5, time: '08:20' });
+      await shareAt(p, people[1], { id: 'k1', title: 'Som tam', kcal: 300, lat: 13.7, lng: 100.5, time: '08:30' });
+    },
+    act: (p) => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))),
+    moves: [m(`${id('seat')}`, 'x'), m(`${id('table-count')} .bg-done`, 'w'), m('.burst b', 'w', { gone: true }), m('.burst i', 'y', { gone: true }), m('.burst i', 'opacity')],
+  },
+  { name: 'map', of: ['features/friends/FoodMap.svelte'], open: async (p) => { await map(p); await openFriends(p); await on(p, 'open-map').click(); await on(p, 'map-locate').waitFor({ timeout: 15000 }); await still(p, 900); }, act: tap('map-locate'), ms: 900, moves: [m(id('map-message'), 'opacity'), m(id('map-message'), 'y')] },
+
+  // ----- a camera, a microphone -----
+  { name: 'live', camera: true, of: ['features/log/Viewfinder.svelte'], open: app(), act: tap('add'), ms: 2500, moves: [m(id('scanner-video'), 'opacity')] },
+  { name: 'listen', camera: true, of: ['features/log/Mic.svelte'], open: app(MEALS, 'add', 'add-write'), act: tap('mic'), ms: 1800, moves: [m(`${id('mic')} .animate-ping`, 'w', { loops: true })] },
+];

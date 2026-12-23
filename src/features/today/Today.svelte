@@ -17,6 +17,7 @@
   import Count from '$ui/Count.svelte';
   import Facts from '$ui/Facts.svelte';
   import Meter from '$ui/Meter.svelte';
+  import Plate from '$ui/Plate.svelte';
   import Row from '$ui/Row.svelte';
   import Skeleton from '$ui/Skeleton.svelte';
   import SwipeRow from '$ui/SwipeRow.svelte';
@@ -167,16 +168,16 @@
 
   const animate = first;
   onMount(() => { first = false; });
-  const rise = (i: number) => (animate ? { class: 'rise', style: `--i: ${i}` } : {});
+  const rise = (i: number, cls = '') => ({ class: animate ? `rise ${cls}` : cls, style: `--i: ${i}` });
 </script>
 
 {#snippet suggestions(title: string, line: string)}
   <BoxHead {title} {line} />
   <div class="mt-3 flex flex-col gap-1.5">
     {#each picks as p (p.item.foodId)}
-      <div class="bg-canvas flex min-h-14 items-center gap-3 rounded-md py-1.5 pr-2 pl-4" data-testid="pick">
+      <div class="flex min-h-14 items-center gap-3" data-testid="pick">
         <div class="min-w-0 flex-1"><p class="text-body truncate font-medium">{p.item.name}</p><p class="text-callout text-ink-2 truncate"><Facts facts={[`${num(p.item.grams ?? 0)} ${t.after.g}`, p.why]} /></p></div>
-        <Button size="sm" variant="primary" onclick={() => log({ title: p.item.name, items: [p.item], method: 'search' })} data-testid="pick-add">{p.adds}</Button>
+        <Button size="sm" onclick={() => log({ title: p.item.name, items: [p.item], method: 'search' })} data-testid="pick-add">{p.adds}</Button>
       </div>
     {/each}
   </div>
@@ -223,7 +224,7 @@
 
     {#key view.date}
       <div class="flex flex-col gap-6" in:fade={{ duration: dur('--d-fade') }}>
-        {#if say && (say !== 'easy' && say !== 'protein' || picks.length)}
+        {#if say && say !== 'guide' && (say !== 'easy' && say !== 'protein' || picks.length)}
           <div in:collapse out:collapse={{ leave: true }}>
             <Box data-testid="say-{say}">
               {#if say === 'back'}
@@ -232,11 +233,6 @@
                 <BoxHead title={t.checkin.cardTitle} line={t.checkin.cardLine}>{#snippet action()}<Button variant="primary" onclick={() => (cards.checkin = view.today)} data-testid="checkin-open">{t.checkin.open}</Button>{/snippet}</BoxHead>
               {:else if say === 'easy'}{@render suggestions(t.today.easyTitle(num(Math.round(gap))), t.today.easyLine)}
               {:else if say === 'protein'}{@render suggestions(t.today.gapTitle(num(proteinLeft)), t.today.gapLine)}
-              {:else if guide}
-                <div class="flex items-start gap-2">
-                  <BoxHead class="min-w-0 flex-1" title={guide.finished ? t.guide.doneTitle : t.guide.count(num(guide.done))} line={(guide.finished ? t.guide.doneLine : t.guide.next[guide.next])(dayTitle(guide.checkin).replace(/ (\d)/, '\u00a0$1'))} />
-                  <button type="button" class="press text-ink-3 -mt-2.5 -mr-2.5 grid size-11 flex-none place-items-center rounded-full" aria-label={t.guide.hide} onclick={() => { prefs.guideHidden = true; undoToast(t.guide.hidden, () => (prefs.guideHidden = false)); }} data-testid="guide-hide"><X size={18} strokeWidth={2} /></button>
-                </div>
               {/if}
             </Box>
           </div>
@@ -249,8 +245,8 @@
             </SwipeRow>
           {:else}
             <!-- nothing yet: the plate is empty, and one tap fills it -->
-            <button type="button" class="press bg-surface-2 active:bg-surface-3 flex w-full items-center gap-4 rounded-lg p-4 text-left" onclick={() => (cards.add = true)} data-testid="first-meal">
-              <span class="bg-canvas grid size-13 flex-none place-items-center rounded-full"><Camera size={22} strokeWidth={1.9} aria-hidden="true" /></span>
+            <button type="button" class="press flex w-full items-center gap-4 text-left" onclick={() => (cards.add = true)} data-testid="first-meal">
+              <span class="size-20 flex-none"><Plate><Camera size={22} strokeWidth={1.9} /></Plate></span>
               <span class="min-w-0 flex-1"><span class="text-body block font-medium">{view.past ? t.today.noMeals : allMeals.length ? t.today.nothingTitle : t.today.firstMealTitle}</span><span class="text-callout text-ink-2 block">{t.today.firstMealLine}</span></span>
             </button>
           {/each}
@@ -261,7 +257,23 @@
           {/if}
         </div>
 
-        <div {...rise(3)} class="border-line border-t pt-3" data-testid="list">
+        {#if say === 'guide' && guide}
+          <div in:collapse out:collapse={{ leave: true }}>
+            <Box data-testid="say-guide">
+              <div class="flex items-start gap-2">
+                <BoxHead class="min-w-0 flex-1" title={guide.finished ? t.guide.doneTitle : t.guide.count(num(guide.done))} line={(guide.finished ? t.guide.doneLine : t.guide.next[guide.next])(dayTitle(guide.checkin).replace(/ (\d)/, '\u00a0$1'))} />
+                <button type="button" class="press text-ink-3 -mt-2.5 -mr-2.5 grid size-11 flex-none place-items-center rounded-full" aria-label={t.guide.hide} onclick={() => { prefs.guideHidden = true; undoToast(t.guide.hidden, () => (prefs.guideHidden = false)); }} data-testid="guide-hide"><X size={18} strokeWidth={2} /></button>
+              </div>
+              <div class="relative mt-4 h-2.5" aria-hidden="true" data-testid="guide-track">
+                <span class="bg-track absolute inset-x-0 top-1 h-0.5 rounded-full"></span>
+                <span class="bg-ink absolute inset-x-0 top-1 h-0.5 origin-left rounded-full transition-[scale] duration-[var(--d-move)] ease-[var(--spring)]" style:scale="{guide.done / 3} 1"></span>
+                <span class="absolute inset-x-0 top-0 transition-[translate] duration-[var(--d-move)] ease-[var(--spring)]" style:translate="{(guide.done / 3) * 100}% 0"><i class="absolute top-0 left-0 size-2.5 rounded-full {guide.done === 3 ? 'bg-done -ml-2.5' : guide.done ? 'bg-ink -ml-1.5' : 'bg-ink'}"></i></span>
+              </div>
+            </Box>
+          </div>
+        {/if}
+
+        <div {...rise(3, 'border-line border-t pt-3')} data-testid="list">
           {#each day.sessions as { session: s, status } (s.key)}
             <div class="flex items-center gap-2" data-testid="session-{s.key}">
               <Tick done={status === 'done'} label="{sessionTitle(s)}, {t.today.done}" onclick={() => mark(s, !!status)} testid="session-done" />

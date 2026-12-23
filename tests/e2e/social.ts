@@ -105,7 +105,7 @@ export async function scene(page: Page) {
   await showDays(page, mai, ['2026-11-08', '2026-11-09', '2026-11-10']);
   // the badge asks when the app starts
   await page.reload();
-  await expect(page.getByTestId('dock')).toBeVisible();
+  await expect(page.locator('#app').getByTestId('dock')).toBeVisible();   // beside the last picture of it, which a build paints first
   return s;
 }
 

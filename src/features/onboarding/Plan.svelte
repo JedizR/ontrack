@@ -1,11 +1,11 @@
-<!-- The plan. While it is built the track draws itself and the dot runs round it past four lines, what is worked out and where the
-     method is from; then the day's number counts up inside, and what can be tuned comes in under it. The wait and the count are
+<!-- The plan. While it is built the line runs round into a ring past four lines, what is worked out and where the method is
+     from; then the day's number counts up inside, and what can be tuned comes in under it. The wait and the count are
      the payoff, so they play under reduced motion too. -->
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { Tween } from 'svelte/motion';
   import { cubicOut } from 'svelte/easing';
-  import { fade, fly } from 'svelte/transition';
+  import { fly } from 'svelte/transition';
   import Box from '$ui/Box.svelte';
   import BoxHead from '$ui/BoxHead.svelte';
   import Facts from '$ui/Facts.svelte';
@@ -14,16 +14,27 @@
   import Segmented from '$ui/Segmented.svelte';
   import Switch from '$ui/Switch.svelte';
   import { dur, haptic, ms } from '$ui/haptics';
+  import { spring } from '$ui/stage.svelte';
   import { picker } from '$ui/picker.svelte';
   import { U, V, dayMacros, floorFor, guardrails, plan } from '$core/engine';
   import { evenEee, kgPerWeek, targetParts, targetWith, trainingDayEee } from '$core/day';
   import { addDays, monthTitle, today } from '$core/dates';
   import { kgToLb, lbToKg, weightText } from '$core/units';
   import { num } from '$core/format';
-  import { LIMITS, goalWeightOf, inputOf, minGoalWeightKg, paceChoices, weightWheel, type Draft } from '$core/draft';
+  import { LIMITS, goalWeightOf, inputOf, minGoalWeightKg, paceChoices, weightRange, type Draft } from '$core/draft';
   import * as t from '$words';
+  import Say from './Say.svelte';
 
-  let { d, year, set, building, onbuilt }: { d: Draft; year: number; set: (p: Partial<Draft>) => void; building: boolean; onbuilt: () => void } = $props();
+  let { d, year, set, building, beat = $bindable(), landed, room, onbuilt }: {
+    d: Draft; year: number; set: (p: Partial<Draft>) => void; building: boolean;
+    /** which of the four lines is on: the ring is that far round */
+    beat: number;
+    /** the drawn line has closed: the meter shows itself in its place */
+    landed: boolean;
+    /** the room for the ring */
+    room: (el: HTMLElement) => () => void;
+    onbuilt: () => void;
+  } = $props();
 
   const input = $derived(inputOf(d, year));
   const n = $derived(plan(input));
@@ -38,11 +49,16 @@
 
   // ----- building it -----
   const beats = $derived([t.onboarding.beats.rest, t.onboarding.beats[d.days ? 'training' : 'movement'], t.onboarding.beats.protein, t.onboarding.beats[n.goal]]);
-  let beat = $state(0);
+  const rolling = dur('--d-count');   // the line has to be round before there are words in it
   onMount(() => {
     if (!building) return;
-    const every = setInterval(() => { if (beat < beats.length - 1) { beat++; haptic(); } else { clearInterval(every); onbuilt(); } }, ms('--d-beat'));
-    return () => clearInterval(every);
+    let timer = setTimeout(function next() {
+      if (beat === beats.length - 1) return onbuilt();
+      beat++;
+      haptic();
+      timer = setTimeout(next, ms('--d-beat'));
+    }, ms('--d-beat') + rolling);
+    return () => clearTimeout(timer);
   });
   const shown = new Tween(0, { easing: cubicOut });
   let counted = false;
@@ -59,7 +75,7 @@
   const metric = $derived(d.units === 'metric');
   const inUnits = (kg: number) => Math.round((metric ? kg : kgToLb(kg)) * 10) / 10;
   async function askGoalWeight() {
-    const least = minGoalWeightKg(d), { min, max } = weightWheel(d.units, least);
+    const least = minGoalWeightKg(d), { min, max } = weightRange(d.units, least);
     const v = await picker.ask({
       title: t.plan.goalWeight, value: Math.min(max, Math.max(min, inUnits(goal ?? input.weightKg))), min, max, decimals: 1, unit: metric ? t.after.kg : t.after.lb, hint: t.plan.goalWeightHint, clearable: !!goal,
       range: (typed) => (typed < min ? t.plan.goalWeightLow(weightText(least, d.units)) : t.body.weightRange(weightText(LIMITS.weightKg[0], d.units, 0), weightText(LIMITS.weightKg[1], d.units, 0))),
@@ -74,21 +90,21 @@
   const FLAG = $derived({ floor: t.plan.flags.floor(num(floorFor(input.sex))), deficitCap: t.plan.flags.deficitCap(pct(V.deficitCap)), surplusCap: t.plan.flags.surplusCap(pct(input.experience === 'advanced' ? V.surplusCapAdvanced : V.surplusCap)), maintainOnly: t.plan.flags.maintainOnly });
 </script>
 
-<section class="flex min-h-full flex-col gap-5 pt-5 pb-3 short:gap-4 short:pt-3" aria-label={building ? t.onboarding.building : t.plan.title} data-testid={building ? 'building' : 'your-plan'}>
-  <div class="transition-[translate] duration-[var(--d-move)] ease-[var(--spring)]" style:translate="0 {building ? '14svh' : '0'}">
-    {#key building}<h1 class="text-title mb-5 short:mb-3 {building ? 'text-center' : ''}" in:fade={{ duration: dur('--d-settle') }}>{building ? t.onboarding.building : t.plan.title}</h1>{/key}
-    <div class={building ? '[&_path:first-of-type]:draw-in' : ''}>
-      <Meter value={building ? (beat + 1) / (beats.length + 1) : 1} target={1} zone={[1, 1]} label={building ? t.onboarding.building : t.after.kcalN(num(kcal))}>
-        {#if building}
-          {#key beat}
-            <span in:fly={{ y: 10, duration: dur('--d-settle') }} class="text-balance" data-testid="build-line"><span class="text-heading block">{beats[beat][0]}</span><span class="text-callout text-ink-2 mt-1 block">{beats[beat][1]}</span></span>
-          {/key}
-        {:else}
-          <span class="text-hero num" aria-hidden="true" data-testid="plan-count">{num(Math.round(shown.current))}</span>
-          <span class="sr-only" data-testid="plan-kcal">{num(kcal)}</span>
-          <span class="text-callout text-ink-2 mt-1">{split ? t.after.kcalTraining : t.after.kcalDay}</span>
-        {/if}
-      </Meter>
+<section class="flex flex-1 flex-col gap-5 pt-6 pb-3 short:gap-4 short:pt-3" aria-label={building ? t.onboarding.building : t.plan.title} data-testid={building ? 'building' : 'your-plan'}>
+  <Say text={building ? t.onboarding.building : t.plan.title} />
+  <!-- the ring is drawn by the line until it has closed -->
+  <div class="relative {building ? 'mt-[15svh]' : ''}" {@attach room}>
+    <div class={landed ? '' : 'opacity-0'}><Meter value={1} target={1} zone={[1, 1]} label={building ? t.onboarding.building : t.after.kcalN(num(kcal))}><i></i></Meter></div>
+    <div class="absolute inset-0 grid place-content-center justify-items-center px-12 text-center">
+      {#if building}
+        {#key beat}
+          <span in:fly|global={{ y: 14, delay: beat ? 0 : rolling, duration: dur('--d-move') }} class="text-balance" data-testid="build-line"><span class="text-heading block">{beats[beat][0]}</span><span class="text-callout text-ink-2 mt-1 block">{beats[beat][1]}</span></span>
+        {/key}
+      {:else}
+        <span class="text-hero num" in:fly={{ y: innerHeight * 0.15, duration: dur('--d-reveal') * 0.6, easing: spring }} aria-hidden="true" data-testid="plan-count">{num(Math.round(shown.current))}</span>
+        <span class="sr-only" data-testid="plan-kcal">{num(kcal)}</span>
+        <span class="text-callout text-ink-2 mt-1">{split ? t.after.kcalTraining : t.after.kcalDay}</span>
+      {/if}
     </div>
   </div>
   <p class="sr-only" aria-live="polite">{building ? '' : t.onboarding.built}</p>

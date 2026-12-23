@@ -1,29 +1,27 @@
 import { describe, expect, test } from 'vitest';
-import { count, indexOf, join, parse, parseWhole, snap, split, valueAt } from '$ui/wheel';
+import { count, indexOf, parse, parseWhole, snap, valueAt } from '$ui/ruler';
+import { feet, readFeet } from '$core/units';
 
-describe('rows', () => {
-  test('a value and its row go round trip', () => {
+describe('ticks', () => {
+  test('a value and its tick go round trip', () => {
     for (const [min, step, v] of [[1916, 1, 1996], [100, 1, 168], [5, 1, 20], [30, 0.1, 82.4], [0, 5, 45]] as const)
       expect(valueAt(indexOf(v, min, step), min, step)).toBe(v);
   });
-  test('row counts include both ends', () => {
+  test('tick counts include both ends', () => {
     expect(count(1916, 2026, 1)).toBe(111);
     expect(count(66, 661, 1)).toBe(596);
     expect(count(0, 9, 1)).toBe(10);
   });
-  test('a value between rows goes to the nearest', () => expect(indexOf(172.6, 100, 1)).toBe(73));
+  test('a value between ticks goes to the nearest', () => expect(indexOf(172.6, 100, 1)).toBe(73));
 });
 
-describe('whole and tenths', () => {
-  test('split', () => {
-    expect(split(82.4)).toEqual({ whole: 82, tenth: 4 });
-    expect(split(70)).toEqual({ whole: 70, tenth: 0 });
-    expect(split(59.96)).toEqual({ whole: 60, tenth: 0 }); // rounds to the tenth first
-  });
-  test('join keeps inside min and max', () => {
-    expect(join(82, 4, 30, 300)).toBe(82.4);
-    expect(join(300, 7, 30, 300)).toBe(300); // at max the tenths read 0
-    expect(join(66, 1, 66.2, 661.3)).toBe(66.2);
+describe('feet and inches', () => {
+  test('are written and read back as people write them', () => {
+    expect(feet(69)).toBe(`5'9"`);
+    expect(feet(72)).toBe(`6'0"`);
+    for (const said of [`5'9"`, '5 9', '5ft 9in', '69', '5.9', `5'9`]) expect(readFeet(said)).toBe(69);
+    expect(readFeet('6')).toBe(72);
+    expect(readFeet('tall')).toBeNaN();
   });
 });
 

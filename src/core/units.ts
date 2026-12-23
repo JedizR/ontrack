@@ -13,6 +13,8 @@ export const ML_PER_CUP = 236.6;
 export const kgToLb = (kg: number) => kg / KG_PER_LB;
 export const lbToKg = (lb: number) => lb * KG_PER_LB;
 export const ftInToCm = (ft: number, inches: number) => (ft * IN_PER_FT + inches) * CM_PER_IN;
+/** whole inches, for a ruler */
+export const cmToIn = (cm: number) => Math.round(cm / CM_PER_IN);
 export function cmToFtIn(cm: number) {
   const total = Math.round(cm / CM_PER_IN);
   return { ft: Math.floor(total / IN_PER_FT), inches: total % IN_PER_FT };
@@ -26,4 +28,11 @@ export function heightText(cm: number, u: Units) {
   if (u === 'metric') return `${num(cm, 0)} ${t.after.cm}`;
   const { ft, inches } = cmToFtIn(cm);
   return t.units.ftIn(String(ft), String(inches));
+}
+
+/** A height in whole inches as it is written, 5'9", and read back from 5'9, "5 9" or 69; a small number alone is feet. */
+export const feet = (inches: number) => `${Math.floor(inches / IN_PER_FT)}'${inches % IN_PER_FT}"`;
+export function readFeet(text: string) {
+  const [a, b] = text.match(/\d+/g)?.map(Number) ?? [];
+  return a === undefined ? NaN : b === undefined && a > 8 ? a : a * IN_PER_FT + (b ?? 0);
 }

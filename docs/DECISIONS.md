@@ -6,6 +6,20 @@ What was decided, and why. One line each, newest round first. Rounds before v3 a
 
 The owner's brief: rethink everything from zero, "the most quiet calories tracking app", no gradients inside, faster, smaller, a real iPhone app, more engaging. Branch `feat-quiet`.
 
+### The second pass (24 December 2026)
+
+The owner tested the preview: likes the look, wants it quieter, simpler, every old button and choice gone, onboarding more cinematic, more animation, and every animation proved.
+
+- **A line with a dot on it is the whole interface.** There were seven ways to show a choice (tiles, pills, boxed rows, a wheel, chips, tabs, ticks). Now a choice is words and the dot travels to the picked one. Grey is left to mean one thing: press or type here.
+- **One ruler replaces the wheels.** A wheel hides the number between its neighbours and takes a card to itself. The ruler shows one figure and is dragged, flicked or typed, on the page.
+- **Onboarding is one drawn line.** Each answer changes it, so a question is answered with a picture and not a paragraph. Height and weight are pages of their own, the list of past answers is gone, and what the plan comes to so far stands beside Continue.
+- **The page fades to paper behind a card.** A dark scrim was the loudest thing in the app.
+- **Train has one way to change the week:** Change opens days, program, AI and a session. They were four buttons in four places.
+- **An animation is a claim, so it is tested.** 73 scenes play on a production build and are read frame by frame. The first run found nine that jumped or never played, all invisible to the other tests.
+- **CI runs in Playwright's own image.** Installing browsers at run time failed a run when Ubuntu's mirror stalled for 40 minutes.
+
+### The first pass
+
 **Product**
 
 - **One persona leads: Someday Sam** from the consumer behaviour class, the person who has tried trackers and stopped because logging is work. The habit to build is one photo at lunch. Everything else waits until that works.

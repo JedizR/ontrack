@@ -6,7 +6,7 @@
 
   --canvas: #ffffff;            /* the page */
   --surface: #ffffff;           /* what floats over it: cards, the dock */
-  --surface-2: #f4f4f5;         /* what can be touched: tiles, fields, quiet buttons */
+  --surface-2: #f4f4f5;         /* a button, or a field to type in */
   --surface-3: #e6e6e9;         /* the same, pressed */
   --surround: #f4f4f5;          /* beside the column on a wide screen */
 
@@ -29,8 +29,8 @@
   --alert: #b3261e;             /* an error, or deleting something. Never a number on the day */
   --alert-soft: #fbecea;
 
-  --scrim: rgba(13, 14, 16, 0.32);
-  --float: 0 1px 2px rgba(13, 14, 16, 0.05), 0 12px 40px -8px rgba(13, 14, 16, 0.18), 0 0 0 1px rgba(13, 14, 16, 0.05);
+  --scrim: rgba(255, 255, 255, 0.84);   /* the page fades to paper behind a card; it never goes grey */
+  --float: 0 2px 4px rgba(13, 14, 16, 0.04), 0 20px 56px -10px rgba(13, 14, 16, 0.22), 0 0 0 1px rgba(13, 14, 16, 0.06);
 }
 
 :root[data-theme="dark"], [data-theme="dark"] {
@@ -61,7 +61,7 @@
   --alert: #ff8a80;
   --alert-soft: #331614;
 
-  --scrim: rgba(0, 0, 0, 0.6);
+  --scrim: rgba(11, 11, 13, 0.84);
   --float: 0 16px 48px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.09);
 }
 
@@ -76,12 +76,11 @@
   --tap: 44px;
   --header-h: 56px;
   --dock-h: 60px;
-  --wheel-row: round(calc(44px * var(--fsd)), 1px);
 
   /* a corner inside a corner is the outer one less the gap */
   --r-xs: 8px;                  /* small marks inside a line of text */
   --r-sm: 12px;                 /* thumbnails */
-  --r-md: 18px;                 /* tiles and fields */
+  --r-md: 18px;                 /* fields */
   --r-lg: 24px;                 /* boxes on the page, photos */
   --r-xl: 34px;                 /* what floats */
   --r-full: 999px;

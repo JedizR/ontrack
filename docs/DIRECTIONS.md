@@ -69,6 +69,9 @@ The owner's brief of 23 December 2026 replaced the OneFin look, the two styles, 
 - **Selected states are obvious,** in dark mode too.
 - **The landing page may be louder than the app**, and its animation must be completely smooth.
 - **No emoji anywhere.** Use a real icon.
+- **Quieter still** (24 Dec, after trying v3.0.0 on the preview): the owner likes the new look and wants the quietness and the simplicity of use taken much further. Every function easy to reach and obvious. No old format left in any button or choice.
+- **Onboarding more cinematic** (24 Dec): feeling and minimalism first.
+- **More animation, and every one proved** (24 Dec): "EVERY animation you include must be tested or somehow proved to be working by you, and include more animation I like it."
 
 ## 5. Words
 
