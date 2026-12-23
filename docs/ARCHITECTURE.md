@@ -170,7 +170,7 @@ A plan freezes its numbers and records `ENGINE_VERSION`, so past days keep their
 | Types | `pnpm check` | Strict TypeScript and Svelte |
 | Unit | `pnpm test` | Engine against SCIENCE.md vectors, actions, store, server handlers, resolvers, contrast and code rules |
 | Sync conformance | `pnpm test` (mock), `pnpm test:live` (Supabase) | The rules above, and who can see what |
-| End to end | `pnpm test:e2e` | Flows on an iPhone viewport with the mock backend; also camera, stress layouts, screenshots |
+| End to end | `pnpm test:e2e` | Flows on an iPhone viewport with the mock backend; also the camera, every screen at the edges (`layout`), and the production build (`pwa`) |
 | Offline | Playwright project `offline` | A production build in airplane mode, and updates |
 | Production | `pnpm smoke:prod` | The deployed site. See [OPERATIONS.md](OPERATIONS.md) |
 

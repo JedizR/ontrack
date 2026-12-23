@@ -32,7 +32,7 @@ export const after = {
   left: 'left',
   over: 'over',
   kcal: 'kcal',
-  /** U1b: single facts, set apart by Facts' divider instead of joined by commas */
+  /** single facts, set apart by Facts' divider instead of joined by commas */
   kcalN: (n: string) => `${n} kcal`,
   proteinN: (n: string) => `${n} g protein`,
   carbsN: (n: string) => `${n} g carbs`,
@@ -55,7 +55,7 @@ export const after = {
   ofPlanned: (n: string) => `of ${n} planned ${n === '1' ? 'session' : 'sessions'} done`,
 };
 
-/** R7: every meal ever logged, newest first, each added again in one tap */
+/** every meal ever logged, newest first, each added again in one tap */
 export const meals = {
   title: 'Your meals',
   find: 'Find a meal',
@@ -91,7 +91,7 @@ export const goal = {
   loseLine: 'Keep your muscle.',
   maintain: 'Maintain',
   maintainLine: 'Eat to match training.',
-  /** U1a: a small link under the three goals that shows two more */
+  /** a small link under the three goals that shows two more */
   more: "Other goals",
   weight: 'Gain weight',
   weightLine: 'Gain faster if you are lean.',
@@ -120,7 +120,7 @@ export const move = {
   over: (n: string) => `Over ${n} steps a day`,
 };
 
-/** O1: training days, one tap, then what is trained */
+/** training days, one tap, then what is trained */
 export const days = {
   q: 'How many days a week do you train?',
   caption: 'Lifting, cardio and sport all count.',
@@ -156,13 +156,13 @@ export const pace = {
   fasterGain: 'A faster gain, with more of it as fat than at the lean pace.',
 };
 
-/** the iPhone app's one notification, a little before the usual lunch, and its switch in Settings */
+/** the iPhone app's one notification, a little before the usual lunch, and its switch in Profile */
 export const lunch = {
   title: 'Lunch soon',
   line: 'One photo is enough.',
   row: 'Lunch nudge',
   rowLine: 'One a day, shortly before you usually eat',
-  denied: 'Allow notifications for Ontrack in the iPhone’s Settings',
+  denied: "Allow notifications for Ontrack in your iPhone's Settings",
 };
 
 export const sheet = { close: 'Close' };

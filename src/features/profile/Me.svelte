@@ -31,6 +31,7 @@
   import { membership } from '$data/membership.svelte';
   import { prefs, type FontSize, type Theme } from '$data/prefs.svelte';
   import { friends, refreshFriends, waiting } from '$data/friends.svelte';
+  import { lunch } from '$data/native';
   import { deleteAccount, exportAll, exportMeals, saveSettings, signOut, syncNow } from '$data/actions';
 
   type Step = 'main' | 'profile' | 'checkin' | 'science' | 'delete';
@@ -127,6 +128,7 @@
   {@render toggle(t.settings.thai, prefs.thai ?? thaiByLanguage(), (v) => (prefs.thai = v), 'set-thai', t.settings.thaiLine)}
 {/snippet}
 {#snippet reminders()}
+  {#if __NATIVE__}{@render toggle(t.lunch.row, prefs.remind.lunch, async (v) => { if ((await lunch(v)) !== v) toast(t.lunch.denied); }, 'set-remind-lunch', t.lunch.rowLine)}{/if}
   {@render toggle(t.settings.remindMeal, prefs.remind.meal, (v) => setRemind({ meal: v }), 'set-remind-meal')}
   {#if prefs.remind.meal}
     <Row title={t.settings.remindMealAt} wrap>
@@ -223,7 +225,7 @@
           </div>
         </div>
         {@render group(t.settings.you, you)}
-        {@render group(t.settings.reminders, reminders, t.settings.remindersLine)}
+        {@render group(t.settings.reminders, reminders, __NATIVE__ ? undefined : t.settings.remindersLine)}
         {@render group(t.settings.look, look)}
         {@render group(t.settings.data, data)}
         {@render group(t.membership.title, membershipRows)}

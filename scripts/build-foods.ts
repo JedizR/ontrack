@@ -268,7 +268,7 @@ function thaiTable(set: Food['source']['set'], name: string, rows: Map<string, V
 }
 
 const OWNER_HEADER = 'Food_Code,Thai_Name,English_Name,Scientific_name,SUGAR(g),Protein(g),Fat(g),Energy(kcal) by calculation,CHOCDF (g) Carbohydrate,FIBTG (g) Dietary fibre';
-/** Rows of the owner's extract whose numbers cannot be the food they name, found by reading them (N3). */
+/** Rows of the owner's extract whose numbers cannot be the food they name, found by reading them. */
 const OWNER_OUT: Record<string, string> = {
   J36: 'a whey protein powder with 7.8 g protein in 100 g; whey powders carry about 75 to 90',
   T290: "its carbohydrate column holds the energy: INMU's page for T290 reads 47 kcal and 3.3 g carbohydrate",

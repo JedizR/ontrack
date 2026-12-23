@@ -141,7 +141,7 @@ export const train = {
 
 export const experience = {
   q: 'How long have you lifted consistently?',
-  /** asked in context on Train (M9a) */
+  /** asked in context on Train */
   trainLine: 'Sets the volume Ontrack suggests. Change it any time in Settings.',
   save: 'Save',
   beginner: 'Under a year',
@@ -150,11 +150,11 @@ export const experience = {
 };
 
 /**
- * R2, the AI coach (TECH-SPEC section 7b). `facts` are the labels the model reads, by slot id, and `values` the words
+ * R2, the AI coach (docs/SERVER.md). `facts` are the labels the model reads, by slot id, and `values` the words
  * inside a fact's value; the numbers come from the engine. Everything after them is the deterministic template shown
  * with the same facts when the coach cannot answer (offline, over the daily limit, signed out, an error).
  */
-/** R2: the program, adjusted by the coach from what the user asks (Train) */
+/** the program, adjusted by the coach from what the user asks (Train) */
 export const aiProgram = {
   title: 'Adjust with AI',
   lead: 'Say how you train or what to change. You see the whole week before anything changes.',

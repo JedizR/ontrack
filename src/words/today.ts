@@ -38,7 +38,7 @@ export const weigh = {
   title: 'Weigh in',
   hint: 'One a day. A new one replaces it.',
   promptFirst: 'Time for your first',
-  /** R2: the bento's weigh-in tile, two words under its title */
+  /** the bento's weigh-in tile, two words under its title */
   promptDays: (n: string) => (n === '0' ? 'Today' : n === '1' ? 'Yesterday' : `${n} days ago`),
   done: 'Weighed in',
   none: 'No weigh-in',
@@ -55,7 +55,7 @@ export const week = {
   onTrackDay: (date: string) => `${date}, on track`,
 };
 
-// R5, the owner: an activity on a rest day, for that day only (Oura's Add an activity)
+// an activity on a rest day, for that day only (Oura's Add an activity)
 export const activity = {
   title: 'Any activity today?',
   kind: 'What did you do',

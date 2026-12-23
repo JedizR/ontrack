@@ -20,7 +20,7 @@ export const describe = {
   hintThai: 'Pad kra pao, rice, fried egg',
   speak: 'Speak',
   stop: 'Stop',
-  /** R7: the clip, written down by the server in the languages said */
+  /** the clip, written down by the server in the languages said */
   listening: 'Listening. Speak Thai, English or both.',
   writing: 'Writing down what you said',
   nothing: 'Nothing came through. Try again a little closer to the phone.',
@@ -31,7 +31,7 @@ export const describe = {
 
 export const review = {
   looking: 'Looking at your meal',
-  // U1c: the wait in words, one step every --d-step; the last stays until the answer comes
+  // the wait in words, one step every --d-step; the last stays until the answer comes
   steps: ['Finding each food', 'Estimating the grams', 'Looking up the food table'],
   reading: 'Reading what you wrote',
   fix: 'Something off?',
@@ -44,11 +44,11 @@ export const review = {
   notFood: 'We could not find food in that photo.',
   notFoodText: 'We could not find food in that description. Name the foods, like rice with chicken curry.',
   limit: (n: string) => `You have used today's ${n} AI logs. Search and quick add still work.`,
-  /** R5: the free plan's limit, and how many are left after one */
+  /** the free plan's limit, and how many are left after one */
   limitFree: (n: string) => `You have used today's ${n} free AI logs. Log this one by hand, or get Pro for no daily limit.`,
   freeLeft: (n: string) => (n === '0' ? 'No free AI logs left today' : n === '1' ? '1 free AI log left today' : `${n} free AI logs left today`),
   getPro: 'Get Pro',
-  /** R5: the AI's other guesses for an item, one tap each */
+  /** the AI's other guesses for an item, one tap each */
   couldBe: (name: string) => `Not ${name}? It could be`,
   offlineText: 'Describing a meal needs a connection.',
   busy: 'AI is busy right now. Try again in a few minutes, or add it by hand.',
@@ -119,7 +119,7 @@ export const scan = {
   shutter: 'Take photo',
   lightOn: 'Turn on the light',
   lightOff: 'Turn off the light',
-  /** R7: the close-focusing lens, and the zoom chips on the picture */
+  /** the close-focusing lens, and the zoom chips on the picture */
   macroOn: 'Use the macro lens',
   macroOff: 'Use the main lens',
   zoom: 'Zoom',
@@ -158,7 +158,7 @@ export const scan = {
   check: 'Check each number against the pack.',
   heavy: 'Protein, carbs and fat add up to more than the serving. Check the label.',
   noServing: 'Add the serving size from the label.',
-  /** a macro the label photo did not show stays empty until typed (M9a): the empty ones, in order */
+  /** a macro the label photo did not show stays empty until typed: the empty ones, in order */
   fillIn: (v: { protein: number | null; carbs: number | null; fat: number | null }) => {
     const w = [v.protein == null && 'protein', v.carbs == null && 'carbs', v.fat == null && 'fat'].filter((x) => x !== false);
     return `Fill in ${w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w.at(-1)}` : w[0]} from the label.`;
@@ -174,8 +174,8 @@ export const scan = {
   noDefault: 'Open Food Facts has no values for this product. Your numbers stay.',
 };
 
-/** R1: a strength session logged set by set */
-/** R1: Saved meals */
+/** a strength session logged set by set */
+/** Saved meals */
 export const saved = {
   items: (n: string) => `${n} ${n === '1' ? 'food' : 'foods'}`,
   deleted: (name: string) => `${name} removed`,
