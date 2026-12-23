@@ -194,6 +194,17 @@ export function createSupabaseBackend(sb: SupabaseClient, settingsUrl?: string, 
         check(r);
         return ((r.data as { program: Program } | null)?.program) ?? null;
       },
+      async weeks() {
+        await userId();
+        const r = await sb.from('shared_weeks').select('owner,days');
+        if (r.error?.code === 'PGRST205' || r.error?.code === '42P01') return null; // 0008 is not applied yet
+        check(r);
+        return Object.fromEntries((r.data as { owner: string; days: string[] }[]).map((w) => [w.owner, w.days]));
+      },
+      async showWeek(days) {
+        const owner = await userId();
+        check(days ? await sb.from('shared_weeks').upsert({ owner, days }) : await sb.from('shared_weeks').delete().eq('owner', owner));
+      },
     },
 
     products: {

@@ -57,6 +57,11 @@ export interface Backend {
     photo(path: string): Promise<Blob | null>;
     /** a friend's training program while they show it, otherwise null */
     program(userId: string): Promise<Program | null>;
+    /** the days logged this week by you and by the friends who show theirs, by user id; a friend's only while your own
+     * row is there. null when the database has no table for it yet (supabase/migrations/0008) */
+    weeks(): Promise<Record<string, string[]> | null>;
+    /** your row: this week's days, or null to take it away */
+    showWeek(days: string[] | null): Promise<void>;
   };
   /** Products anyone added from a label (supabase/migrations/0007). The first one added for a barcode stays. */
   products: {

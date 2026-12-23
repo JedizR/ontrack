@@ -49,11 +49,12 @@ test('a new pace and a new height show their target before saving, from tomorrow
   await open(page);
   const s = await me(page);
   await s.getByTestId('set-goal-open').click();
-  await expect(s.getByTestId('set-save')).toBeDisabled();
-  await s.getByTestId('set-pace').getByRole('radio', { name: 'Lean' }).click();
-  await expect(s.getByTestId('set-target')).toContainText('2,290 kcal on training days');
-  await s.getByTestId('set-save').click();
-  await expect(page.getByText('Saved. Your targets change from tomorrow')).toBeVisible();
+  const goal = page.getByTestId('goal-sheet');
+  await expect(goal.getByTestId('goal-save')).toBeDisabled();
+  await goal.getByTestId('set-pace').getByRole('radio', { name: 'Lean' }).click();
+  await expect(goal.getByTestId('set-target')).toContainText('2,290');
+  await goal.getByTestId('goal-save').click();
+  await expect(goal).toBeHidden();
   expect(await plans(page)).toContainEqual(expect.objectContaining({ effectiveFrom: '2026-11-12', ratePctPerWeek: 0.25, source: 'edit' }));
 
   await s.getByTestId('set-profile').click();

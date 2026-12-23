@@ -10,12 +10,13 @@ export const FONT_SCALE = { m: 1, l: 1.15, xl: 1.3 } as const;
 // index.html reads the same key and fields before first paint
 export const PREFS_KEY = 'ot-ui';
 
-/** F23: which reminder cards Today shows, and from what time the nothing logged card does */
-export type Remind = { meal: boolean; mealAt: string; checkin: boolean; easy: boolean };
+/** F23: which reminder cards Today shows, and from what time the nothing logged card does. `lunch`: the iPhone app's one
+ *  notification, set by `lunch()` in native.ts */
+export type Remind = { meal: boolean; mealAt: string; checkin: boolean; easy: boolean; lunch: boolean };
 interface Saved { theme: Theme; fontSize: FontSize; tab: Tab; lastUser: string | null; lastEmail: string | null; draft: Draft | null; paywallDue: boolean; suggestOff: boolean; badges: ('photo' | number)[] | null; locationOk: boolean; remind: Remind; thai: boolean | null; liftAsked: boolean; guideHidden: boolean }
 const DEFAULTS: Saved = {
   theme: 'system', fontSize: 'system', tab: 0, lastUser: null, lastEmail: null, draft: null, paywallDue: false, suggestOff: false, badges: null, locationOk: false,
-  remind: { meal: true, mealAt: '13:00', checkin: true, easy: true }, thai: null, liftAsked: false, guideHidden: false,
+  remind: { meal: true, mealAt: '13:00', checkin: true, easy: true, lunch: false }, thai: null, liftAsked: false, guideHidden: false,
 };
 const load = (): Saved => {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') }; }

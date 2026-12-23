@@ -27,8 +27,8 @@ export const cards = $state({
   /** you: your profile, and settings behind it */
   me: false,
   account: false,
-  /** your name and photo for friends; `then` runs once saved */
-  profile: null as { then?: () => void } | null,
+  /** your name and photo for friends */
+  profile: null as object | null,
   friends: false,
   paywall: null as { from: 'onboarding' | 'limit' | 'ask' | 'adjust' | 'settings' | 'welcome' } | null,
 });

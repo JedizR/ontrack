@@ -1,5 +1,4 @@
 export const account = {
-  email: 'Email',
   backup: 'Backup',
   backedUp: 'Everything is backed up',
   waiting: (n: string) => (n === '1' ? '1 change waiting to back up' : `${n} changes waiting to back up`),
@@ -23,7 +22,6 @@ export const membership = {
   trialEnds: (d: string) => `Free trial until ${d}`,
   renews: (d: string) => `Renews ${d}`,
   ends: (d: string) => `Pro until ${d}, then Free`,
-  upgrade: 'Get Pro',
   cancel: 'Cancel Pro',
   resume: 'Keep Pro',
   cancelled: 'Pro stays until the end of this period.',
@@ -80,8 +78,6 @@ export const settings = {
   saveChanges: 'Save changes',
   saved: 'Saved. Your targets change from tomorrow',
   savedOnly: 'Saved',
-  maintainOnly: 'Your plan keeps a maintenance target, from your answers at the start.',
-  paceLine: (kg: string) => `About ${kg} a week`,
 };
 
 export const profile = {

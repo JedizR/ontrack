@@ -1,104 +1,60 @@
-<!-- SCREENS.md section 13, Friend sheet: who they are, their training program while they show it (never a weight or a
-     target), and Remove friend behind a confirm step: undoing it needs their yes. -->
+<!-- A friend: the meals they shared and, while they show it, their program. Removing asks first: only their yes undoes it. -->
 <script lang="ts">
-  import { untrack } from 'svelte';
-  import { toast } from '$ui/toast.svelte';
   import Floating from '$ui/Floating.svelte';
   import Button from '$ui/Button.svelte';
+  import Facts from '$ui/Facts.svelte';
   import Row from '$ui/Row.svelte';
   import Skeleton from '$ui/Skeleton.svelte';
-  import * as t from '$words';
+  import { friendProgram, removeFriend } from '$data/actions';
+  import { shared } from '$data/friends.svelte';
+  import type { Friend, SharedMeal } from '$data/backend/types';
+  import { shortDate, localDayOf } from '$core/dates';
   import { num } from '$core/format';
-  import { friendProgram, removeFriend, type SocialError } from '$data/actions';
-  import { refreshFriends } from '$data/friends.svelte';
-  import type { Friend } from '$data/backend/types';
-  import type { Program } from '$core/records';
+  import * as t from '$words';
   import Avatar from './Avatar.svelte';
-  import Facts from '$ui/Facts.svelte';
+  import Photo from './Photo.svelte';
+  import { act } from './say';
 
-  let { friend = $bindable(null) }: { friend?: Friend | null } = $props();
+  let { friend = $bindable(), onopen }: { friend: Friend | null; onopen: (meals: SharedMeal[]) => void } = $props();
 
-  let mode = $state<'main' | 'remove'>('main');
-  let program = $state.raw<Program | null>(null);
-  let status = $state<'loading' | 'ready' | SocialError>('loading');
-  let busy = $state(false);
-
-  $effect(() => {
-    const f = friend;
-    if (f) untrack(() => { mode = 'main'; void load(f); });
-  });
-  async function load(f: Friend) {
-    status = 'loading';
-    const r = await friendProgram(f.id);
-    if (friend?.id !== f.id) return;
-    program = r.ok ? r.value : null;
-    status = r.ok ? 'ready' : r.error;
-  }
-
-  const sessions = $derived([...(program?.sessions ?? [])].sort((a, z) => a.weekday - z.weekday));
-  // "Upper A", "Strength", "60 min" as three facts; the name only when it is not the kind's own
-  const line = (s: Program['sessions'][number]) => [...(s.name === t.train.types[s.type] ? [] : [s.name]), t.train.types[s.type], t.after.minN(num(s.minutes))];
-
-  async function remove() {
-    const f = friend; // the sheet may close while the request runs
-    if (!f) return;
-    busy = true;
-    const r = await removeFriend(f.id);
-    busy = false;
-    if (!r.ok) return void toast(r.error === 'offline' ? t.social.actionOffline : t.social.actionFailed);
-    toast(t.social.removed(f.name));
-    if (friend?.id === f.id) friend = null;
-    await refreshFriends();
-  }
+  let removing = $state(false);
+  let tries = $state(0);
+  const program = $derived((void tries, friend && friendProgram(friend.id)));
+  $effect(() => { if (friend) removing = false; });
+  const meals = $derived(friend ? shared().filter((m) => m.owner === friend!.id) : []);
 </script>
 
-{#snippet confirm()}
-  <Button variant="danger" size="lg" full disabled={busy} onclick={remove} data-testid="friend-remove-confirm">{t.social.remove}</Button>
-{/snippet}
-
-<Floating
-  bind:open={() => friend !== null, (v) => { if (!v) friend = null; }}
-  title={friend ? (mode === 'main' ? friend.name : t.social.removeTitle(friend.name)) : ''}
-  step={mode}
-  layer="base"
-  testid="friend-sheet"
-  footer={mode === 'remove' ? confirm : undefined}
-  onback={mode === 'remove' && !busy ? () => (mode = 'main') : undefined}
-  backLabel={t.social.back}
->
+<Floating bind:open={() => !!friend, (v) => { if (!v) friend = null; }} full title={friend?.name ?? ''} testid="friend-card">
   {#if friend}
-    {#if mode === 'main'}
-      <div class="flex items-center gap-4">
-        <Avatar name={friend.name} path={friend.photo} size="lg" />
-        <p class="text-body text-ink-2 min-w-0 truncate">{t.social.handle(friend.handle)}</p>
-      </div>
-
-      <h3 class="text-eyebrow text-ink-2 mt-6">{t.social.program}</h3>
-      <div class="mt-1" data-testid="friend-program">
-        {#if status === 'loading'}
-          {#each [0, 1, 2] as i (i)}<div class="flex flex-col gap-2 py-3"><Skeleton class="h-5 w-28 rounded-xs" /><Skeleton class="h-4 w-44 rounded-xs" /></div>{/each}
-        {:else if status !== 'ready'}
-          <p class="text-body text-ink-2">{status === 'offline' ? t.social.programOffline : t.social.programFailed}</p>
-          {#if status !== 'offline'}<Button class="mt-3" onclick={() => friend && void load(friend)}>{t.social.retry}</Button>{/if}
-        {:else if !program}
-          <p class="text-body text-ink-2" data-testid="friend-program-hidden">{t.social.programHidden(friend.name)}</p>
-        {:else}
-          {#if program.name}<p class="text-body font-semibold">{program.name}</p>{/if}
-          <!-- its own box: the first row's hairline divides rows, not the name from them -->
-          <div>
-            {#each sessions as s (s.key)}
-              {#snippet caption()}<Facts facts={line(s)} />{/snippet}
-              <Row title={t.train.weekdays[s.weekday]} {caption} testid="friend-session" />
-            {:else}
-              <p class="text-body text-ink-2">{t.social.programEmpty}</p>
-            {/each}
-          </div>
-        {/if}
-      </div>
-
-      <Button variant="danger" size="sm" class="-ml-4 mt-6" onclick={() => (mode = 'remove')} data-testid="friend-remove">{t.social.remove}</Button>
-    {:else}
-      <p class="text-lead">{t.social.removeLine}</p>
-    {/if}
+    <div class="flex flex-col gap-8">
+      <div class="flex items-center gap-4"><Avatar name={friend.name} path={friend.photo} size="lg" /><p class="text-callout text-ink-2 min-w-0 truncate">{t.social.handle(friend.handle)}</p></div>
+      <section>
+        <h3 class="text-subhead">{t.social.photos}</h3>
+        <div class="mt-3 grid grid-cols-3 gap-2" data-testid="friend-photos">
+          {#each meals as m (m.mealId)}<button type="button" class="press" aria-label="{m.title || t.social.sharedMeal}, {shortDate(localDayOf(m.takenAt))}" onclick={() => onopen([m])}><Photo meal={m} class="aspect-square w-full rounded-md" /></button>
+          {:else}<p class="text-callout text-ink-2 col-span-3">{t.social.noPhotos}</p>{/each}
+        </div>
+      </section>
+      <section data-testid="friend-program">
+        <h3 class="text-subhead">{t.social.program}</h3>
+        {#await program}<Skeleton class="mt-3 h-5 w-28 rounded-xs" /><Skeleton class="mt-2 h-4 w-44 rounded-xs" />
+        {:then r}
+          {#if r?.ok && r.value}
+            {#if r.value.name}<p class="text-callout text-ink-2 mt-0.5">{r.value.name}</p>{/if}
+            {#each [...r.value.sessions].sort((a, b) => a.weekday - b.weekday) as s (s.key)}
+              <Row title={t.train.weekdays[s.weekday]} testid="friend-session">{#snippet caption()}<Facts facts={[s.name !== t.train.types[s.type] && s.name, t.train.types[s.type], t.after.minN(num(s.minutes))]} />{/snippet}</Row>
+            {:else}<p class="text-callout text-ink-2 mt-1">{t.social.programEmpty}</p>{/each}
+          {:else}
+            <p class="text-callout text-ink-2 mt-1">{r?.ok ? t.social.programHidden(friend.name) : r?.error === 'offline' ? t.social.programOffline : t.social.programFailed}</p>
+            {#if r && !r.ok && r.error !== 'offline'}<Button size="sm" class="mt-2" onclick={() => tries++}>{t.social.retry}</Button>{/if}
+          {/if}
+        {/await}
+      </section>
+      <Button variant="danger" onclick={() => (removing = true)} data-testid="friend-remove">{t.social.remove}</Button>
+    </div>
   {/if}
+</Floating>
+<Floating bind:open={() => !!friend && removing, (v) => (removing = v)} title={t.social.removeTitle(friend?.name ?? '')} testid="friend-remove-card">
+  <p class="text-body text-ink-2">{t.social.removeLine}</p>
+  <Button variant="danger" size="lg" full class="mt-4" onclick={() => { if (friend) void act(removeFriend(friend.id), t.social.removed(friend.name)); }} data-testid="friend-remove-confirm">{t.social.remove}</Button>
 </Floating>

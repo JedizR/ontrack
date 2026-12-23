@@ -21,7 +21,7 @@
   import { sync } from '$data/sync.svelte';
   import { reads } from '$data/reads.svelte';
   import { db } from '$data/store.svelte';
-  import { refreshFriends, waiting } from '$data/friends.svelte';
+  import { friends, refreshFriends, waiting } from '$data/friends.svelte';
   import { membership } from '$data/membership.svelte';
   import { dayTitleShort } from '$core/dates';
   import { checkinDueOn } from '$core/progress';
@@ -96,7 +96,10 @@
     return !!p && checkinDueOn(db.live('plan'), p.checkinWeekday, view.today) && !db.get('checkin', ids.checkin(view.today));
   });
   const social = $derived(db.ready && !!db.get('social', 'social'));
-  $effect(() => { if (social && session.user) void refreshFriends(); });
+  $effect(() => { if (social && session.user) { void refreshFriends(); void load('friends'); } });
+  // a friend's link opens the friends place, once, after whatever is up already
+  let shown = false;
+  $effect(() => { if (friends.invited && onboarded && !onboarding && session.user && !stack.open && !shown) { shown = true; cards.friends = true; } });
   // Today as it was left is what the next start paints first (snap.ts)
   $effect(() => { if (db.ready || session.ready || onboarding) void tick().then(swap); });
   $effect(() => { if (session.ready && !db.ready) forget(); });

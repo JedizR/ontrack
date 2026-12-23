@@ -187,7 +187,7 @@ test('a year of data starts at once, and taps answer in the next frames', async 
     }));
   };
   await start();
-  const runs = [];
+  const runs: { seen: number; ready: number }[] = [];
   for (let i = 0; i < 7; i++) { runs.push(await start()); await page.waitForTimeout(700); }
   const paint = await page.evaluate(() => performance.getEntriesByName('first-contentful-paint')[0]?.startTime);
   const mid = (k: 'seen' | 'ready') => Math.round(runs.map((r) => r[k]).sort((a, b) => a - b)[3]);

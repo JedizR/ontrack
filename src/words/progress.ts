@@ -56,8 +56,6 @@ export const progress = {
   maintenance: 'Measured maintenance',
   formula: (n: string, weeks: string) => `Last ${weeks} weeks. The formula said ${n}`,
   proteinTarget: 'Target',
-  /** PlanPage's empty goal weight */
-  boxSet: 'Set',
   sessions: 'Workouts done',
   weekPills: (done: string, planned: string) => `${done} of ${planned} this week`,
   trainDots: (done: string, planned: string) => `Workouts by day: ${done} of ${planned} training days done`,

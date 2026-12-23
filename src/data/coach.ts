@@ -4,6 +4,7 @@
 // an error), the answer is a template from the catalog, marked `source: 'template'` so "Written by AI" shows only on text
 // the model wrote. Answers are kept on the device by request, so the same facts cost nothing twice.
 import * as t from '$words';
+import { api } from './native';
 import { session } from './session.svelte';
 import { num } from '$core/format';
 import { programSchema, type Program } from '$core/records';
@@ -68,7 +69,7 @@ async function post(req: CoachRequest | ProgramRequest): Promise<CoachResponse |
   try {
     const token = await session.backend?.accessToken();
     if (!token) return { ok: false, error: 'unauthorized' };
-    const res = await fetch('/api/coach', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(req), signal: AbortSignal.timeout(req.kind === 'program' ? PROGRAM_WAIT_MS : WAIT_MS) });
+    const res = await api('/api/coach', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(req), signal: AbortSignal.timeout(req.kind === 'program' ? PROGRAM_WAIT_MS : WAIT_MS) });
     return (await res.json().catch(() => null)) as CoachResponse | null;
   } catch {
     return null;

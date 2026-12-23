@@ -1,5 +1,6 @@
 // R5 freemium: the plan this account is on, as the server keeps it (POST /api/billing), kept on the phone per account so
 // it shows at once and offline. Checkout leaves for Stripe and comes back to `/?checkout=<session>`, confirmed here.
+import { api } from './native';
 import { session } from './session.svelte';
 import { FREE, isPro, type Billing, type BillingRequest, type BillingResponse, type Interval } from '$core/plans';
 
@@ -30,7 +31,7 @@ class Membership {
     const token = await session.backend?.accessToken().catch(() => null);
     if (!user || !token || !navigator.onLine) return null;
     try {
-      const res = await fetch('/api/billing', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(req), signal: AbortSignal.timeout(20_000) });
+      const res = await api('/api/billing', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(req), signal: AbortSignal.timeout(20_000) });
       const body = (await res.json().catch(() => null)) as BillingResponse | null;
       if (body?.ok && session.user?.userId === user) {
         this.current = body.billing;

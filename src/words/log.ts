@@ -16,11 +16,8 @@ export const add = {
 };
 
 export const describe = {
-  title: 'Describe',
-  field: 'What did you eat?',
   hint: 'Two eggs, toast and a latte',
   hintThai: 'Pad kra pao, rice, fried egg',
-  analyse: 'Find the foods',
   speak: 'Speak',
   stop: 'Stop',
   /** R7: the clip, written down by the server in the languages said */
@@ -33,8 +30,6 @@ export const describe = {
 };
 
 export const review = {
-  title: 'Review',
-  photo: 'Your meal',
   looking: 'Looking at your meal',
   // U1c: the wait in words, one step every --d-step; the last stays until the answer comes
   steps: ['Finding each food', 'Estimating the grams', 'Looking up the food table'],
@@ -45,17 +40,7 @@ export const review = {
   fixing: 'Fixing',
   waiting: 'Waiting for a connection. It is read as soon as you are back.',
   typeIt: 'Type it',
-  oil: 'Cooked with oil?',
-  oilNone: 'None',
-  oilTsp: '1 tsp',
-  oilTbsp: '1 tbsp',
-  oilAdds: (kcal: string) => `Adds ${kcal} kcal of oil as its own item`,
-  saveMeal: 'Save meal',
-  add: (kcal: string) => `Add ${kcal} kcal`,
   retry: 'Try again',
-  byHand: 'Add by hand',
-  empty: 'Add each food with Add an item.',
-  notSaved: 'The meal could not be saved. Check the items and try again.',
   notFood: 'We could not find food in that photo.',
   notFoodText: 'We could not find food in that description. Name the foods, like rice with chicken curry.',
   limit: (n: string) => `You have used today's ${n} AI logs. Search and quick add still work.`,
@@ -65,7 +50,6 @@ export const review = {
   getPro: 'Get Pro',
   /** R5: the AI's other guesses for an item, one tap each */
   couldBe: (name: string) => `Not ${name}? It could be`,
-  offline: 'Logging by photo needs a connection.',
   offlineText: 'Describing a meal needs a connection.',
   busy: 'AI is busy right now. Try again in a few minutes, or add it by hand.',
   failed: 'Could not read the photo. Try again or add it by hand.',
@@ -75,8 +59,6 @@ export const review = {
 export const search = {
   title: 'Search',
   field: 'Search foods',
-  recent: 'Recent foods',
-  hint: (n: string) => `${n} common foods. Search works offline.`,
   none: 'No food matches that. Try a simpler word, or type the calories.',
   failed: 'The food list did not load. Check your connection and try again.',
   retry: 'Try again',
@@ -195,11 +177,8 @@ export const scan = {
 /** R1: a strength session logged set by set */
 /** R1: Saved meals */
 export const saved = {
-  title: 'Saved meals',
   items: (n: string) => `${n} ${n === '1' ? 'food' : 'foods'}`,
   deleted: (name: string) => `${name} removed`,
-  empty: 'Tap the bookmark on a meal to save it here.',
-  all: (n: string) => `All ${n} saved meals`,
 };
 
 export const history = {

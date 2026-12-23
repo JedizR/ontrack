@@ -1,29 +1,16 @@
-<!-- A shared meal's photo on the map or in its sheet (S1b): yours from the phone, a friend's from the server. A skeleton
-     while it loads; before it has uploaded, a lavender tile with a camera, and `coming` said under it. -->
+<!-- A shared meal's photo: yours from the phone, a friend's from the server. Before it has uploaded, a camera, and `coming` under it. -->
 <script lang="ts">
   import Camera from '@lucide/svelte/icons/camera';
   import Skeleton from '$ui/Skeleton.svelte';
+  import { me } from '$data/friends.svelte';
+  import type { SharedMeal } from '$data/backend/types';
   import { photoUrl } from './photos';
 
-  let { path = null, local = null, class: cls = '', alt = '', coming = '' }: { path?: string | null; local?: string | null; class?: string; alt?: string; coming?: string } = $props();
-
-  let url = $state<string | null | undefined>(undefined); // undefined while it loads
-  $effect(() => {
-    const from = { path, local };
-    let gone = false;
-    url = undefined;
-    void photoUrl(from).then((u) => { if (!gone) url = u; });
-    return () => { gone = true; };
-  });
+  let { meal, class: cls = '', alt = '', coming = '' }: { meal: SharedMeal; class?: string; alt?: string; coming?: string } = $props();
 </script>
 
-{#if url}
-  <img src={url} {alt} class="object-cover {cls}" data-testid="shared-photo" />
-{:else if url === null}
-  <span class="tile flex flex-col items-center justify-center gap-2 {cls}" data-testid="shared-photo-coming">
-    <Camera size={coming ? 32 : 20} strokeWidth={2} aria-hidden="true" />
-    {#if coming}<span class="text-callout">{coming}</span>{/if}
-  </span>
-{:else}
-  <Skeleton class="block {cls}" />
-{/if}
+{#await photoUrl(meal.owner === me() ? { local: meal.mealId } : { path: meal.photo })}<Skeleton class={cls} />
+{:then url}
+  {#if url}<img src={url} {alt} class="object-cover {cls}" data-testid="shared-photo" />
+  {:else}<span class="bg-track text-ink-2 grid place-content-center justify-items-center gap-2 {cls}" data-testid="shared-photo-coming"><Camera size={coming ? 28 : 20} strokeWidth={1.9} aria-hidden="true" />{#if coming}<span class="text-callout">{coming}</span>{/if}</span>{/if}
+{/await}

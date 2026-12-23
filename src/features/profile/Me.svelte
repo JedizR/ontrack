@@ -13,7 +13,7 @@
   import { toast } from '$ui/toast.svelte';
   import Avatar from '$features/friends/Avatar.svelte';
   import ProfileCard from '$features/friends/ProfileCard.svelte';
-  import PlanPage from './PlanPage.svelte';
+  import BodyPage from './BodyPage.svelte';
   import Science from './Science.svelte';
   import * as t from '$words';
   import { num } from '$core/format';
@@ -33,11 +33,11 @@
   import { friends, refreshFriends, waiting } from '$data/friends.svelte';
   import { deleteAccount, exportAll, exportMeals, saveSettings, signOut, syncNow } from '$data/actions';
 
-  type Step = 'main' | 'profile' | 'goal' | 'checkin' | 'science' | 'delete';
+  type Step = 'main' | 'profile' | 'checkin' | 'science' | 'delete';
   const open = $derived(cards.me || cards.account);
   let step = $state<Step>('main');
   let busy = $state(false), unsent = $state(false), typed = $state(''), error = $state('');
-  let page = $state<PlanPage | null>(null);
+  let page = $state<BodyPage | null>(null);
   let left = 0; // where the main list was scrolled, to come back to
 
   const social = $derived(db.get('social', 'social'));
@@ -62,7 +62,7 @@
   // the friends list is the server's: ask when the page opens
   $effect(() => { if (open && social) untrack(() => void refreshFriends()); });
 
-  const TITLES: Record<Step, string> = { main: t.profile.title, profile: t.settings.profile, goal: t.settings.goal, checkin: t.settings.checkinDay, science: t.science.title, delete: t.account.delete };
+  const TITLES: Record<Step, string> = { main: t.profile.title, profile: t.settings.profile, checkin: t.settings.checkinDay, science: t.science.title, delete: t.account.delete };
   let scroller: Element | null = null;
   function go(s: Step) {
     if (step === 'main') left = scroller?.scrollTop ?? 0;
@@ -114,7 +114,7 @@
 
 {#snippet you()}
   {#if profile}
-    <Row title={t.settings.goal} caption={pace} value={plan ? t.goal[plan.goal] : ''} onclick={() => go('goal')} chevron testid="set-goal-open" />
+    <Row title={t.settings.goal} caption={pace} value={plan ? t.goal[plan.goal] : ''} onclick={() => { cards.goal = true; }} chevron testid="set-goal-open" />
     {#if targets}
       <Row title={t.settings.target} caption={targets.every === undefined ? t.plan.onRest(num(targets.rest)) : undefined} value={num(targets.every ?? targets.training)} unit={t.after.kcal} onclick={() => (cards.how = true)} chevron testid="set-how" />
     {/if}
@@ -180,13 +180,13 @@
   full
   {step}
   testid="me-sheet"
-  footer={step === 'delete' || step === 'profile' || step === 'goal' ? footer : undefined}
+  footer={step === 'delete' || step === 'profile' ? footer : undefined}
   onback={step !== 'main' && !busy ? () => go('main') : undefined}
   backLabel={t.account.back}
 >
   <div {@attach place}>
-    {#if step === 'profile' || step === 'goal'}
-      <PlanPage bind:this={page} mode={step} done={() => go('main')} />
+    {#if step === 'profile'}
+      <BodyPage bind:this={page} done={() => go('main')} />
     {:else if step === 'checkin' && profile}
       <p class="text-callout text-ink-2 mb-4">{t.settings.checkinDayLine}</p>
       <div class="flex flex-wrap gap-2" role="group" aria-label={t.settings.checkinDay} data-testid="set-checkin-day">

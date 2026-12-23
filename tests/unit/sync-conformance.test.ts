@@ -406,6 +406,29 @@ describe.each(harnesses)('sync conformance: $name', (h) => {
     expect(await a.b.social.friends()).toEqual([]);
   }, SLOW);
 
+  test('the board (0008): a friend sees your days only while they show theirs, and nobody writes them for you', async () => {
+    const a = await member('wa'), z = await member('wb');
+    if ((await a.b.social.weeks()) === null) return; // this database does not have 0008 yet
+    await a.b.social.showWeek(['2026-11-08', '2026-11-11']);
+    await z.b.social.showWeek(['2026-11-09']);
+    expect(await z.b.social.weeks()).toEqual({ [z.id]: ['2026-11-09'] }); // strangers
+    await befriend(z, a);
+    expect(await z.b.social.weeks()).toEqual({ [z.id]: ['2026-11-09'], [a.id]: ['2026-11-08', '2026-11-11'] });
+    await a.b.social.showWeek(['2026-11-08']);
+    expect((await z.b.social.weeks())![a.id]).toEqual(['2026-11-08']);
+    if (h.raw) {
+      const sb = h.raw(z.b);
+      expect((await sb.from('shared_weeks').upsert({ owner: a.id, days: [] })).error).not.toBeNull();
+      expect((await sb.from('shared_weeks').delete().eq('owner', a.id).select()).data ?? []).toEqual([]);
+    }
+    await z.b.social.showWeek(null);
+    expect(await z.b.social.weeks()).toEqual({});
+    expect((await a.b.social.weeks())!).toEqual({ [a.id]: ['2026-11-08'] });
+    await z.b.social.showWeek([]);
+    await z.b.social.remove(a.id);
+    expect(await z.b.social.weeks()).toEqual({ [z.id]: [] });
+  }, SLOW);
+
   test('social: handles are unique, a request goes one way, only the one asked accepts, either side removes, and changes publish', async () => {
     const a = await member('xa');
     const zb = await signIn('xb');

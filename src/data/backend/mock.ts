@@ -99,6 +99,8 @@ export function createMockBackend(opts: { base?: string; fetch?: typeof fetch; s
       sharedIn: async (box) => (await ask<{ meals: SharedMeal[] }>('shared', box)).meals,
       photo: async (path) => (await call(`/social/photo/${encodeURIComponent(path)}`))?.blob() ?? null,
       program: async (id) => (await ask<{ program: Program | null }>('program', { id })).program,
+      weeks: async () => (await ask<{ weeks: Record<string, string[]> | null }>('weeks')).weeks,
+      showWeek: async (days) => void (await ask('showWeek', { days })),
     },
     products: {
       get: async (code) => (await ask<{ product: unknown }>('barcode', { code })).product ?? null,

@@ -4,6 +4,7 @@
 import * as t from '$words';
 import { db } from './store.svelte';
 import { sync } from './sync.svelte';
+import { api } from './native';
 import { session } from './session.svelte';
 import { prefs } from './prefs.svelte';
 import { BackendError } from './backend';
@@ -334,7 +335,7 @@ async function analyze<R extends { ok: true }>(req: AnalyzeRequest): Promise<R |
   const token = await session.backend?.accessToken();
   if (!token) return { ok: false, error: 'unauthorized' };
   try {
-    const res = await fetch('/api/analyze', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(req), signal: AbortSignal.timeout(ANALYZE_WAIT_MS) });
+    const res = await api('/api/analyze', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(req), signal: AbortSignal.timeout(ANALYZE_WAIT_MS) });
     const body = (await res.json().catch(() => null)) as R | Failed | null;
     // a platform error page (a gateway timeout, a body too large) is not JSON
     return body && typeof body.ok === 'boolean' ? body : { ok: false, error: res.status === 504 ? 'timeout' : res.status === 413 ? 'too_large' : 'provider_error' };
@@ -403,8 +404,12 @@ export const handleFree = (typed: string) => online((b) => b.social.handleFree(h
 /** People by the start of their handle; nothing for an empty search. */
 export const findPeople = (typed: string) => (handleOf(typed) ? online((b) => b.social.search(handleOf(typed))) : Promise.resolve({ ok: true as const, value: [] }));
 export const listFriends = () => online((b) => b.social.friends());
-/** Asks them, or accepts when they asked you first. */
-export const requestFriend = (userId: string) => online((b) => b.social.request(userId));
+/** Asks them, or accepts when they asked you first. The server only knows people with a profile, so a new one goes first:
+ * twice, since a round already running may have started before it was saved. */
+export async function requestFriend(userId: string) {
+  for (let i = 0; i < 2 && db.pending; i++) await sync.run();
+  return online((b) => b.social.request(userId));
+}
 export const acceptFriend = (userId: string) => online((b) => b.social.accept(userId));
 /** Ends a friendship, or withdraws your request: either side can, and it is gone for both at once. */
 export const removeFriend = (userId: string) => online((b) => b.social.remove(userId));
@@ -414,6 +419,10 @@ export const friendProgram = (userId: string) => online((b) => b.social.program(
 /** Shared meals inside a map box (the map's bounds as they come), yours and your friends', newest first: the pins to
  * group with `clusterPins`. */
 export const mapMeals = (box: Box) => online((b) => b.social.sharedIn(wrapBox(box)));
+/** The board (0008): which days of this week you and the friends who show theirs logged. Dates only, and only while yours
+ * are there too. null: this server has no board yet. */
+export const friendWeeks = () => online((b) => b.social.weeks());
+export const showWeek = (days: string[] | null) => online((b) => b.social.showWeek(days));
 /** Sends what is waiting now rather than after the usual pause: a new profile must reach the server before a request. */
 export const syncNow = () => sync.run();
 /** A shared meal's or a profile's photo, fetched each time: a friend's photo is never kept on this phone. */
@@ -487,7 +496,7 @@ export async function deleteAccount(): Promise<Result> {
   if (!token || !session.backend) return 'auth';
   // nothing may reach the account while it is being deleted
   sync.stop();
-  const res = await fetch('/api/account', { method: 'DELETE', headers: { authorization: `Bearer ${token}` } }).catch(() => null);
+  const res = await api('/api/account', { method: 'DELETE', headers: { authorization: `Bearer ${token}` } }).catch(() => null);
   if (!res?.ok) {
     sync.start(session.backend);
     return !res ? 'network' : res.status === 401 ? 'auth' : 'server';

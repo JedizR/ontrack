@@ -13,11 +13,6 @@ export const shell = {
   signIn: 'Sign in',
 };
 
-export const empty = {
-  today: 'Your meals and targets for the day will show here.',
-  train: 'Your weekly program will show here.',
-};
-
 export const update = {
   ready: 'A new version is ready',
   action: 'Update',
@@ -25,36 +20,15 @@ export const update = {
 
 /** Captions that continue the number above or before them ("620" then "to go"), so they start in lower case. */
 export const after = {
-  glanceDays: (n: string) => `of ${n} days`,
-  glanceKcal: 'kcal a day',
   ofKcal: (n: string) => `of ${n} kcal`,
   ofGrams: (n: string) => `of ${n} g`,
   toGo: 'to go',
-  /** R2: the hero leads with what is left (Cal AI); captions that continue the number */
-  kcalToGo: 'kcal to go',
-  kcalLeft: 'kcal left',
-  kcalOver: 'kcal over',
-  /** R2: Progress's boxes, under their figure */
-  kcalADay: 'kcal a day',
-  kcalInAvg: 'kcal eaten a day, average',
-  lastWeigh: 'last weigh-in',
   kmh: 'km/h',
-  kcalOutAvg: 'burned a day',
-  gAvg: 'g a day, average',
-  target: 'target',
-  sessionsOf: (n: string) => `of ${n} planned sessions`,
-  lifted: 'lifted',
   aWeek: 'a week',
-  /** R5: after a price */
-  sessions: 'sessions',
   aMonth: 'a month',
   aYear: 'a year',
-  forever: 'forever',
   minAWeek: 'min a week',
-  daysOf: (n: string, of: string) => `${n} of ${of}`,
-  perDay: 'a day',
   gADay: 'g a day',
-  ofPlannedShort: (n: string) => `of ${n} done`,
   left: 'left',
   over: 'over',
   kcal: 'kcal',
@@ -77,19 +51,8 @@ export const after = {
   percent: '%',
   kcalTraining: 'kcal on training days',
   kcalDay: 'kcal a day',
-  sessionsWeek: (n: string) => (n === '1' ? 'session a week' : 'sessions a week'),
-  minutesWeek: 'minutes a week',
-  proteinDay: 'g protein a day',
-  trend: 'trend',
-  percentWeek: 'percent a week',
-  kcalWeekAvg: 'kcal a day, weekly average',
   measured: 'kcal a day, measured',
-  formula: 'kcal a day, formula',
   ofPlanned: (n: string) => `of ${n} planned ${n === '1' ? 'session' : 'sessions'} done`,
-  /** R3: Progress's captions that continue a number */
-  days: 'days',
-  onTrack: 'on track',
-  weighIns: 'weigh-ins',
 };
 
 /** R7: every meal ever logged, newest first, each added again in one tap */
@@ -230,10 +193,6 @@ export const stepper = {
 export const loading = 'Loading';
 
 export const prefs = {
-  /** the app's style: R3's cards on a tray with glass (Tray, the default) or flat boxes (Bento) */
-  look: 'Style',
-  looks: { tray: 'Tray', bento: 'Bento' },
-  lookLines: { tray: 'Cards on a tray, with glass', bento: 'Flat boxes, no glass' },
   theme: 'Theme',
   textSize: 'Text size',
   system: 'System',

@@ -1,8 +1,11 @@
 import './app.css';
 import { mount } from 'svelte';
 import App from './App.svelte';
+import { start } from '$data/native';
+import { cards } from '$ui/cards.svelte';
 
 mount(App, { target: document.getElementById('app')! });
+if (__NATIVE__) start(() => { cards.add = true; });
 
 // the end to end tests put data in through the app's own actions
 if (import.meta.env.DEV) {

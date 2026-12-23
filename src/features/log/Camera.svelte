@@ -42,9 +42,9 @@
     if (prefs.tab !== 0) prefs.tab = 0;
     void reads.photo(file, view.date, stampOn(view.date), id);
     await tick();
-    const row = () => document.querySelector<HTMLElement>(`[data-pic="${id}"]`);
+    const row = () => [...document.querySelectorAll<HTMLElement>(`[data-pic="${id}"]`)].at(-1);
     const at = row()?.getBoundingClientRect();
-    if (at) scrollTo({ top: scrollY + at.top - innerHeight / 2 });
+    if (at && !cards.friends) scrollTo({ top: scrollY + at.top - innerHeight / 2 });
     cards.add = false;
     if (from) void fly(reads.pics[id], from, row);
   }
