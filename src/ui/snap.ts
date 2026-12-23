@@ -21,5 +21,6 @@ export function swap() {
   const app = document.getElementById('app')!;
   app.style.display = '';
   snap.remove();
-  if (snap.dataset.tap) app.querySelector<HTMLElement>(`[data-testid="${snap.dataset.tap}"]`)?.click();
+  const hit = snap.dataset.tap ? app.querySelectorAll<HTMLElement>(`[data-testid="${snap.dataset.tap}"]`) : [];
+  if (hit.length === 1) hit[0].click(); // one of a list: there is no telling which was meant
 }

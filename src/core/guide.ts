@@ -20,6 +20,8 @@ export type Guide = {
   weigh: { done: boolean; tomorrow: boolean };
   train: { done: boolean; step: TrainStep };
   done: number;
+  /** the step to say: the first one left that can be done today, else the first one left */
+  next: 'meal' | 'weigh' | 'tomorrow' | 'train';
   /** all three done */
   complete: boolean;
   /** all three done, the last of them dated today: the guide's one finished day (Today also keeps it for a last step
@@ -68,5 +70,6 @@ export function firstWeek(g: GuideInput): Guide | null {
   // the first day the check-in is due; a plan stands 14 days and the weekday follows, so it lands within weeks
   let checkin = g.today;
   for (let i = 0; i < 60 && !g.dueOn(checkin); i++) checkin = addDays(checkin, 1);
-  return { meal: !!mealOn, weigh: { done: !!weighOn, tomorrow: age === 0 }, train: { done: !!doneOn, step }, done, complete, finished, checkin };
+  const next = !mealOn ? 'meal' : !weighOn && age > 0 ? 'weigh' : !doneOn && (weighOn || step.kind === 'today') ? 'train' : 'tomorrow';
+  return { next, meal: !!mealOn, weigh: { done: !!weighOn, tomorrow: age === 0 }, train: { done: !!doneOn, step }, done, complete, finished, checkin };
 }

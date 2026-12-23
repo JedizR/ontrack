@@ -112,7 +112,7 @@
   const icon = 'press active:bg-surface-2 grid size-11 flex-none place-items-center rounded-full';
 </script>
 
-<svelte:window onkeydown={(e) => { if (e.key === 'Escape' && open && above === 0 && !e.defaultPrevented && !('CloseWatcher' in window)) close(); }} />
+<svelte:window onkeydown={(e) => { if (e.key === 'Escape' && open && above === 0 && !e.defaultPrevented && !('CloseWatcher' in window)) { e.preventDefault(); close(); } }} />
 
 {#if open}
   <div class="host" class:full {@attach float} inert={above > 0} data-testid={testid ? `${testid}-host` : undefined}>
@@ -160,6 +160,7 @@
 {/if}
 
 <style>
+  :global(html:has(#float > *)) { overflow: hidden; }   /* the page behind stays where it is */
   .host { position: fixed; inset: 0; z-index: 50; }
   .card {
     position: absolute;

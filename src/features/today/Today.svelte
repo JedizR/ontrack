@@ -105,7 +105,7 @@
   const gap = $derived(day ? day.target - day.eaten.kcal : 0);
   const easyDueNow = $derived(remind.easy && !!day && easyDue({ goal: day.plan.goal, time: view.time, eaten: day.eaten.kcal, target: day.target, closed }));
   const proteinLeft = $derived(day ? Math.round(proteinBand(day.macros.proteinG)[0] - day.eaten.protein) : 0);
-  const proteinDue = $derived(!!day && !closed && logged.length > 0 && view.time >= '12:00' && proteinLeft >= 15 && gap >= 150);
+  const proteinDue = $derived(!!day && !view.past && !closed && logged.length > 0 && view.time >= '12:00' && proteinLeft >= 15 && gap >= 150);
   const weights = $derived(db.live('weight').map((r) => r.data));
   const guide = $derived.by(() => {
     if (prefs.guideHidden || !profile || !plans.length || !allMeals.length) return null; // the first photo comes before the guide
@@ -121,7 +121,7 @@
   let answer = $state<CoachAnswer | null>(null);
   let asked = '';
   $effect(() => {
-    if (!proteinDue || !foods) return void (answer = null);
+    if (!proteinDue || !foods) { asked = ''; answer = null; return; }
     const kcalLeft = Math.round(gap), recent = recentFoods(allMeals.map((r) => r.data), 40), times = new Map<string, number>();
     for (const m of allMeals) for (const it of m.data.items) if (it.foodId) times.set(it.foodId, (times.get(it.foodId) ?? 0) + 1);
     const candidates = gapCandidates({ foods, recent, kcalLeft }).sort((a, b) => (times.get(b.id) ?? 0) - (times.get(a.id) ?? 0));
@@ -158,7 +158,7 @@
     if (bySupplement(m)) cards.supplement = { id: m.items[0].supplementId!, meal: id };
     else cards.meal = id;
   }
-  const remove = (e: Entry) => { if (e.meal) undoToast(e.meal.method === 'supplement' ? t.supplement.deleted(titleOf(e.meal)) : t.toast.mealDeleted, deleteMeal(e.id)); else reads.drop(e.id); };
+  const remove = (e: Entry) => undoToast(e.meal?.method === 'supplement' ? t.supplement.deleted(titleOf(e.meal)) : t.toast.mealDeleted, e.meal ? deleteMeal(e.id) : reads.drop(e.id));
   const mark = (s: Session, done: boolean) => (done ? clearSessionLog(view.date, s.key) : logSession({ date: view.date, sessionKey: s.key, status: 'done' }));
   const factsOf = (s: Session, status?: string) => status === 'skipped' ? [t.today.skippedLine] : [sessionTitle(s) !== t.train.types[s.type] && t.train.types[s.type], t.after.minN(num(s.minutes)), t.today.burn(num(Math.round(sessionKcal(s, day!.plan.weightKg))))];
   const weighed = $derived(weights.find((w) => w.date === view.date));
@@ -234,7 +234,7 @@
               {:else if say === 'protein'}{@render suggestions(t.today.gapTitle(num(proteinLeft)), t.today.gapLine)}
               {:else if guide}
                 <div class="flex items-start gap-2">
-                  <BoxHead class="min-w-0 flex-1" title={guide.finished ? t.guide.doneTitle : t.guide.count(num(guide.done))} line={(guide.finished ? t.guide.doneLine : t.guide.line)(dayTitle(guide.checkin).replace(/ (\d)/, ' $1'))} />
+                  <BoxHead class="min-w-0 flex-1" title={guide.finished ? t.guide.doneTitle : t.guide.count(num(guide.done))} line={(guide.finished ? t.guide.doneLine : t.guide.next[guide.next])(dayTitle(guide.checkin).replace(/ (\d)/, ' $1'))} />
                   <button type="button" class="press text-ink-3 -mt-2.5 -mr-2.5 grid size-11 flex-none place-items-center rounded-full" aria-label={t.guide.hide} onclick={() => { prefs.guideHidden = true; undoToast(t.guide.hidden, () => (prefs.guideHidden = false)); }} data-testid="guide-hide"><X size={18} strokeWidth={2} /></button>
                 </div>
               {/if}

@@ -475,15 +475,7 @@ export async function signOut(force = false): Promise<'ok' | 'unsent'> {
     await db.wipe();
   } finally {
     // the session is gone either way; a fresh start shows the signed out app
-    prefs.lastUser = null;
-    prefs.lastEmail = null;
-    // the account's first days and its dismissed suggestion are not the next account's
-    prefs.paywallDue = false;
-    prefs.suggestOff = false;
-    prefs.liftAsked = false;
-    prefs.guideHidden = false;
-    // the next account answers the location notice for itself
-    prefs.locationOk = false;
+    prefs.forget();
     location.reload();
   }
   return 'ok';

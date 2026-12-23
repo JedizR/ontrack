@@ -76,7 +76,12 @@ export const session = {
 /** R6, the first-week guide on Today: three steps in the plan's first 7 days, the first check-in as their payoff */
 export const guide = {
   count: (n: string) => (n === '0' ? 'Your first week' : `First week, ${n} of 3 done`),
-  line: (date: string) => `Log a meal, weigh in and tick a workout. On ${date} Ontrack tunes your target to you.`,
+  next: {
+    meal: (date: string) => `Next, log a meal. On ${date} Ontrack tunes your target to you.`,
+    weigh: (date: string) => `Next, weigh in. On ${date} Ontrack tunes your target to you.`,
+    tomorrow: (date: string) => `Tomorrow morning, weigh in. On ${date} Ontrack tunes your target to you.`,
+    train: (date: string) => `Next, tick a workout. On ${date} Ontrack tunes your target to you.`,
+  },
   doneTitle: "You're all set",
   doneLine: (date: string) => `Keep logging. Your first check-in is ${date}.`,
   hide: 'Hide the guide',

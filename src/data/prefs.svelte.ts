@@ -10,13 +10,13 @@ export const FONT_SCALE = { m: 1, l: 1.15, xl: 1.3 } as const;
 // index.html reads the same key and fields before first paint
 export const PREFS_KEY = 'ot-ui';
 
-/** F23: which reminder cards Today shows, and from what time the nothing logged card does. `lunch`: the iPhone app's one
+/** F23: which reminder cards Today shows. `lunch`: the iPhone app's one
  *  notification, set by `lunch()` in native.ts */
-export type Remind = { meal: boolean; mealAt: string; checkin: boolean; easy: boolean; lunch: boolean };
+export type Remind = { checkin: boolean; easy: boolean; lunch: boolean };
 interface Saved { theme: Theme; fontSize: FontSize; tab: Tab; lastUser: string | null; lastEmail: string | null; draft: Draft | null; paywallDue: boolean; suggestOff: boolean; badges: ('photo' | number)[] | null; locationOk: boolean; remind: Remind; thai: boolean | null; liftAsked: boolean; guideHidden: boolean }
 const DEFAULTS: Saved = {
   theme: 'system', fontSize: 'system', tab: 0, lastUser: null, lastEmail: null, draft: null, paywallDue: false, suggestOff: false, badges: null, locationOk: false,
-  remind: { meal: true, mealAt: '13:00', checkin: true, easy: true, lunch: false }, thai: null, liftAsked: false, guideHidden: false,
+  remind: { checkin: true, easy: true, lunch: false }, thai: null, liftAsked: false, guideHidden: false,
 };
 const load = (): Saved => {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') }; }
@@ -53,18 +53,25 @@ class Prefs {
   /** the one sentence about location was shown before the first location prompt */
   get locationOk() { return this.#s.locationOk; }
   set locationOk(v: boolean) { this.#s.locationOk = v; this.#save(); }
-  /** the reminder cards (F23): set one field at a time, `prefs.remind = { ...prefs.remind, meal: false }` */
+  /** the reminder cards (F23): set one field at a time, `prefs.remind = { ...prefs.remind, easy: false }` */
   get remind(): Remind { return { ...DEFAULTS.remind, ...this.#s.remind }; }
   set remind(v: Remind) { this.#s.remind = v; this.#save(); }
   /** Thai dishes first in search: null follows the phone's languages */
   get thai() { return this.#s.thai; }
   set thai(v: boolean | null) { this.#s.thai = v; this.#save(); }
-  /** Train asked the lifting experience in context, once per phone and account */
   /** the first-week guide hidden on this phone, for this account (cleared on sign out) */
   get guideHidden() { return this.#s.guideHidden; }
   set guideHidden(v: boolean) { this.#s.guideHidden = v; this.#save(); }
+  /** Train asked the lifting experience in context, once per phone and account */
   get liftAsked() { return this.#s.liftAsked; }
   set liftAsked(v: boolean) { this.#s.liftAsked = v; this.#save(); }
+  /** The account's own answers leave with it: the next one on this phone starts clean. The look, the text size and the reminders stay. */
+  forget() {
+    const { lastUser, lastEmail, paywallDue, suggestOff, liftAsked, guideHidden, badges, locationOk } = DEFAULTS;
+    Object.assign(this.#s, { lastUser, lastEmail, paywallDue, suggestOff, liftAsked, guideHidden, badges, locationOk });
+    this.#save();
+    try { localStorage.removeItem('ot-snap'); } catch { /* private mode */ } // their Today, painted at the next start (src/ui/snap.ts)
+  }
   #save() { try { localStorage.setItem(PREFS_KEY, JSON.stringify($state.snapshot(this.#s))); } catch { /* private mode */ } }
 }
 

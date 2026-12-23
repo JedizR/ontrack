@@ -4,8 +4,9 @@ import type { MealItem, Supplement } from '$core/records';
 export const cards = $state({
   /** the camera, where the plus lands */
   add: false,
-  /** say or type a meal, find a food, or type a number; `pick` hands one food back to an open meal instead of logging it */
-  write: null as { listen?: boolean; pick?: (item: MealItem) => void } | null,
+  /** say or type a meal, find a food, or type a number; `pick` hands one food back to an open meal instead of logging it,
+   *  `over` is the plate that could not be read and that these words stand in for */
+  write: null as { listen?: boolean; over?: string; pick?: (item: MealItem) => void } | null,
   /** every meal so far, and the saved ones: one tap logs again */
   again: false,
   /** a barcode just read, or a label just photographed */
@@ -32,6 +33,9 @@ export const cards = $state({
   friends: false,
   paywall: null as { from: 'onboarding' | 'limit' | 'ask' | 'adjust' | 'settings' | 'welcome' } | null,
 });
+
+/** Every card away: what one of them needed could not be fetched, and a second tap has to work. */
+export const noCards = () => { for (const k of Object.keys(cards) as (keyof typeof cards)[]) Object.assign(cards, { [k]: typeof cards[k] === 'boolean' ? false : null }); };
 
 /** The cards the logging flow owns, loaded together. */
 export const logOpen = () => cards.add || cards.again || cards.how || !!(cards.write || cards.product || cards.supplement || cards.meal || cards.activity || cards.session);

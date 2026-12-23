@@ -8,7 +8,7 @@ const look: Look = async ({ page, shot }) => {
   await page.waitForTimeout(1200);
   await shot('me');
   const card = page.getByTestId('me-sheet');
-  await card.getByTestId('set-remind-meal').scrollIntoViewIfNeeded();
+  await card.getByTestId('set-remind-checkin').scrollIntoViewIfNeeded();
   await shot('reminders');
   await card.getByTestId('set-text-size').scrollIntoViewIfNeeded();
   await shot('look');

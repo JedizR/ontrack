@@ -12,7 +12,7 @@
       {@const now = toasts.now}
       <div class="bg-ink text-canvas shadow-float pointer-events-auto flex min-h-12 max-w-full items-center rounded-full pl-5 {now.action ? 'pr-1.5' : 'pr-5'}" style="grid-area: 1/1" in:fly={{ y: -24, duration: dur('--d-move'), easing: spring }} out:fly={{ y: -16, duration: dur('--d-leave') }} data-testid="toast">
         <p class="text-callout min-w-0 truncate font-medium">{now.text}</p>
-        {#if now.action}<button type="button" class="press text-callout ml-3 min-h-9 flex-none rounded-full bg-[color-mix(in_srgb,var(--canvas)_18%,transparent)] px-4 font-medium" onclick={() => { now.action?.onClick(); dismiss(now.id); }} data-testid="toast-action">{now.action.label}</button>{/if}
+        {#if now.action}<button type="button" class="press reach text-callout ml-3 min-h-9 flex-none rounded-full bg-[color-mix(in_srgb,var(--canvas)_18%,transparent)] px-4 font-medium" onclick={() => { now.action?.onClick(); dismiss(now.id); }} data-testid="toast-action">{now.action.label}</button>{/if}
       </div>
     {/if}
   {/key}

@@ -30,12 +30,11 @@ test('who you are, and every setting saves on the tap', { tag: '@smoke' }, async
   await s.getByText('In search results').click(); // the whole row is the switch
   await expect(s.getByRole('switch', { name: 'Thai dishes first' })).toHaveAttribute('aria-checked', 'true');
   await s.getByRole('switch', { name: 'Evening easy adds' }).click();
-  await s.getByTestId('set-remind-at').fill('15:00');
   await s.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Dark' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await s.getByRole('button', { name: 'Large', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-fs', 'l');
-  expect(await prefs(page)).toMatchObject({ thai: true, remind: { easy: false, mealAt: '15:00' } });
+  expect(await prefs(page)).toMatchObject({ thai: true, remind: { easy: false } });
 
   await s.getByTestId('set-checkin').click();
   await s.getByRole('button', { name: 'Thursday' }).click();

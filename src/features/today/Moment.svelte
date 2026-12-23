@@ -7,6 +7,7 @@
   import { stack } from '$ui/stage.svelte';
   import { prefs } from '$data/prefs.svelte';
   import { db } from '$data/store.svelte';
+  import { sync } from '$data/sync.svelte';
   import { badges } from '$core/badges';
   import { num } from '$core/format';
   import * as t from '$words';
@@ -17,7 +18,8 @@
   $effect(() => {
     if (!db.ready) return;
     const seen = prefs.badges, now = got.map((b) => b.id);
-    if (seen === null) { prefs.badges = now; return; } // an account from before badges: they are simply there
+    // the first look, once this phone holds the account's meals: what it earned before is simply there
+    if (seen === null) { if (sync.pulledNow) prefs.badges = now; return; }
     const fresh = now.filter((b) => !seen.includes(b));
     if (!fresh.length || stack.open) return;
     clearTimeout(timer);

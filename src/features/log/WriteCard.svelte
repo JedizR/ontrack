@@ -69,6 +69,7 @@
     haptic();
     const id = saveMeal({ date: view.date, at: stampOn(view.date), title, method, items });
     reads.fresh = id;
+    if (cards.write?.over) reads.drop(cards.write.over);
     close();
     undoToast(t.add.logged(title), () => { deleteMeal(id); });
   }
@@ -86,7 +87,7 @@
     if (!typed) return;
     haptic();
     if (prefs.tab !== 0) prefs.tab = 0;
-    void reads.text(typed, view.date, stampOn(view.date));
+    void reads.text(typed, view.date, stampOn(view.date), cards.write?.over);
     close();
     scrollTo({ top: 0, behavior: 'smooth' });
   }

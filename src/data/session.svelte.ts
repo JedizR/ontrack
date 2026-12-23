@@ -52,6 +52,7 @@ class Session {
         return;
       }
       await db.wipe(); // all backed up: the last account's data leaves the phone
+      prefs.forget();
     }
     this.wrongAccount = false;
     const same = this.user?.userId === u.userId;

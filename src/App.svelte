@@ -10,7 +10,7 @@
   import Header from '$ui/Header.svelte';
   import Dock from '$ui/Dock.svelte';
   import Toasts from '$ui/Toasts.svelte';
-  import { cards, logOpen } from '$ui/cards.svelte';
+  import { cards, logOpen, noCards } from '$ui/cards.svelte';
   import { stack } from '$ui/stage.svelte';
   import { trackKeyboard } from '$ui/keyboard';
   import { view } from '$ui/view.svelte';
@@ -46,10 +46,14 @@
   };
 
   let loaded = $state.raw<Partial<Record<Part, Component>>>({});
-  async function load(part: Part) {
-    if (loaded[part]) return;
-    try { const m = (await PARTS[part]()) as { default: Component }; loaded = { ...loaded, [part]: m.default }; }
-    catch (e) { console.error(`${part} did not load`, e); if (part === 'friends') { cards.friends = false; toast(t.social.mapOffline); } }
+  async function load(part: Part, ahead = false) {
+    if (loaded[part]) return true;
+    try { const m = (await PARTS[part]()) as { default: Component }; loaded = { ...loaded, [part]: m.default }; return true; }
+    catch (e) {
+      console.error(`${part} did not load`, e);
+      if (!ahead) { noCards(); picker.finish(null); toast(t.toast.notLoaded); }
+      return false;
+    }
   }
   $effect(() => { if (prefs.tab) void load(prefs.tab === 1 ? 'train' : 'progress'); });
   $effect(() => { if (logOpen()) void load('log'); });
@@ -96,7 +100,7 @@
     return !!p && checkinDueOn(db.live('plan'), p.checkinWeekday, view.today) && !db.get('checkin', ids.checkin(view.today));
   });
   const social = $derived(db.ready && !!db.get('social', 'social'));
-  $effect(() => { if (social && session.user) { void refreshFriends(); void load('friends'); } });
+  $effect(() => { if (social && session.user) { void refreshFriends(); void load('friends', true); } });
   // a friend's link opens the friends place, once, after whatever is up already
   let shown = false;
   $effect(() => { if (friends.invited && onboarded && !onboarding && session.user && !stack.open && !shown) { shown = true; cards.friends = true; } });
@@ -104,7 +108,7 @@
   $effect(() => { if (db.ready || session.ready || onboarding) void tick().then(swap); });
   $effect(() => { if (session.ready && !db.ready) forget(); });
   // plates that were waiting when the app last closed
-  $effect(() => { if (session.ready && db.ready) void reads.resume(); });
+  $effect(() => { if (session.ready && db.ready) { void reads.resume(); return () => reads.clear(); } });
 
   // a place stays once opened, so coming back is instant; the others wait out of layout and out of reach
   const seen = $state([false, false, false]);
@@ -112,7 +116,7 @@
   const panes: HTMLElement[] = $state([]);
   async function go(i: Tab, d?: 1 | -1) {
     if (i === prefs.tab) return void scrollTo({ top: 0, behavior: 'smooth' });
-    if (i) await load(i === 1 ? 'train' : 'progress');
+    if (i && !(await load(i === 1 ? 'train' : 'progress'))) return;
     const dir = d ?? (i > prefs.tab ? 1 : -1);
     prefs.tab = i;
     view.date = view.today; // a past day is a view of Today; everywhere else the plus logs to today
@@ -133,7 +137,7 @@
     applyTheme();
     applyFontSize();
     void session.boot();
-    const ahead = setTimeout(() => { for (const p of ['log', 'wheel', 'train', 'progress', 'me'] as const) void load(p); }, 700);
+    const ahead = setTimeout(() => { for (const p of ['log', 'wheel', 'train', 'progress', 'me'] as const) void load(p, true); }, 700);
     // a tab can stay open past midnight, and a friend's answer can arrive without a reload
     const wake = () => {
       if (document.visibilityState !== 'visible') { if (onboarded && !onboarding && !prefs.tab && !stack.open && !view.past) keep(view.today); return; }

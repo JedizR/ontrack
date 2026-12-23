@@ -9,6 +9,7 @@
   import { cards } from '$ui/cards.svelte';
   import { dur, ms } from '$ui/haptics';
   import { reads, type Read } from '$data/reads.svelte';
+  import { undoToast } from '$ui/toast.svelte';
   import { titleOf, totals } from '$core/day';
   import { timeOf } from '$core/dates';
   import { num } from '$core/format';
@@ -70,9 +71,9 @@
         <p class="text-callout text-ink-2" role="alert">{problem}</p>
         <div class="mt-1.5 flex flex-wrap gap-2">
           {#if read.state === 'daily_limit' && read.free}<Button size="sm" variant="primary" onclick={() => { cards.paywall = { from: 'limit' }; }} data-testid="read-pro">{t.review.getPro}</Button>
-          {:else if read.state !== 'offline' && read.state !== 'not_food'}<Button size="sm" onclick={() => reads.retry(id)} data-testid="read-retry">{t.review.retry}</Button>{/if}
-          {#if read.state !== 'offline'}<Button size="sm" onclick={() => { reads.drop(id); cards.write = {}; }} data-testid="read-type">{t.review.typeIt}</Button>{/if}
-          <Button size="sm" variant="plain" onclick={() => reads.drop(id)} data-testid="read-drop">{t.meal.remove}</Button>
+          {:else if read.state !== 'not_food'}<Button size="sm" onclick={() => reads.retry(id)} data-testid="read-retry">{t.review.retry}</Button>{/if}
+          {#if read.state !== 'offline'}<Button size="sm" onclick={() => (cards.write = { over: id })} data-testid="read-type">{t.review.typeIt}</Button>{/if}
+          <Button size="sm" variant="plain" onclick={() => undoToast(t.toast.mealDeleted, reads.drop(id))} data-testid="read-drop">{t.meal.remove}</Button>
         </div>
       {/if}
     </div>

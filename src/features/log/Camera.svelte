@@ -29,6 +29,7 @@
   import { Lens } from './lens.svelte';
 
   let label = $state(false); // the two things a photo can be of
+  $effect(() => { if (cards.add) label = false; }); // it always opens on a meal
   let input = $state<HTMLInputElement>();
   let box = $state<HTMLElement>();
   const lens = new Lens((code) => { cards.add = false; cards.product = { code }; }, true);

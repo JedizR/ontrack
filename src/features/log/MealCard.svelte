@@ -60,14 +60,20 @@
   const savedId = $derived(edited ? savedFor(edited) : null);
   const extra = $derived(id ? reads.extra.get(id) : undefined);
 
-  function commit() {
+  /** Saves what was changed by hand. Answers with the way back, when there was anything. */
+  function save() {
     if (!id || !meal || !edited || !changed) return;
     const key = id, was = $state.snapshot(meal) as Meal;
     saveMeal(edited, key);
     rememberFoods(lines.filter((l) => l.corrected).map(scaled));
-    undoToast(t.toast.changesSaved, () => { saveMeal(was, key); });
+    return () => { saveMeal(was, key); };
   }
-  function close() { commit(); cards.meal = null; id = null; }
+  function close() {
+    const undo = save();
+    if (undo) undoToast(t.toast.changesSaved, undo);
+    cards.meal = null;
+    id = null;
+  }
   function remove() {
     if (!id) return;
     haptic();
@@ -95,6 +101,7 @@
     if (!id || !said || fixing) return;
     fixing = true;
     fixError = '';
+    save();
     const open = id, r = await reads.fix(open, said);
     fixing = false;
     if (r) return void (fixError = r === 'offline' ? t.review.offlineText : r === 'daily_limit' ? t.review.limit('') : t.review.failedText);

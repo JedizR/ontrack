@@ -53,12 +53,16 @@ export function start(openCamera: () => void) {
     if (at || !prefs.remind.lunch || !prefs.lastUser) void call('remind', at ? { ...JSON.parse(at), title: t.lunch.title, body: t.lunch.line } : {});
   });
 
+  toStore(() => prefs.theme).subscribe((theme) => void call('theme', { theme }));
   // the camera is dark in either theme, so the clock over it turns white
   const bar = () => void bridge().nativePromise('SystemBars', 'setStyle', { style: (document.querySelector<HTMLElement>('.full > [data-theme]') ?? document.documentElement).dataset.theme === 'dark' ? 'DARK' : 'LIGHT' });
   const seen = new MutationObserver(bar);
   seen.observe(document.documentElement, { attributeFilter: ['data-theme'] });
   seen.observe(document.getElementById('float')!, { childList: true });
   bar();
+
+  // Capacitor hands a scripted window straight to Safari, which cannot open the app's own pages; a link asks Ontrack.swift first
+  window.open = (url) => { Object.assign(document.createElement('a'), { href: String(url), target: '_blank', rel: 'noopener' }).click(); return null; };
 
   // a tap can come before the store is open; someone with no plan yet gets the app as it is
   let asked = false, ready = false;

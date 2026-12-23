@@ -32,6 +32,7 @@
   import { prefs, type FontSize, type Theme } from '$data/prefs.svelte';
   import { friends, refreshFriends, waiting } from '$data/friends.svelte';
   import { lunch } from '$data/native';
+  import { reads } from '$data/reads.svelte';
   import { deleteAccount, exportAll, exportMeals, saveSettings, signOut, syncNow } from '$data/actions';
 
   type Step = 'main' | 'profile' | 'checkin' | 'science' | 'delete';
@@ -76,7 +77,7 @@
   async function leave(force = false) {
     busy = true;
     // reloads the app when it works; stops here when changes could not be sent
-    if ((await signOut(force)) === 'unsent') unsent = true;
+    if ((!force && reads.waiting) || (await signOut(force)) === 'unsent') unsent = true;
     busy = false;
   }
   async function remove() {
@@ -129,12 +130,6 @@
 {/snippet}
 {#snippet reminders()}
   {#if __NATIVE__}{@render toggle(t.lunch.row, prefs.remind.lunch, async (v) => { if ((await lunch(v)) !== v) toast(t.lunch.denied); }, 'set-remind-lunch', t.lunch.rowLine)}{/if}
-  {@render toggle(t.settings.remindMeal, prefs.remind.meal, (v) => setRemind({ meal: v }), 'set-remind-meal')}
-  {#if prefs.remind.meal}
-    <Row title={t.settings.remindMealAt} wrap>
-      {#snippet trailing()}<input type="time" aria-label={t.settings.remindMealAt} value={prefs.remind.mealAt} onchange={(e) => { if (/^\d\d:\d\d$/.test(e.currentTarget.value)) setRemind({ mealAt: e.currentTarget.value }); }} class="field num w-auto! min-w-32" data-testid="set-remind-at" />{/snippet}
-    </Row>
-  {/if}
   {@render toggle(t.settings.remindCheckin, prefs.remind.checkin, (v) => setRemind({ checkin: v }), 'set-remind-checkin')}
   {@render toggle(t.settings.remindEasy, prefs.remind.easy, (v) => setRemind({ easy: v }), 'set-remind-easy', t.settings.remindEasyLine(hour))}
 {/snippet}
@@ -233,7 +228,7 @@
         <div class="flex flex-col items-center gap-1">
           {#if social}<p class="text-callout text-ink-2 max-w-full truncate">{email}</p>{/if}
           {#if unsent}
-            <p class="text-callout text-alert text-center" role="alert" data-testid="account-unsent">{t.account.unsent(num(db.pending))}</p>
+            <p class="text-callout text-alert text-center" role="alert" data-testid="account-unsent">{t.account.unsent(num(db.pending + reads.waiting))}</p>
             <Button variant="danger" full disabled={busy} onclick={() => leave(true)} data-testid="account-signout-anyway">{t.account.signOutAnyway}</Button>
           {:else}
             <Button full disabled={busy} onclick={() => leave()} data-testid="account-signout">{busy ? t.account.signingOut : t.account.signOut}</Button>

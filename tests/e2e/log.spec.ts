@@ -44,7 +44,14 @@ test('a photo that cannot be read says why and offers another way', async ({ pag
   await page.getByTestId('read-type').click();
   await expect(page.getByTestId('write-card')).toBeVisible();
   await page.getByTestId('card-close').click();
+  await expect(page.getByTestId('read')).toHaveCount(1); // the photo is still there
+  await page.getByTestId('read-type').click();
+  await page.getByTestId('write-field').fill('pad thai');
+  await vision(page, s, { fixture: 'pad-thai' });
+  await page.getByTestId('write-read').click();
   await expect(page.getByTestId('read')).toHaveCount(0);
+  await expect(meals(page)).toHaveCount(1);
+  await expect(meals(page).locator('img')).toHaveCount(1); // the words became the meal, and kept its photo
 
   await photo(page, 'fail', s);
   await expect(page.getByTestId('read-retry')).toBeVisible();

@@ -173,6 +173,7 @@ export const toast = {
   mealSaved: 'Saved to your meals',
   mealUnsaved: 'Removed from your meals',
   changesSaved: 'Changes saved',
+  notLoaded: 'That needs a connection the first time.',
 };
 
 export const wheel = {

@@ -35,7 +35,7 @@
     <div class="absolute bottom-3 left-1/2 flex -translate-x-1/2 touch-none gap-1 rounded-full bg-black/35 p-1" role="group" aria-label={t.scan.zoom} onpointerdown={(e) => (drag = { x: e.clientX, z: lens.zoom, moved: false })} onpointermove={slide} onpointerup={() => setTimeout(() => (drag = null))} onpointercancel={() => (drag = null)} data-testid="scanner-zoom">
       {#each STOPS.filter((z) => z <= lens.max) as z, i (z)}
         {@const on = lens.zoom >= z && (i === STOPS.length - 1 || lens.zoom < STOPS[i + 1] || STOPS[i + 1] > lens.max)}
-        <button type="button" class="text-caption num text-snow grid size-9 place-items-center rounded-full font-medium transition-colors duration-[var(--d-press)] {on ? 'bg-black/55' : 'opacity-80'}" aria-pressed={on} aria-label={t.scan.zoomTo(String(z))} onclick={() => { if (!drag?.moved) lens.setZoom(z); }}>{on ? text(lens.zoom) : z}</button>
+        <button type="button" class="reach text-caption num text-snow grid size-9 place-items-center rounded-full font-medium transition-colors duration-[var(--d-press)] {on ? 'bg-black/55' : 'opacity-80'}" aria-pressed={on} aria-label={t.scan.zoomTo(String(z))} onclick={() => { if (!drag?.moved) lens.setZoom(z); }}>{on ? text(lens.zoom) : z}</button>
       {/each}
     </div>
   {/if}

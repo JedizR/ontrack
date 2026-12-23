@@ -54,6 +54,8 @@
   &:focus-visible { box-shadow: 0 0 0 2px var(--ink); }
 }
 /* pressed: what a finger lands on gives a little */
+/* a control drawn smaller than a thumb still answers to one */
+@utility reach { position: relative; &::before { content: ''; position: absolute; inset: -4px; } }
 @utility press { transition: scale var(--d-press), background-color var(--d-press), opacity var(--d-press); &:active { scale: 0.97; } }
 /* comes in once, one after another by --i */
 @utility rise { animation: rise var(--d-move) var(--spring) backwards; animation-delay: calc(var(--i, 0) * 50ms); }

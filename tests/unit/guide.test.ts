@@ -19,7 +19,8 @@ test('the plan’s first 7 days only', () => {
 
 test('day one: the onboarding weigh-in does not count, the next weigh-in is tomorrow, the next session is named', () => {
   const g = firstWeek(base)!;
-  expect(g).toMatchObject({ meal: false, weigh: { done: false, tomorrow: true }, train: { done: false, step: { kind: 'next', date: '2026-11-24' } }, done: 0, finished: false });
+  expect(g).toMatchObject({ meal: false, weigh: { done: false, tomorrow: true }, train: { done: false, step: { kind: 'next', date: '2026-11-24' } }, done: 0, finished: false, next: 'meal' });
+  expect(firstWeek({ ...base, meals: [base.today] })!.next).toBe('tomorrow');
   // 14 days from Monday 23 Nov, the first counted, end on Sunday 6 Dec: the first Monday after is the 7th
   expect(g.checkin).toBe('2026-12-07');
   expect(firstWeek({ ...base, today: '2026-11-24', weights: ['2026-11-23', '2026-11-24'] })!.weigh).toEqual({ done: true, tomorrow: false });

@@ -1,7 +1,7 @@
 <!-- One session: kind, day, length, effort, then its exercises or its cardio setup. Picking and tuning an exercise are
      steps inside the card. Edits a copy; Save changes the program and the targets follow at once. -->
 <script lang="ts">
-  import type { Component } from 'svelte';
+  import { untrack, type Component } from 'svelte';
   import Dumbbell from '@lucide/svelte/icons/dumbbell';
   import Repeat from '@lucide/svelte/icons/repeat';
   import HeartPulse from '@lucide/svelte/icons/heart-pulse';
@@ -56,7 +56,7 @@
     isNew = editing.isNew;
     step = 'edit';
     if (isCardio(s.type)) s.setup ??= setupFor(s.type);
-    const linked = program.sessions.find((x) => x.key === afterKey(editing.session.key));
+    const key = afterKey(editing.session.key), linked = untrack(() => program.sessions.find((x) => x.key === key)); // a sync while this is open changes nothing here
     after = { on: !!linked, minutes: linked?.minutes ?? 30, intensity: linked?.intensity ?? 'moderate', setup: { ...(linked?.setup ?? { ...setupFor('cardio'), inclinePct: 5 }) } };
   });
 

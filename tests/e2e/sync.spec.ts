@@ -119,9 +119,10 @@ test('signing out sends what is waiting, then deletes the data from the phone', 
   await weigh(page, '2026-11-09', 79);
   const userId = await page.evaluate(() => JSON.parse(localStorage.getItem('ot-ui')!).lastUser as string);
 
-  // offline, it stops and says what would be lost
-  await context.setOffline(true);
+  // offline, it stops and says what would be lost (Profile is opened first: the dev server has no service worker to serve it)
   await page.getByTestId('avatar').click();
+  await expect(page.getByTestId('account-signout')).toBeVisible();
+  await context.setOffline(true);
   await page.getByTestId('account-signout').click();
   await expect(page.getByTestId('account-unsent')).toBeVisible();
   await context.setOffline(false);

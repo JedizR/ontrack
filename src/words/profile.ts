@@ -41,8 +41,6 @@ export const settings = {
   checkinDayLine: 'The weekly check-in opens on this day.',
   reminders: 'Reminders',
   remindersLine: 'Cards on Today. No notifications.',
-  remindMeal: 'Nothing logged yet',
-  remindMealAt: 'Show from',
   remindCheckin: 'Check-in due',
   remindEasy: 'Evening easy adds',
   remindEasyLine: (time: string) => `From ${time} when gaining`,
