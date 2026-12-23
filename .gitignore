@@ -12,3 +12,8 @@ playwright-report
 data/usda
 supabase/.temp
 .DS_Store
+
+# the class project and course papers live beside the app, never in it
+consumer-behaviour
+docs/assignment
+ontrack-money-machine.html

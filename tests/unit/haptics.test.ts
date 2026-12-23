@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toMs } from '../../src/lib/haptics';
+import { toMs } from '$ui/haptics';
 
 // the production CSS is minified to seconds (".64s"); dev keeps "640ms". Both must read as 640 (the wait skipped in production, 26 Nov)
 describe('toMs', () => {

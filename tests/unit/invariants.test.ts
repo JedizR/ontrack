@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { en } from '../../src/lib/i18n/en';
+import { en } from '$words/en';
 
 const files = (dir: string): string[] =>
   readdirSync(dir).flatMap((f) => {
@@ -94,7 +94,7 @@ describe('numbers come from one place', () => {
     expect(found).toEqual([]);
   });
   test('every source id has a row in docs/SOURCES.md', async () => {
-    const { C } = await import('../../src/lib/model/engine/constants');
+    const { C } = await import('$core/engine/constants');
     const ledger = readFileSync('docs/SOURCES.md', 'utf8');
     for (const id of new Set(Object.values(C).map((c) => c.source))) expect(ledger, id).toMatch(new RegExp(`^\\| ${id} \\|`, 'm'));
   });

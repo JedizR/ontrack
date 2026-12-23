@@ -2,8 +2,8 @@
 // The model writes the program and a summary; this file asks for them, then clamps and checks them so a bad reply can
 // never put an exercise the app does not have, or a number out of range, into someone's week.
 import * as z from 'zod/mini';
-import { EXERCISES } from '../../src/lib/data/exercises.js';
-import { programSchema, sessionSchema, type Program } from '../../shared/records.js';
+import { EXERCISES } from '../../src/core/tables/exercises.js';
+import { programSchema, sessionSchema, type Program } from '../../src/core/records.js';
 import { one } from './prompt.js';
 import type { ProgramInput } from './provider.js';
 import { sanitise, slotProblem } from './validate.js';

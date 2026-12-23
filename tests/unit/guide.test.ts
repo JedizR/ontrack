@@ -1,8 +1,8 @@
 // R6: the first-week guide is read from the account's records: its span, each step, the finished day and the check-in date.
 import { expect, test } from 'vitest';
-import { firstWeek, type GuideInput } from '../../src/lib/model/guide';
-import { checkinDueOn } from '../../src/lib/model/progress';
-import type { Plan, Session, SessionLog } from '../../shared/records';
+import { firstWeek, type GuideInput } from '$core/guide';
+import { checkinDueOn } from '$core/progress';
+import type { Plan, Session, SessionLog } from '$core/records';
 
 const s = (key: string, weekday: number, name = 'Upper'): Session => ({ key, weekday, name, type: 'strength', minutes: 60, intensity: 'moderate' });
 // 23 Nov 2026 is a Monday; sessions on Tuesday and Thursday; the check-in on Mondays

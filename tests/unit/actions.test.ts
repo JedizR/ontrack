@@ -1,26 +1,26 @@
 // Actions validate before they write, stamp through the store, and hand back an undo for deletes.
 import 'fake-indexeddb/auto';
 import { beforeAll, expect, test, vi } from 'vitest';
-import { db } from '../../src/lib/db/store.svelte';
-import { changeProgram, deleteMeal, findPeople, logReviewed, findProduct, forgetFood, listFriends, logAgain, logProduct, logSaved, logSupplement, logWeight, rememberFoods, removeSupplement, saveMeal, savePlan, saveProduct, saveProfile, saveProgram, saveSaved, saveSocial, saveSupplement, shareMeal, shareProduct, unshareMeal } from '../../src/lib/actions';
-import { session } from '../../src/lib/session.svelte';
+import { db } from '$data/store.svelte';
+import { changeProgram, deleteMeal, findPeople, logReviewed, findProduct, forgetFood, listFriends, logAgain, logProduct, logSaved, logSupplement, logWeight, rememberFoods, removeSupplement, saveMeal, savePlan, saveProduct, saveProfile, saveProgram, saveSaved, saveSocial, saveSupplement, shareMeal, shareProduct, unshareMeal } from '$data/actions';
+import { session } from '$data/session.svelte';
 import { createMockServer, MOCK_CODE } from '../../dev/mock-backend';
-import { createMockBackend } from '../../src/lib/backend/mock';
-import { BackendError } from '../../src/lib/backend';
-import type { Backend } from '../../src/lib/backend/types';
+import { createMockBackend } from '$data/backend/mock';
+import { BackendError } from '$data/backend';
+import type { Backend } from '$data/backend/types';
 import { readFileSync } from 'node:fs';
-import { foodKey, withMine, type Food } from '../../src/lib/data/foods';
-import foods from '../../src/lib/data/foods.json';
-import { KINDS, MILKS, PRESET_FOOD, perScoopOf, scoopOf, supplementItems } from '../../src/lib/model/supplements';
-import { dayView, mealSource, planFor } from '../../src/lib/model/day';
-import type { MealItem, Plan, Product, Session, Supplement } from '../../shared/records';
-import { logSession } from '../../src/lib/actions';
-import { ids } from '../../shared/records';
+import { foodKey, withMine, type Food } from '$core/tables/foods';
+import foods from '$core/tables/foods.json';
+import { KINDS, MILKS, PRESET_FOOD, perScoopOf, scoopOf, supplementItems } from '$core/supplements';
+import { dayView, mealSource, planFor } from '$core/day';
+import type { MealItem, Plan, Product, Session, Supplement } from '$core/records';
+import { logSession } from '$data/actions';
+import { ids } from '$core/records';
 
 beforeAll(() => db.open('actions-test'));
 // a profile photo is redrawn on a canvas, which node has not: stand in with a marked JPEG, and refuse an empty file
-vi.mock('../../src/lib/photo', async (actual) => ({
-  ...(await actual<typeof import('../../src/lib/photo')>()),
+vi.mock('$data/photo', async (actual) => ({
+  ...(await actual<typeof import('$data/photo')>()),
   avatarPhoto: async (b: Blob) => (b.size ? new Blob([new Uint8Array([255, 216, 255, 0])], { type: 'image/jpeg' }) : Promise.reject(new Error('not an image'))),
 }));
 
@@ -323,7 +323,7 @@ test('a deleted meal\'s thumbnail leaves the phone and storage once Undo has had
   const b = createMockBackend({ base: 'http://mock', fetch: (u, i) => server(new Request(u, i)), space: 'actions-drop' });
   await b.auth.sendEmailCode('drop@example.com');
   await b.auth.verifyEmailCode('drop@example.com', MOCK_CODE);
-  const { Sync } = await import('../../src/lib/sync/engine.svelte');
+  const { Sync } = await import('$data/sync.svelte');
   const engine = new Sync(db);
   vi.stubGlobal('navigator', { onLine: true });
   const jpeg = new Blob([new Uint8Array([255, 216, 255, 9])], { type: 'image/jpeg' });

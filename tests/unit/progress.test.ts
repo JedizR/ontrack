@@ -2,9 +2,9 @@
 // docs/SCIENCE.md come out of the screens' own path. Also when a check-in is due.
 import { describe, expect, test } from 'vitest';
 import { OUTCOMES, seedRecords } from '../../dev/seed';
-import { account, checkinDueOn, trainingOf, type DayStats, type Records } from '../../src/lib/model/progress';
-import { dayTarget, eeeByWeekday } from '../../src/lib/model/engine';
-import type { Plan, Rec } from '../../shared/records';
+import { account, checkinDueOn, trainingOf, type DayStats, type Records } from '$core/progress';
+import { dayTarget, eeeByWeekday } from '$core/engine';
+import type { Plan, Rec } from '$core/records';
 
 const TODAY = '2026-11-11';
 function records(recs: Rec[]): Records {

@@ -2,9 +2,9 @@
 // table when the item resolves to a catalog entry (a Thai plate by its dish, protein and extras, docs/AI-THAI.md), else
 // the model's estimate, clamped and checked against Atwater. R5 checks the reply against the table: the row against
 // the model's own density, the grams against the table's usual serving, other plausible foods offered.
-import foods from '../../src/lib/data/foods.json' with { type: 'json' };
-import { V } from '../../src/lib/model/engine/constants.js';
-import type { AnalysisItem, Macros } from '../../shared/analysis.js';
+import foods from '../../src/core/tables/foods.json' with { type: 'json' };
+import { V } from '../../src/core/engine/constants.js';
+import type { AnalysisItem, Macros } from '../../src/core/analysis.js';
 import type { ModelItem, ModelOutput } from './schema.js';
 import { foodIdFor, otherProteins, siblings } from './thai.js';
 import { portionPrior } from './serving.js';

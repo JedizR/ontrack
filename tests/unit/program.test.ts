@@ -1,6 +1,6 @@
 // docs/SCIENCE.md section 11.
 import { describe, expect, test } from 'vitest';
-import { analyseProgram, type Library, type ProgramSession } from '../../src/lib/model/engine';
+import { analyseProgram, type Library, type ProgramSession } from '$core/engine';
 
 const library: Library = {
   row: { primary: ['back'], secondary: ['biceps'] },

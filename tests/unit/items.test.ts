@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { differ, lineOf, scaled } from '../../src/flows/log/items';
+import { differ, lineOf, scaled } from '$features/log/items';
 
 test('a line scales from the original item, so changes never compound', () => {
   const rice = { name: 'White rice', grams: 158, kcal: 205, protein: 4.3, carbs: 44.5, fat: 0.4, source: 'db' as const, foodId: 'rice-white' };

@@ -2,8 +2,8 @@ import { describe, expect, test } from 'vitest';
 import { estimate, resolveItems } from '../../server/vision/resolve';
 import { foodIdFor, parsePlate, plateOf, PLATES, FAMILIES } from '../../server/vision/thai';
 import { portionPrior } from '../../server/vision/serving';
-import { V } from '../../src/lib/model/engine/constants';
-import foods from '../../src/lib/data/foods.json';
+import { V } from '$core/engine/constants';
+import foods from '$core/tables/foods.json';
 import cases from '../fixtures/vision/thai-eval.json';
 
 const item = (o: Partial<Parameters<typeof resolveItems>[0][number]> = {}) => ({

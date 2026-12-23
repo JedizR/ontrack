@@ -5,7 +5,7 @@ import { admin, caller, saveBilling, type Caller } from '../auth.js';
 import { json } from '../http.js';
 import { env } from '../env.js';
 import { stripe, type StripeCall } from '../stripe.js';
-import { billingRequest, isPro, PRICES, TRIAL_DAYS, type Billing, type BillingError, type Interval } from '../../shared/plans.js';
+import { billingRequest, isPro, PRICES, TRIAL_DAYS, type Billing, type BillingError, type Interval } from '../../src/core/plans.js';
 
 export type Deps = {
   caller(request: Request): Promise<Caller | null>;

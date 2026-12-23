@@ -3,9 +3,9 @@ import { describe, expect, test } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { buildFoods, complete, csvLine, readInmuPage, readOwner, readRecipes, readSg, recipeProblem, recipeValues, sha256, type InmuPages, type Recipe, type SgExtract, type Table } from '../../scripts/build-foods';
-import { V } from '../../src/lib/model/engine/constants';
-import { itemFor, searchFoods, type Food } from '../../src/lib/data/foods';
-import FOODS from '../../src/lib/data/foods.json';
+import { V } from '$core/engine/constants';
+import { itemFor, searchFoods, type Food } from '$core/tables/foods';
+import FOODS from '$core/tables/foods.json';
 
 const HEADER = 'id,name,aliases,source_id,portions,tags';
 const usda = (values: Record<string, Table['values'] extends Map<string, infer V> ? V : never>): Table[] => [
@@ -284,7 +284,7 @@ test('a plural or spelling fold does not rank unrelated foods by prefix', () => 
 });
 
 test('a portion label at another count reads in the plural', async () => {
-  const { t } = await import('../../src/lib/i18n');
+  const t = await import('$words');
   expect(t.search.times('1.5', '1 plate')).toBe('1.5 plates');
   expect(t.search.times('2', '1 tbsp')).toBe('2 tbsp');
   expect(t.search.times('2', '1 glass')).toBe('2 glasses');

@@ -102,7 +102,7 @@ export default defineConfig({
     // the component gallery at /gallery: dev server, local builds and Vercel previews, never production
     __GALLERY__: JSON.stringify(process.env.VERCEL_ENV !== 'production'),
   },
-  resolve: { alias: { $lib: fileURLToPath(new URL('./src/lib', import.meta.url)) } },
+  resolve: { alias: Object.fromEntries(['core', 'data', 'ui', 'words', 'features'].map((l) => [`$${l}`, fileURLToPath(new URL(`./src/${l}`, import.meta.url))])) },
   // L2: the photo gradients stay files, never data URLs inside the one stylesheet every screen loads
   build: { target: 'es2022', assetsInlineLimit: (file: string) => (file.includes('/design/gradients/') ? false : undefined) },
   test: { include: ['tests/unit/**/*.test.ts'] },

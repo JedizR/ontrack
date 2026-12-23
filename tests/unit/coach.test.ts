@@ -6,16 +6,16 @@ import { mockCoach } from '../../server/coach/mock';
 import { sanitise, validate } from '../../server/coach/validate';
 import { validateProgram, PROGRAM_JSON_SCHEMA } from '../../server/coach/program';
 import type { CoachInput, CoachProvider } from '../../server/coach/provider';
-import { coachRequest, MAX_BODY_BYTES, type CoachFacts, type CoachRequest, type ProgramRequest } from '../../shared/coach';
-import { en } from '../../src/lib/i18n/en';
-import { askFacts, checkinFacts, gapCandidates, gapFacts, sessionFacts, weekFacts } from '../../src/lib/model/coach';
-import type { DayStats, WeekStats } from '../../src/lib/model/progress';
-import type { Food } from '../../src/lib/data/foods';
-import { TEMPLATES } from '../../src/lib/data/templates';
-import { programSchema, type Checkin, type Program, type SessionLog, type Workout } from '../../shared/records';
+import { coachRequest, MAX_BODY_BYTES, type CoachFacts, type CoachRequest, type ProgramRequest } from '$core/coach-api';
+import { en } from '$words/en';
+import { askFacts, checkinFacts, gapCandidates, gapFacts, sessionFacts, weekFacts } from '$core/coach-facts';
+import type { DayStats, WeekStats } from '$core/progress';
+import type { Food } from '$core/tables/foods';
+import { TEMPLATES } from '$core/tables/templates';
+import { programSchema, type Checkin, type Program, type SessionLog, type Workout } from '$core/records';
 
-vi.mock('../../src/lib/session.svelte', () => ({ session: { backend: { accessToken: async () => 'good' } } }));
-const { askCoach, askProgram, fill, template } = await import('../../src/lib/coach');
+vi.mock('$data/session.svelte', () => ({ session: { backend: { accessToken: async () => 'good' } } }));
+const { askCoach, askProgram, fill, template } = await import('$data/coach');
 
 const DATE = '2026-11-16';
 const fact = (value: string, label = 'Label') => ({ label, value });

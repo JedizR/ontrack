@@ -2,7 +2,7 @@
 // for the caller's own finished session, cancel and resume at the period's end, a lapsed period read again.
 import { describe, expect, test } from 'vitest';
 import { billing, billingOf, COUPON, type Deps } from '../../server/handlers/billing';
-import { isPro, PRICES, type Billing } from '../../shared/plans';
+import { isPro, PRICES, type Billing } from '$core/plans';
 import type { StripeCall } from '../../server/stripe';
 
 const END = Math.floor(Date.parse('2030-01-01T00:00:00Z') / 1000);

@@ -1,8 +1,8 @@
 // Today's numbers (SCREENS.md section 6, F3, F6, F8) and the date helpers behind them.
 import { describe, expect, test } from 'vitest';
-import { dayView, mealSource, planFor, recentFoods, recentMeals, weighInDue } from '../../src/lib/model/day';
-import { addDays, atTime, dayTitle, dayTitleShort, daysBetween, lastWeek, timeOf, weekdayOf } from '../../src/lib/model/dates';
-import type { Meal, MealItem, Plan, Session } from '../../shared/records';
+import { dayView, mealSource, planFor, recentFoods, recentMeals, weighInDue } from '$core/day';
+import { addDays, atTime, dayTitle, dayTitleShort, daysBetween, lastWeek, timeOf, weekdayOf } from '$core/dates';
+import type { Meal, MealItem, Plan, Session } from '$core/records';
 
 // vector A of docs/SCIENCE.md: training Monday, Wednesday, Friday, Saturday
 const PLAN: Plan = { effectiveFrom: '2026-11-11', goal: 'gain', ratePctPerWeek: 0.5, weightKg: 60, bmr: 1573.75, baseline: 1888.5, eeeByWeekday: [240, 0, 240, 0, 240, 240, 0], delta: 330, proteinG: 108, fatG: 66, flags: [], tdeeSource: 'formula', engineVersion: 1, source: 'onboarding' };

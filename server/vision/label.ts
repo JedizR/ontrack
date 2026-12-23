@@ -1,8 +1,8 @@
 // Reading a pack's nutrition label (B1, F22, TECH-SPEC section 8): the prompt, the schema the model answers in, and the
 // answer turned into what the app shows. It copies printed values and never estimates; a column the label lacks is null.
 import * as z from 'zod/mini';
-import { V } from '../../src/lib/model/engine/constants.js';
-import type { LabelMacros, LabelRead } from '../../shared/analysis.js';
+import { V } from '../../src/core/engine/constants.js';
+import type { LabelMacros, LabelRead } from '../../src/core/analysis.js';
 
 export const LABEL_PROMPT = `You read the nutrition facts panel on a food or supplement package for a nutrition log. Reply with JSON only, matching the schema.
 

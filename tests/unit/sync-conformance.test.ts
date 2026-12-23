@@ -7,13 +7,13 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterAll, describe, expect, test } from 'vitest';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { createMockServer, MOCK_CODE } from '../../dev/mock-backend';
-import { createMockBackend } from '../../src/lib/backend/mock';
-import { createSupabaseBackend } from '../../src/lib/backend/supabase';
-import { BackendError, type Backend } from '../../src/lib/backend/types';
-import { Store } from '../../src/lib/db/store.svelte';
-import { Sync } from '../../src/lib/sync/engine.svelte';
+import { createMockBackend } from '$data/backend/mock';
+import { createSupabaseBackend } from '$data/backend/supabase';
+import { BackendError, type Backend } from '$data/backend/types';
+import { Store } from '$data/store.svelte';
+import { Sync } from '$data/sync.svelte';
 import { account } from '../../server/handlers/account';
-import type { Rec } from '../../shared/records';
+import type { Rec } from '$core/records';
 
 type Harness = {
   name: string;

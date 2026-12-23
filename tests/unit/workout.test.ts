@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { heaviest, lastSets, newBests, totals } from '../../src/lib/model/workout';
-import type { Workout } from '../../shared/records';
+import { heaviest, lastSets, newBests, totals } from '$core/workout';
+import type { Workout } from '$core/records';
 
 const w = (lifts: Workout['lifts']): Workout => ({ startedAt: '2026-11-10T03:00:00.000Z', seconds: 3000, lifts });
 const bench = (...sets: [number, number][]) => ({ exerciseId: 'bench-press', sets: sets.map(([kg, reps]) => ({ kg, reps })) });

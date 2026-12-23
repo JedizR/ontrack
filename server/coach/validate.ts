@@ -1,6 +1,6 @@
 // The rule that makes the coach safe (TECH-SPEC section 7b): the model never writes a digit. A number is `{{id}}`, one of
 // the request's fact ids. Anything else is refused, so the model cannot change a number the engine computed.
-import type { CoachKind, CoachPick, CoachRequest, CoachText } from '../../shared/coach.js';
+import type { CoachKind, CoachPick, CoachRequest, CoachText } from '../../src/core/coach-api.js';
 import { modelOutput } from './prompt.js';
 
 export type Checked = { ok: true; text: CoachText; picks?: CoachPick[] } | { ok: false; why: string };

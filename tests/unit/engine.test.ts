@@ -22,7 +22,7 @@ import {
   type PlanInput,
   type SessionLike,
   type Sex,
-} from '../../src/lib/model/engine';
+} from '$core/engine';
 
 const strength = (weekday: number, minutes = 60, intensity: SessionLike['intensity'] = 'moderate'): SessionLike => ({
   weekday,

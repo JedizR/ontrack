@@ -17,8 +17,8 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import type { Food, FoodTag } from '../src/lib/data/foods';
-import { V } from '../src/lib/model/engine/constants.ts';
+import type { Food, FoodTag } from '../src/core/tables/foods';
+import { V } from '../src/core/engine/constants.ts';
 
 type Values = Partial<Record<'kcal' | 'protein' | 'carbs' | 'fat' | 'fiber', number>>;
 type Cite = Pick<Food['source'], 'url' | 'derived'>;

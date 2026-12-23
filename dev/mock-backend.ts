@@ -6,18 +6,18 @@
 import type { Connect, Plugin } from 'vite';
 import { createHash } from 'node:crypto';
 import * as z from 'zod/mini';
-import { mealSchema, productSchema, recSchema, socialSchema, type Rec } from '../shared/records.ts';
-import { SEARCH_MAX, SHARED_MAX, type Friend, type Person, type SharedMeal } from '../src/lib/backend/types.ts';
+import { mealSchema, productSchema, recSchema, socialSchema, type Rec } from '../src/core/records.ts';
+import { SEARCH_MAX, SHARED_MAX, type Friend, type Person, type SharedMeal } from '../src/data/backend/types.ts';
 import { analyze } from '../server/handlers/analyze.ts';
 import { coach } from '../server/handlers/coach.ts';
 import { billing } from '../server/handlers/billing.ts';
-import { FREE, FREE_ADVICE_PER_MONTH, FREE_AI_PER_DAY, TRIAL_DAYS, type Billing } from '../shared/plans.ts';
+import { FREE, FREE_ADVICE_PER_MONTH, FREE_AI_PER_DAY, TRIAL_DAYS, type Billing } from '../src/core/plans.ts';
 import type { StripeCall } from '../server/stripe.ts';
 import { envInt } from '../server/env.ts';
 import { fixture, isFixture, mockProvider } from '../server/vision/mock.ts';
 import { mockCoach } from '../server/coach/mock.ts';
 import { isOutcome, seedRecords } from './seed.ts';
-import { today } from '../src/lib/model/dates.ts';
+import { today } from '../src/core/dates.ts';
 // Open Food Facts answers for the scanner (B1), as read on 12 November 2026 (open data under the ODbL); one is made up
 import mama from '../tests/fixtures/off/8850987101021.json' with { type: 'json' };
 import dutchMill from '../tests/fixtures/off/8851717040016.json' with { type: 'json' };

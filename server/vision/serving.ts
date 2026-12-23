@@ -1,6 +1,6 @@
 // The food table's own usual serving for a food: its first portion that is not a measure (tbsp, 100 g). The prompt
 // prints it in the catalog and the resolver checks the model's grams against it (docs/AI-THAI.md, R5).
-import foods from '../../src/lib/data/foods.json' with { type: 'json' };
+import foods from '../../src/core/tables/foods.json' with { type: 'json' };
 
 const MEASURE = /^(g|ml|oz|tbsp|tsp)\b/;
 const VESSEL = /^(plate|bowl|small bowl|serving|cup|glass|can|bottle|pot|pack|packet|bag|small bag|handful|scoop|set|shot|shake|ladle)s?\b/;

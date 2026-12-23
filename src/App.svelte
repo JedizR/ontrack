@@ -1,27 +1,27 @@
 <script lang="ts">
   import { onMount, tick, type Component } from 'svelte';
   import { toast } from 'svelte-sonner';
-  import { prefs, applyTheme, applyLook, applyFontSize, type Tab } from '$lib/prefs.svelte';
-  import { dur } from '$lib/haptics';
-  import { swipe } from '$lib/swipe';
-  import { t } from '$lib/i18n';
-  import Header from '$lib/components/Header.svelte';
-  import Dock from '$lib/components/Dock.svelte';
-  import Toasts from '$lib/components/Toasts.svelte';
-  import Today from './tabs/Today.svelte';
-  import { session } from '$lib/session.svelte';
-  import { sync } from '$lib/sync/engine.svelte';
-  import { logOpen, sheets } from '$lib/sheets.svelte';
-  import { trackKeyboard } from '$lib/keyboard';
-  import { view } from '$lib/view.svelte';
-  import { dayTitleShort } from '$lib/model/dates';
-  import { checkinDueOn } from '$lib/model/progress';
-  import { ids } from '../shared/records';
-  import { picker } from '$lib/picker.svelte';
-  import { db } from '$lib/db/store.svelte';
-  import { refreshFriends, waiting } from '$lib/friends.svelte';
-  import { membership } from '$lib/billing.svelte';
-  import type { SyncState } from '$lib/components/SyncMark.svelte';
+  import { prefs, applyTheme, applyLook, applyFontSize, type Tab } from '$data/prefs.svelte';
+  import { dur } from '$ui/haptics';
+  import { swipe } from '$ui/swipe';
+  import * as t from '$words';
+  import Header from '$ui/Header.svelte';
+  import Dock from '$ui/Dock.svelte';
+  import Toasts from '$ui/Toasts.svelte';
+  import Today from '$features/today/Today.svelte';
+  import { session } from '$data/session.svelte';
+  import { sync } from '$data/sync.svelte';
+  import { logOpen, sheets } from '$ui/sheets.svelte';
+  import { trackKeyboard } from '$ui/keyboard';
+  import { view } from '$ui/view.svelte';
+  import { dayTitleShort } from '$core/dates';
+  import { checkinDueOn } from '$core/progress';
+  import { ids } from '$core/records';
+  import { picker } from '$ui/picker.svelte';
+  import { db } from '$data/store.svelte';
+  import { refreshFriends, waiting } from '$data/friends.svelte';
+  import { membership } from '$data/membership.svelte';
+  import type { SyncState } from '$ui/SyncMark.svelte';
 
   const TITLES = [t.tabs.today, t.tabs.train, t.tabs.progress];
 
@@ -29,8 +29,8 @@
   let Train = $state<Component | null>(null);
   let Progress = $state<Component | null>(null);
   async function loadTab(i: number) {
-    if (i === 1 && !Train) Train = (await import('./tabs/Train.svelte')).default;
-    if (i === 2 && !Progress) Progress = (await import('./tabs/Progress.svelte')).default;
+    if (i === 1 && !Train) Train = (await import('$features/train/Train.svelte')).default;
+    if (i === 2 && !Progress) Progress = (await import('$features/progress/Progress.svelte')).default;
   }
   $effect(() => { void loadTab(prefs.tab); });
 
@@ -41,17 +41,17 @@
   // the Profile page (the person button), which also holds the one Edit profile sheet the food map opens
   let Me = $state<Component | null>(null);
   async function loadSheets() {
-    const [s, a, k, m] = await Promise.all([import('./flows/signin/SignInSheet.svelte'), import('./settings/SettingsSheet.svelte'), import('$lib/components/WheelSheet.svelte'), import('./flows/social/MeSheet.svelte')]);
+    const [s, a, k, m] = await Promise.all([import('$features/signin/SignInSheet.svelte'), import('$features/profile/SettingsSheet.svelte'), import('$ui/WheelSheet.svelte'), import('$features/friends/MeSheet.svelte')]);
     [SignIn, Account, Wheel, Me] = [s.default, a.default, k.default, m.default];
   }
   $effect(() => { if ((sheets.signin || sheets.account || sheets.me || sheets.profile || picker.open) && !SignIn) void loadSheets(); });
   // the logging sheets: Add, Search, Quick add, Meal, How it is calculated and the session menu
   let Log = $state<Component | null>(null);
-  const loadLog = async () => { Log ??= (await import('./flows/log/LogSheets.svelte')).default; };
+  const loadLog = async () => { Log ??= (await import('$features/log/LogSheets.svelte')).default; };
   $effect(() => { if (logOpen() && !Log) void loadLog(); });
   // the check-in sheet, from Today's card or Progress
   let Checkin = $state<Component | null>(null);
-  const loadCheckin = async () => { Checkin ??= (await import('./flows/checkin/CheckinSheet.svelte')).default; };
+  const loadCheckin = async () => { Checkin ??= (await import('$features/progress/CheckinSheet.svelte')).default; };
   $effect(() => { if (sheets.checkin && !Checkin) void loadCheckin(); });
   // back from Stripe's Checkout: `?checkout=<session>` is confirmed once signed in, then the address is clean again
   const back = new URLSearchParams(location.search).get('checkout');
@@ -61,7 +61,7 @@
   // Checkout), and when the app comes back after its period ended; the plans sheet, its own chunk
   $effect(() => { if (session.user?.userId) void membership.load(!!returned && returned !== 'cancel'); });
   let Paywall = $state<Component | null>(null);
-  $effect(() => { if (sheets.paywall && !Paywall) void import('./flows/plans/PaywallSheet.svelte').then((m) => (Paywall = m.default)); });
+  $effect(() => { if (sheets.paywall && !Paywall) void import('$features/plans/PaywallSheet.svelte').then((m) => (Paywall = m.default)); });
   $effect(() => {
     if (!returned || !session.user || !db.ready) return;
     const id = returned;
@@ -79,7 +79,7 @@
   });
   // R5: the goal sheet, from Progress and Profile
   let Goal = $state<Component | null>(null);
-  $effect(() => { if (sheets.goal && !Goal) void import('./flows/progress/GoalSheet.svelte').then((m) => (Goal = m.default)); });
+  $effect(() => { if (sheets.goal && !Goal) void import('$features/progress/GoalSheet.svelte').then((m) => (Goal = m.default)); });
   const add = () => (db.ready ? (sheets.add = true) : (sheets.signin = true));
   // R2: the check-in waiting is a dot on Progress, where it lives (the bell is gone)
   const checkinDue = $derived.by(() => {
@@ -88,7 +88,7 @@
   });
   // the food map and friends (S1b): a full screen layer over the shell, its own chunk; MapLibre loads inside it
   let FoodMap = $state<Component | null>(null);
-  const loadMap = async () => { FoodMap ??= (await import('./flows/social/FoodMap.svelte')).default; };
+  const loadMap = async () => { FoodMap ??= (await import('$features/friends/FoodMap.svelte')).default; };
   $effect(() => { if (sheets.friends && !FoodMap) loadMap().catch(() => { sheets.friends = false; toast(t.social.mapOffline); }); });
   // the badge: requests waiting, asked once the account has a profile for friends, and again whenever the tab returns
   const social = $derived(db.ready && !!db.get('social', 'social'));
@@ -102,18 +102,18 @@
   const onboarding = $derived(db.ready ? !onboarded && pulledOnce && !prefs.draft?.saved : !prefs.lastUser);
   let Onboarding = $state<Component | null>(null);
   $effect(() => {
-    if (onboarding && !Onboarding) import('./flows/onboarding/Onboarding.svelte').then((m) => (Onboarding = m.default), (e) => console.error('onboarding failed to load', e));
+    if (onboarding && !Onboarding) import('$features/onboarding/Onboarding.svelte').then((m) => (Onboarding = m.default), (e) => console.error('onboarding failed to load', e));
   });
   // L1: before the first question comes the landing page, its own chunk (it replaced Welcome): a signed-out visitor with
   // no draft, one who came back from the first question, or an account with no plan yet. Onboarding loads beside it
   const landing = $derived(onboarding && (prefs.draft?.at ?? 'welcome') === 'welcome');
   let Landing = $state<Component | null>(null);
   $effect(() => {
-    if (landing && !Landing) import('./flows/landing/Landing.svelte').then((m) => (Landing = m.default), (e) => console.error('the landing page failed to load', e));
+    if (landing && !Landing) import('$features/landing/Landing.svelte').then((m) => (Landing = m.default), (e) => console.error('the landing page failed to load', e));
   });
   // a draft meets the account after sign in: it becomes the plan, or the account's own plan wins
   $effect(() => {
-    if (db.ready && sync.pulledNow && prefs.draft) import('./flows/onboarding/settle').then((m) => m.settle(), (e) => console.error('the plan could not be saved', e));
+    if (db.ready && sync.pulledNow && prefs.draft) import('$features/onboarding/settle').then((m) => m.settle(), (e) => console.error('the plan could not be saved', e));
   });
 
   // U2: a tab stays mounted once opened, so coming back is instant and its arrival motion (Progress's line and bars,

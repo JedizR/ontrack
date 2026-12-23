@@ -10,9 +10,9 @@ import { Timeout, within } from '../call.js';
 import { coachProvider, type CoachProvider } from '../coach/provider.js';
 import { validate } from '../coach/validate.js';
 import { validateProgram } from '../coach/program.js';
-import type { AnalyzeError } from '../../shared/analysis.js';
-import { coachBody, MAX_BODY_BYTES, type CoachUsage } from '../../shared/coach.js';
-import { ADVICE_KINDS, FREE_ADVICE_PER_MONTH, isPro, PRO_AI_PER_DAY, type Billing } from '../../shared/plans.js';
+import type { AnalyzeError } from '../../src/core/analysis.js';
+import { coachBody, MAX_BODY_BYTES, type CoachUsage } from '../../src/core/coach-api.js';
+import { ADVICE_KINDS, FREE_ADVICE_PER_MONTH, isPro, PRO_AI_PER_DAY, type Billing } from '../../src/core/plans.js';
 
 export type Deps = {
   caller(request: Request): Promise<{ id: string; billing?: Billing } | null>;

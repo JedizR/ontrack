@@ -10,8 +10,8 @@ import { visionProvider, type VisionInput, type VisionProvider } from '../vision
 import { modelOutput } from '../vision/schema.js';
 import { MAX_ITEMS, resolveItems } from '../vision/resolve.js';
 import { labelOutput, toLabel } from '../vision/label.js';
-import { analyzeRequest, MAX_BODY_BYTES, MAX_TEXT, MAX_VOICE_BYTES, type AnalyzeError } from '../../shared/analysis.js';
-import { FREE_AI_PER_DAY, isPro, PRO_AI_PER_DAY, type Billing } from '../../shared/plans.js';
+import { analyzeRequest, MAX_BODY_BYTES, MAX_TEXT, MAX_VOICE_BYTES, type AnalyzeError } from '../../src/core/analysis.js';
+import { FREE_AI_PER_DAY, isPro, PRO_AI_PER_DAY, type Billing } from '../../src/core/plans.js';
 
 export type Deps = {
   caller(request: Request): Promise<{ id: string; billing?: Billing } | null>;

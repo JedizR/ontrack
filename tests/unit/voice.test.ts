@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { wav } from '../../src/lib/voice';
-import { MAX_VOICE_BYTES, VOICE_RATE } from '../../shared/analysis';
+import { wav } from '$data/voice';
+import { MAX_VOICE_BYTES, VOICE_RATE } from '$core/analysis';
 
 describe('wav', () => {
   test('a 16 kHz mono 16-bit WAV, the input averaged down to its rate', () => {

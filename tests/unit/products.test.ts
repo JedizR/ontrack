@@ -2,14 +2,14 @@
 // a tub's label turned into a supplement's scoop.
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { parseOff } from '../../src/lib/data/off';
-import { labelProblem, per100From, portionsOf, productItem, scaleTo, startOf } from '../../src/lib/model/products';
-import { fromServing, oneScoop, scoopsIn, supplementItems } from '../../src/lib/model/supplements';
+import { parseOff } from '$core/tables/off';
+import { labelProblem, per100From, portionsOf, productItem, scaleTo, startOf } from '$core/products';
+import { fromServing, oneScoop, scoopsIn, supplementItems } from '$core/supplements';
 import { analyze } from '../../server/handlers/analyze';
 import { fixture, mockProvider } from '../../server/vision/mock';
 import { LABEL_JSON_SCHEMA, labelOutput, toLabel } from '../../server/vision/label';
-import { productSchema, type Product } from '../../shared/records';
-import { t } from '../../src/lib/i18n';
+import { productSchema, type Product } from '$core/records';
+import * as t from '$words';
 
 const off = (code: string) => JSON.parse(readFileSync(`tests/fixtures/off/${code}.json`, 'utf8'));
 

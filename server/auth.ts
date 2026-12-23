@@ -1,7 +1,7 @@
 // Server side Supabase access with the secret key, and the caller's identity from their bearer token.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { env } from './env.js';
-import { billingSchema, FREE, type Billing } from '../shared/plans.js';
+import { billingSchema, FREE, type Billing } from '../src/core/plans.js';
 
 export const admin = (): SupabaseClient =>
   createClient(env('SUPABASE_URL'), env('SUPABASE_SECRET_KEY'), { auth: { persistSession: false, autoRefreshToken: false } });

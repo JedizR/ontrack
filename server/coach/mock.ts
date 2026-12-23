@@ -1,6 +1,6 @@
 // The mock coach for dev and tests: answers built from the facts and candidates, every number a slot, so the same
 // validator that checks Gemini checks these. They read like the real thing, which is the point of seeing the screens.
-import type { CoachFacts } from '../../shared/coach.js';
+import type { CoachFacts } from '../../src/core/coach-api.js';
 import type { CoachProvider, CoachInput } from './provider.js';
 import type { ModelOutput } from './prompt.js';
 import { mockProgram } from './mock-program.js';

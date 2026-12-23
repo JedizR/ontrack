@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { count, indexOf, join, parse, parseWhole, snap, split, valueAt } from '../../src/lib/wheel';
+import { count, indexOf, join, parse, parseWhole, snap, split, valueAt } from '$ui/wheel';
 
 describe('rows', () => {
   test('a value and its row go round trip', () => {

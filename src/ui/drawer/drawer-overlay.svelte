@@ -1,0 +1,18 @@
+<script lang="ts">
+	import { Drawer as DrawerPrimitive } from "vaul-svelte";
+	import { cn } from "../utils.js";
+	import { prefs } from "$data/prefs.svelte";
+
+	let {
+		ref = $bindable(null),
+		class: className,
+		...restProps
+	}: DrawerPrimitive.OverlayProps = $props();
+</script>
+
+<DrawerPrimitive.Overlay
+	bind:ref
+	data-slot="drawer-overlay"
+	class={cn("bg-scrim fixed inset-0", prefs.tray && "[-webkit-backdrop-filter:var(--blur-scrim)] [backdrop-filter:var(--blur-scrim)]", className)}
+	{...restProps}
+/>

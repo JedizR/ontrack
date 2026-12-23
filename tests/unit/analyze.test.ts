@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { analyze, type Deps } from '../../server/handlers/analyze';
 import { fixture, mockProvider } from '../../server/vision/mock';
 import type { VisionProvider } from '../../server/vision/provider';
-import { MAX_BODY_BYTES } from '../../shared/analysis';
+import { MAX_BODY_BYTES } from '$core/analysis';
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
 const photo = { kind: 'photo', image: JPEG, localDate: new Date().toISOString().slice(0, 10), locale: 'en' };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { num } from '../../src/lib/model/format';
+import { num } from '$core/format';
 
 describe('num', () => {
   it('groups thousands and shows decimals only when needed', () => {

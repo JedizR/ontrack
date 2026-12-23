@@ -1,7 +1,7 @@
 // The system prompt (TECH-SPEC section 8) and the catalog of the food table, built once at module load. R5: each catalog
 // line carries the table's usual serving in grams, and the Thai dishes that come in variants are listed once as a family
 // (the resolver finds the variant from dish, protein and extras: docs/AI-THAI.md), which pays for the serving column.
-import foods from '../../src/lib/data/foods.json' with { type: 'json' };
+import foods from '../../src/core/tables/foods.json' with { type: 'json' };
 import { FAMILIES, PLATES } from './thai.js';
 import { SERVING } from './serving.js';
 

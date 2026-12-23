@@ -1,12 +1,12 @@
 // The onboarding draft: which screens apply, the program it creates, the guardrails it applies, and the records it
 // becomes (SCREENS.md section 4, PRD section 7). Vector A of docs/SCIENCE.md is the hardgainer below.
 import { describe, expect, test } from 'vitest';
-import { SCHEMAS } from '../../shared/records';
-import { dayMacros, dayTarget, plan, type PlanNumbers } from '../../src/lib/model/engine';
-import { kgPerWeek, targetParts, targetWith, trainingDayEee } from '../../src/lib/model/day';
-import { cmToFtIn, ftInToCm, kgToLb, lbToKg } from '../../src/lib/model/units';
-import { weekdayOf } from '../../src/lib/model/dates';
-import { complete, goalWeightOf, inputOf, paceChoices, progress, programOf, route, sessionsFor, soFar, toRecords, upgrade, type Draft } from '../../src/flows/onboarding/draft';
+import { SCHEMAS } from '$core/records';
+import { dayMacros, dayTarget, plan, type PlanNumbers } from '$core/engine';
+import { kgPerWeek, targetParts, targetWith, trainingDayEee } from '$core/day';
+import { cmToFtIn, ftInToCm, kgToLb, lbToKg } from '$core/units';
+import { weekdayOf } from '$core/dates';
+import { complete, goalWeightOf, inputOf, paceChoices, progress, programOf, route, sessionsFor, soFar, toRecords, upgrade, type Draft } from '$features/onboarding/draft';
 
 const YEAR = 2026;
 const A: Draft = {

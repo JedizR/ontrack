@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { MEALS, SEED, TODAY, openFresh, openSeeded, pickerSave, seedAccount, showStyleCard, withPrefs } from './helpers';
-import { C } from '../../src/lib/model/engine/constants';
+import { C } from '$core/engine/constants';
 
 type Seed = { collection: string; id: string; updatedAt: number; deleted?: true; data: unknown };
 async function openAt(page: Page, time: string, o: { records?: Seed[]; account?: Seed[] } = {}) {

@@ -6,7 +6,7 @@
 // It prints one JSON line per browser: the median of seven reloads, in WebKit and in Chromium at a 4x slower CPU.
 import { chromium, expect, test, type Page } from '@playwright/test';
 import { SEED, seedAccount } from './helpers';
-import { addDays, weekdayOf } from '../../src/lib/model/dates';
+import { addDays, weekdayOf } from '$core/dates';
 
 // the dev server has no service worker: this runs only against a build (E2E_BASE_URL)
 test.skip(!process.env.E2E_BASE_URL, 'needs a production build, see the top of the file');
