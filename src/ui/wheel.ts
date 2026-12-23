@@ -1,5 +1,5 @@
-// The wheel picker's maths. Rows run from min to max by step, going up as the list goes
-// down; a decimal value is a whole column and a tenths column.
+// The wheel's maths. Rows run from min to max by step, going up as the list goes down; a decimal value is a whole column
+// and a tenths column.
 
 /** Rounds away float noise: 0.1 + 0.2 is 0.3 here. */
 const tidy = (v: number) => Math.round(v * 1e6) / 1e6;

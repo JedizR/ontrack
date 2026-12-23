@@ -1,10 +1,11 @@
-<!-- DESIGN.md section 1: the frozen ONTRACK wordmark (design/brand/wordmark.svg, the owner's, with the mark as its O),
-     filled in currentColor. Only where the name is spelled out: the landing page's bar and its giant footer (L1). -->
+<!-- The name, with the mark as its O. As large as the words around it, in their colour. -->
 <script lang="ts">
-  import svg from '../../design/brand/wordmark.svg?raw';
-  /** the box the drawing fills: 24 high by default */
-  let { class: cls = 'h-6 w-fit' }: { class?: string } = $props();
+  import mark from '../../design/brand/mark.svg?raw';
+  import * as t from '$words';
+
+  let { class: cls = '' }: { class?: string } = $props();
 </script>
 
-<!-- the file carries its own role="img" and label -->
-<div class="{cls} [&>svg]:h-full [&>svg]:w-auto">{@html svg}</div>
+<span class="inline-flex items-center font-medium tracking-tight {cls}" role="img" aria-label={t.app.name}>
+  <span class="[&>svg]:-mx-[0.3em] [&>svg]:size-[1.8em]" aria-hidden="true">{@html mark}</span><span aria-hidden="true">{t.app.name.slice(1)}</span>
+</span>

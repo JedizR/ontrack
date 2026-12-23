@@ -121,7 +121,7 @@ export const units = {
 };
 
 export const goal = {
-  q: 'What are you training for?',
+  q: 'What is your goal?',
   gain: 'Build muscle',
   gainLine: 'Gain steadily.',
   lose: 'Lose weight',
@@ -137,8 +137,8 @@ export const goal = {
 };
 
 export const sex = {
-  q: 'Which sex should the equation use?',
-  caption: 'Resting energy differs by sex. Used only for this calculation.',
+  q: 'What is your sex?',
+  caption: 'Energy at rest differs by sex. Used only for that.',
   male: 'Male',
   female: 'Female',
   unspecified: 'Prefer not to say',
@@ -146,8 +146,8 @@ export const sex = {
 };
 
 export const move = {
-  q: 'How much do you move each day?',
-  caption: 'Not counting workouts.',
+  q: 'How much do you move?',
+  caption: 'On a usual day, not counting workouts.',
   seated: 'Mostly sitting',
   light: 'Some walking',
   moving: 'On your feet',
@@ -191,6 +191,15 @@ export const pace = {
   noFasterGain: (bmi: string) => `The faster pace is offered below a BMI of ${bmi}.`,
   /** F19's words for the faster gain pace */
   fasterGain: 'A faster gain, with more of it as fat than at the lean pace.',
+};
+
+/** the iPhone app's one notification, a little before the usual lunch, and its switch in Settings */
+export const lunch = {
+  title: 'Lunch soon',
+  line: 'One photo is enough.',
+  row: 'Lunch nudge',
+  rowLine: 'One a day, shortly before you usually eat',
+  denied: 'Allow notifications for Ontrack in the iPhone’s Settings',
 };
 
 export const sheet = { close: 'Close' };

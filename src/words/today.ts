@@ -104,7 +104,7 @@ export const guide = {
   eyebrow: 'Your first week',
   count: (n: string) => (n === '0' ? 'Your first week' : `First week, ${n} of 3 done`),
   line: (date: string) => `Log a meal, weigh in and tick a workout. On ${date} Ontrack tunes your target to you.`,
-  doneTitle: 'You’re all set',
+  doneTitle: "You're all set",
   doneLine: (date: string) => `Keep logging. Your first check-in is ${date}.`,
   hide: 'Hide the guide',
   hidden: 'Guide hidden',
@@ -115,7 +115,7 @@ export const guide = {
   weighTomorrow: 'Tomorrow morning, before you eat',
   weighLine: 'In the morning, before you eat',
   train: 'Mark a workout done',
-  trainToday: (name: string) => `Tap Done on ${name} once you’ve trained`,
+  trainToday: (name: string) => `Tap Done on ${name} once you have trained`,
   trainNext: (name: string, day: string) => `Next: ${name} on ${day}`,
   trainNone: 'Add your training first',
 };

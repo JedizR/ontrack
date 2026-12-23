@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { seedRecords, type Outcome } from '../../dev/seed';
+import type { Draft } from '../../src/core/draft';
 
 export const TODAY = '2026-11-11';
 
@@ -23,15 +24,6 @@ export const setPlan = (page: Page, s: string, plan: 'free' | 'pro') =>
 export const vision = (page: Page, s: string | undefined, o: { fixture?: string | null; used?: number }) =>
   page.request.post('/__mock/vision', { headers: { 'x-mock-space': s ?? 'default' }, data: o }).then((r) => expect(r.ok()).toBe(true));
 
-/** Take a photo from the Add sheet's Photo tile: the camera is a file chooser in tests. */
-export async function takePhoto(page: Page) {
-  await page.getByTestId('add').click();
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByTestId('add-photo').click();
-  await (await chooser).setFiles('tests/fixtures/meal.jpg');
-  await expect(page.getByTestId('review-sheet')).toBeVisible();
-}
-
 /** The dev server compiles the lazy onboarding chunk on first request, which is slow with every worker asking at once. */
 const FIRST_PAINT = 15_000;
 
@@ -51,6 +43,15 @@ export async function openFresh(page: Page, s = space('fresh')) {
 export async function startPlan(page: Page) {
   await page.getByTestId('landing-start').click();
   await expect(page.getByTestId('step-goal')).toBeVisible({ timeout: FIRST_PAINT });
+}
+
+/** Onboarding opened on a draft: any page of it, without the landing page and the pages before. A reload keeps what the app saved. */
+export async function openDraft(page: Page, draft: Partial<Draft>, ui = {}) {
+  await page.clock.setFixedTime(new Date(`${TODAY}T10:00:00+07:00`));
+  await useSpace(page, space('draft'));
+  await page.addInitScript((v) => { if (!localStorage.getItem('ot-ui')) localStorage.setItem('ot-ui', v); }, JSON.stringify({ draft: { at: 'goal', units: 'metric', ...draft }, ...ui }));
+  await page.goto('/');
+  await expect(page.getByTestId('onboarding')).toBeVisible({ timeout: FIRST_PAINT });
 }
 
 /** Seed per-device prefs (theme, text size, last tab) before the app loads, over what the app saved itself. */
@@ -82,8 +83,6 @@ export async function swipeAt(page: Page, dx: number, at: { x?: number; y?: numb
 export const EMAIL = 'me@example.com';
 /** A fresh world on the mock backend for one test; two contexts in one space are two phones on one account. */
 export const space = (name: string) => `e2e-${name}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-// Today's one-time style card (20 Nov) is answered in every test (here and in seedAccount) unless the test asks for it
-// with showStyleCard first. Inlined: an init script runs in the page, without this file's functions.
 export const useSpace = (page: Page, s: string) => page.addInitScript((v) => {
   localStorage.setItem('ontrack:mock-space', v);
 }, s);
@@ -195,16 +194,12 @@ export async function pickerSave(page: Page, value: string) {
   await expect(page.getByTestId('picker')).toBeHidden();
 }
 
-/** A native field, filled. */
-export const fieldFill = (page: Page, testid: string, value: string) => page.getByTestId(testid).fill(value);
-
 export type Answers = {
-  /** weight and recomp are the two behind "Other goals" (U1a) */
+  /** weight and recomp are the two behind "Other goals" */
   goal: 'gain' | 'lose' | 'maintain' | 'weight' | 'recomp';
   screening?: ('pregnant' | 'medical' | 'eatingDisorder')[];
   sex?: 'male' | 'female' | 'unspecified';
   year?: string;
-  /** the tests' phone says en-US, so the screen starts in imperial; metric unless said */
   units?: 'metric' | 'imperial';
   /** cm, or feet and inches as "5 6" */
   height?: string;
@@ -223,7 +218,7 @@ export type Answers = {
 /** The pace control's label for a rate (SCIENCE.md section 6). */
 export const PACE = { lose: { 0.25: 'Gentle', 0.5: 'Steady', 0.75: 'Faster' }, gain: { 0.25: 'Lean', 0.5: 'Standard', 0.75: 'Faster' } } as const;
 
-/** A single answer: the tap selects it, Continue moves on (U1a). */
+/** A single answer: the tap selects it, Continue moves on. */
 export async function choose(page: Page, testid: string) {
   await page.getByTestId(testid).click();
   await expect(page.getByTestId(testid)).toHaveAttribute('aria-checked', 'true');
@@ -257,12 +252,11 @@ export async function onboard(page: Page, a: Answers) {
     await wheelType(page, 'wheel-height-in', inches);
     await wheelType(page, 'wheel-weight', a.weight ?? '132');
   } else {
-    await page.getByRole('radio', { name: 'Metric' }).click();
     await wheelType(page, 'wheel-height', a.height ?? '175');
     await wheelType(page, 'wheel-weight', a.weight ?? '60');
   }
   await page.getByTestId('continue').click();
-  // R2: a goal to change weight asks for a goal weight next; skipped here, so the plans the tests expect stay as they were
+  // a goal to change weight asks for a goal weight next, skipped here
   const goalStep = page.getByTestId('step-goal-weight');
   await expect(goalStep.or(page.getByTestId('step-move'))).toBeVisible();
   if (await goalStep.isVisible()) await page.getByTestId('goal-skip').click();
@@ -276,111 +270,10 @@ export async function onboard(page: Page, a: Answers) {
   const plan = page.getByTestId('your-plan');
   await expect(exp.or(page.getByTestId('building')).or(plan)).toBeVisible();
   if (await exp.isVisible()) await choose(page, `choice-${a.experience ?? 'beginner'}`);
-  await expect(plan).toBeVisible({ timeout: 15_000 }); // Building your plan plays for about 4 s (O2)
+  await expect(plan).toBeVisible({ timeout: 15_000 }); // building it takes about 4 s
   const goal = a.goal === 'weight' ? 'gain' : a.goal;
   if (a.pace !== undefined && goal !== 'maintain' && goal !== 'recomp') await page.getByTestId('plan-pace').getByRole('radio', { name: PACE[goal][a.pace as 0.5] }).click();
 }
-
-/** Open every disclosure in the page or sheet. */
-export async function openDisclosures(page: Page, within = page.locator('body')) {
-  const closed = within.locator('button[aria-expanded="false"][aria-controls^="d"]');
-  for (let n = await closed.count(); n > 0; n = await closed.count()) {
-    await closed.first().click();
-    await expect(closed).toHaveCount(n - 1);
-  }
-}
-
-/**
- * DESIGN.md section 6, corners nest (U1b, U2), measured on whatever is on screen:
- * - a shape 10 or less inside another's rounded corner sits the same gap from both edges and has the outer radius less
- *   the gap, so the two curves run parallel (a full pill in a pill does by itself);
- * - at any gap, no shape's corner reaches past the curve of a corner it sits in, unless that parent clips it.
- * A shape is anything drawn: a fill, a picture or a border, and a fill that only shows while pressed (a row's grey). A
- * fill the same as its parent's, with no edge or shadow, shows no corner; one that exactly fills a parent which clips
- * takes the parent's shape, and one inside something else that clips is that thing's to answer for. The landing page
- * is L4's.
- */
-export const unnested = (page: Page) => page.evaluate(() => {
-  const clear = (c: string) => /rgba\([^)]*, 0\)|transparent/.test(c);
-  const pressedSel: string[] = [];
-  const walk = (rules: CSSRuleList) => {
-    for (const r of rules) {
-      if (r instanceof CSSStyleRule && r.selectorText.includes(':active') && (r.style.backgroundColor || r.style.background)) pressedSel.push(r.selectorText.replaceAll(':active', ''));
-      if ('cssRules' in r) walk((r as CSSGroupingRule).cssRules);
-    }
-  };
-  for (const sheet of document.styleSheets) { try { walk(sheet.cssRules); } catch { /* another origin's sheet */ } }
-  // one selector list, of the rules this browser can match, so each element is matched once
-  const pressedAll = pressedSel.filter((sel) => { try { document.body.matches(sel); return true; } catch { return false; } }).join(', ');
-  const pressable = (e: Element) => !!pressedAll && e.matches(pressedAll);
-  const clipCache = new Map<Element, boolean>();
-  const clipping = (e: Element) => { let c = clipCache.get(e); if (c === undefined) clipCache.set(e, (c = getComputedStyle(e).overflow !== 'visible')); return c; };
-  const name = (e: Element) => e.getAttribute('data-testid') ?? `${e.tagName.toLowerCase()}.${e.className.toString().slice(0, 40)}`;
-  type Shape = { e: Element; r: DOMRect; radii: number[]; clips: boolean; fill: string; edge: boolean; pressed: boolean };
-  const CORNERS = ['top-left', 'top-right', 'bottom-right', 'bottom-left'];
-  // a pressed fill carried past the row's box by its pseudo elements (`bleed`) reaches as far as they do
-  const reach = (e: Element, r: DOMRect) => {
-    const [b, a] = [getComputedStyle(e, '::before'), getComputedStyle(e, '::after')];
-    const up = b.content !== 'none' && b.position === 'absolute' ? Math.max(0, -parseFloat(b.top) || 0) : 0;
-    const down = a.content !== 'none' && a.position === 'absolute' ? Math.max(0, -parseFloat(a.bottom) || 0) : 0;
-    return new DOMRect(r.x, r.y - up, r.width, r.height + up + down);
-  };
-  const shapes: Shape[] = [];
-  for (const e of document.querySelectorAll('body *')) {
-    if (e.closest('[data-testid="landing"]')) continue;
-    const cs = getComputedStyle(e);
-    const r = e.getBoundingClientRect();
-    if (!r.width || !r.height || cs.visibility === 'hidden' || cs.opacity === '0') continue;
-    const edge = (parseFloat(cs.borderTopWidth) > 0 && !clear(cs.borderTopColor)) || cs.boxShadow !== 'none';
-    const filled = cs.backgroundImage !== 'none' || !clear(cs.backgroundColor) || (parseFloat(cs.borderTopWidth) > 0 && !clear(cs.borderTopColor));
-    const pressed = !filled && pressable(e);
-    if (!filled && !pressed) continue;
-    const p = e.parentElement!;
-    const b = p.getBoundingClientRect();
-    if (getComputedStyle(p).overflow !== 'visible' && Math.abs(r.left - b.left) + Math.abs(r.top - b.top) + Math.abs(r.right - b.right) + Math.abs(r.bottom - b.bottom) < 1) continue;
-    const radii = CORNERS.map((c) => Math.min(parseFloat(cs.getPropertyValue(`border-${c}-radius`)) || 0, r.width / 2, r.height / 2));
-    shapes.push({ e, r: pressed ? reach(e, r) : r, radii, clips: cs.overflow !== 'visible', fill: `${cs.backgroundColor} ${cs.backgroundImage}`, edge, pressed });
-  }
-  const bad: string[] = [];
-  let checked = 0;
-  for (const outer of shapes) {
-    const o = outer.r;
-    for (const inner of shapes) {
-      if (inner === outer || outer.pressed || !outer.e.contains(inner.e)) continue;
-      // something between them that cuts the inner shape (a sheet's scrolling list) decides what shows of it; one that
-      // clips but holds it whole (a button round a panel, whose overflow engines report differently) changes nothing
-      const i0 = inner.r;
-      let between = inner.e.parentElement;
-      const cuts = (b: Element) => { const c = b.getBoundingClientRect(); return i0.left < c.left - 0.5 || i0.right > c.right + 0.5 || i0.top < c.top - 0.5 || i0.bottom > c.bottom + 0.5; };
-      while (between && between !== outer.e && !(clipping(between) && cuts(between))) between = between.parentElement;
-      if (between !== outer.e) continue;
-      if (!inner.pressed && !inner.edge && inner.fill === outer.fill) continue;
-      const i = inner.r;
-      // per corner: the gaps to the two edges, and which way is out (sx, sy)
-      const gaps = [[i.left - o.left, i.top - o.top, -1, -1], [o.right - i.right, i.top - o.top, 1, -1], [o.right - i.right, o.bottom - i.bottom, 1, 1], [i.left - o.left, o.bottom - i.bottom, -1, 1]];
-      gaps.forEach(([gx, gy, sx, sy], k) => {
-        const R = outer.radii[k];
-        if (R < 12 || gx < -0.5 || gy < -0.5 || gx >= R || gy >= R) return; // only shapes in a rounded corner
-        const r = inner.radii[k];
-        if (!outer.clips) {
-          // the inner corner's curve, sampled, stays inside the outer's
-          const cx = sx < 0 ? o.left + R : o.right - R, cy = sy < 0 ? o.top + R : o.bottom - R;
-          const ix = sx < 0 ? i.left + r : i.right - r, iy = sy < 0 ? i.top + r : i.bottom - r;
-          for (let a = 0; a <= 8; a++) {
-            const t = (a / 8) * (Math.PI / 2);
-            const px = ix + sx * r * Math.cos(t), py = iy + sy * r * Math.sin(t);
-            if ((px - cx) * sx > 0 && (py - cy) * sy > 0 && Math.hypot(px - cx, py - cy) > R + 0.75) { bad.push(`${name(inner.e)} ${CORNERS[k]}: reaches past the ${R} corner of ${name(outer.e)}`); return; }
-          }
-        }
-        if (gx > 10 || gy > 10 || (outer.clips && gx < 0.5 && gy < 0.5)) return;
-        checked++;
-        if (Math.abs(gx - gy) > 1) bad.push(`${name(inner.e)} ${CORNERS[k]}: gaps ${Math.round(gx)} and ${Math.round(gy)} in ${name(outer.e)}`);
-        else if (Math.abs(r - Math.max(0, R - gx)) > 1.5) bad.push(`${name(inner.e)} ${CORNERS[k]}: ${Math.round(r)} in ${Math.round(R)} at ${Math.round(gx)}, want ${Math.round(Math.max(0, R - gx))}`);
-      });
-    }
-  }
-  return { checked, bad: [...new Set(bad)] };
-});
 
 /** R2: Progress's chart shows one thing at a time; pick it (the segmented control above the chart). */
 export const showMetric = (page: Page, name: 'Weight' | 'Calories' | 'Protein' | 'Training') => page.getByRole('radio', { name, exact: true }).click();

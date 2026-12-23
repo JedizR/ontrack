@@ -1,85 +1,47 @@
-<!-- Step 5: height and weight on two wheels side by side, in the units picked here (first set from the phone's region).
-     Stored in cm and kg. The wheels start at the answer, or at the median adult of the sex just answered; Continue saves
-     what they show. -->
+<!-- Height and weight on two wheels under one band, kept in cm and kg. They start at the answer, or at the median adult of the sex
+     just answered. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import Step from './Step.svelte';
   import Segmented from '$ui/Segmented.svelte';
-  import Button from '$ui/Button.svelte';
   import Wheel from '$ui/Wheel.svelte';
   import { cmToFtIn, ftInToCm, heightText, kgToLb, lbToKg, weightText, type Units } from '$core/units';
-  import * as t from '$words';
   import { LIMITS, START, weightWheel, type Draft } from '$core/draft';
+  import * as t from '$words';
 
-  let { d, set, next, back, progress }: {
-    d: Draft;
-    set: (p: Partial<Draft>) => void;
-    next: (p: Partial<Draft>) => void;
-    back: () => void;
-    progress: { n: number; total: number } | null;
-  } = $props();
+  let { d, set, note = $bindable() }: { d: Draft; set: (p: Partial<Draft>) => void; note: string } = $props();
 
   const round = (x: number, places: number) => Math.round(x * 10 ** places) / 10 ** places;
-  // what the wheels show, in cm and kg; this screen is created fresh on each visit
   const start = START.body[untrack(() => d.sex) ?? 'unspecified'];
-  let cm = $state(untrack(() => d.heightCm ?? start.cm));
-  let kg = $state(untrack(() => d.weightKg ?? start.kg));
-  let error = $state('');
-
+  let cm = $state(untrack(() => d.heightCm ?? start.cm)), kg = $state(untrack(() => d.weightKg ?? start.kg));
   const metric = $derived(d.units === 'metric');
-  const kgBounds = $derived(weightWheel(d.units));
-  const [lo, hi] = LIMITS.heightCm;
-  const heightError = () => t.body.heightRange(heightText(lo, d.units), heightText(hi, d.units));
-  const weightError = () => t.body.weightRange(weightText(LIMITS.weightKg[0], d.units, 0), weightText(LIMITS.weightKg[1], d.units, 0));
+  const bounds = $derived(weightWheel(d.units));
   const ftIn = $derived(cmToFtIn(cm));
+  const [lo, hi] = LIMITS.heightCm;
+  const ok = () => { note = ''; };
+  const badHeight = () => { note = t.body.heightRange(heightText(lo, d.units), heightText(hi, d.units)); };
 
-  function save() {
-    // feet and inches can reach below or above what the field takes
-    if (cm < lo || cm > hi) return void (error = heightError());
-    next({ heightCm: round(cm, 1), weightKg: round(kg, 2) });
+  /** What the wheels show; null where feet and inches reach past what a height can be. */
+  export function answer(): Partial<Draft> | null {
+    if (cm >= lo && cm <= hi) return { heightCm: round(cm, 1), weightKg: round(kg, 2) };
+    badHeight();
+    return null;
   }
 </script>
 
-<Step title={t.body.q} caption={t.body.caption} onback={back} {progress} testid="step-body">
-  <div class="rise flex flex-col gap-6 [@media(max-height:620px)]:gap-3" style="--i: 2">
-    <Segmented
-      label={t.body.units}
-      value={d.units}
-      options={[{ value: 'metric' as Units, label: t.body.metric }, { value: 'imperial' as Units, label: t.body.imperial }]}
-      onchange={(units) => { error = ''; set({ units }); }}
-    />
-    <!-- one full width band behind height and weight, as one picker with two halves -->
-    <div class="grid grid-cols-2 gap-3">
-      <!-- the units beside the band name the columns too, so a short screen (the SE) drops these for the wheel -->
-      <span class="text-eyebrow text-ink-2 text-center [@media(max-height:620px)]:hidden">{t.body.height}</span>
-      <span class="text-eyebrow text-ink-2 text-center [@media(max-height:620px)]:hidden">{t.body.weight}</span>
-      <div class="group relative col-span-2 grid grid-cols-2 gap-3">
-        <div class="bg-surface-2 ring-ink absolute inset-x-0 top-[calc(2*var(--wheel-row))] h-[var(--wheel-row)] rounded-sm group-has-[[role=slider]:focus-visible]:ring-2" aria-hidden="true"></div>
-        {#if metric}
-          <Wheel bind:value={() => Math.round(cm), (v) => (cm = v)} min={lo} max={hi} unit={t.after.cm} band={false} label={t.body.height} testid="wheel-height" onchange={() => (error = '')} onclamp={() => (error = heightError())} />
-        {:else}
-          <div class="flex min-w-0">
-            <Wheel bind:value={() => ftIn.ft, (ft) => (cm = ftInToCm(ft, ftIn.inches))} min={3} max={8} unit={t.after.ft} band={false} label={t.body.feet} testid="wheel-height-ft" onchange={() => (error = '')} />
-            <Wheel bind:value={() => ftIn.inches, (inches) => (cm = ftInToCm(ftIn.ft, inches))} min={0} max={11} unit={t.after.in} band={false} label={t.body.inches} testid="wheel-height-in" onchange={() => (error = '')} />
-          </div>
-        {/if}
-        <Wheel
-          bind:value={() => round(metric ? kg : kgToLb(kg), 1), (v) => (kg = metric ? v : lbToKg(v))}
-          min={kgBounds.min}
-          max={kgBounds.max}
-          decimals={1}
-          unit={metric ? t.after.kg : t.after.lb}
-          band={false}
-          label={t.body.weight}
-          testid="wheel-weight"
-          onchange={() => (error = '')}
-          onclamp={() => (error = weightError())}
-        />
-      </div>
+<Segmented label={t.body.units} value={d.units} options={[{ value: 'metric' as Units, label: t.body.metric }, { value: 'imperial' as Units, label: t.body.imperial }]} onchange={(units) => { ok(); set({ units }); }} />
+<div class="group relative mt-4 grid grid-cols-2 short:mt-2">
+  <div class="bg-surface-2 ring-ink absolute inset-x-0 top-[calc(2*var(--wheel-row))] h-[var(--wheel-row)] rounded-sm group-has-[[role=slider]:focus-visible]:ring-2" aria-hidden="true"></div>
+  {#if metric}
+    <Wheel bind:value={() => Math.round(cm), (v) => (cm = v)} min={lo} max={hi} unit={t.after.cm} band={false} label={t.body.height} testid="wheel-height" onchange={ok} onclamp={badHeight} />
+  {:else}
+    <div class="flex min-w-0">
+      <Wheel bind:value={() => ftIn.ft, (ft) => (cm = ftInToCm(ft, ftIn.inches))} min={3} max={8} unit={t.after.ft} band={false} label={t.body.feet} testid="wheel-height-ft" onchange={ok} />
+      <Wheel bind:value={() => ftIn.inches, (inches) => (cm = ftInToCm(ftIn.ft, inches))} min={0} max={11} unit={t.after.in} band={false} label={t.body.inches} testid="wheel-height-in" onchange={ok} />
     </div>
-    <p class="text-callout text-attention min-h-[1lh]" role="alert">{error}</p>
-  </div>
-  {#snippet footer()}
-    <Button variant="primary" size="lg" full onclick={save} data-testid="continue">{t.onboarding.continue}</Button>
-  {/snippet}
-</Step>
+  {/if}
+  <Wheel
+    bind:value={() => round(metric ? kg : kgToLb(kg), 1), (v) => (kg = metric ? v : lbToKg(v))}
+    min={bounds.min} max={bounds.max} decimals={1} unit={metric ? t.after.kg : t.after.lb} band={false} label={t.body.weight} testid="wheel-weight" onchange={ok}
+    onclamp={() => { note = t.body.weightRange(weightText(LIMITS.weightKg[0], d.units, 0), weightText(LIMITS.weightKg[1], d.units, 0)); }}
+  />
+</div>

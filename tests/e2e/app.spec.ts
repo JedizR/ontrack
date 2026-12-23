@@ -66,3 +66,16 @@ test('nothing on the page can be zoomed by an input, and pinch zoom stays', asyn
   await page.getByTestId('add-write').click();
   expect(await page.getByTestId('write-field').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
 });
+
+test('reduced motion: every change lands at once, and nothing keeps moving', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, '/', MEALS);
+  const moving = () => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && Number(a.effect?.getComputedTiming().duration) > 20).map((a) => `${(a.effect as KeyframeEffect).target?.className} ${JSON.stringify((a.effect as KeyframeEffect).getKeyframes()).slice(0, 160)}`));
+  await page.getByTestId('meal').first().getByRole('button').first().click();
+  await expect(page.getByTestId('meal-card')).toBeVisible();
+  expect(await moving()).toEqual([]);
+  await page.getByTestId('card-close').click();
+  await page.getByTestId('tab-1').click();
+  await expect(title(page)).toHaveText('Train');
+  expect(await moving()).toEqual([]);
+});

@@ -1,0 +1,48 @@
+import type { Look } from '../../scripts/look.ts';
+import { choose, openDraft, wheelType } from '../e2e/helpers.ts';
+
+/** A person who wants to lose weight, from the first question to the saved plan. */
+const look: Look = async ({ page, shot }) => {
+  const rest = () => page.waitForTimeout(700);
+  await openDraft(page, {}, { fontSize: process.env.LOOK_FONT ?? 'm' });
+  await rest();
+  await shot('goal');
+  await page.getByTestId('choice-lose').click();
+  await page.waitForTimeout(160);
+  await shot('the answer drops');
+  await page.getByTestId('continue').click(); await rest();
+  await page.getByTestId('screen-none').click(); await rest();
+  await shot('screening');
+  await page.getByTestId('continue').click();
+  await page.getByTestId('choice-female').click(); await rest();
+  await shot('sex');
+  await page.getByTestId('continue').click(); await rest();
+  await shot('born');
+  await page.getByTestId('continue').click(); await rest();
+  await wheelType(page, 'wheel-weight', '74.5'); await rest();
+  await shot('body');
+  await page.getByTestId('continue').click(); await rest();
+  await shot('goal weight');
+  await page.getByTestId('continue').click(); await rest();
+  await page.getByTestId('choice-light').click(); await rest();
+  await shot('move');
+  await page.getByTestId('continue').click(); await rest();
+  await page.getByTestId('days-3').click(); await rest();
+  await shot('days');
+  await page.getByTestId('continue').click(); await rest();
+  await shot('kind');
+  await choose(page, 'choice-both');
+  await page.waitForTimeout(250);
+  await shot('it lifts into the ring');
+  await page.waitForTimeout(900);
+  await shot('building');
+  await page.getByTestId('your-plan').waitFor();
+  await page.waitForTimeout(500);
+  await shot('counting');
+  await page.waitForTimeout(1700);
+  await shot('plan');
+  await page.getByTestId('plan-save').click();
+  await page.waitForTimeout(1000);
+  await shot('sign in');
+};
+export default look;

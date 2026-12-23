@@ -1,5 +1,5 @@
 import type { Look } from '../../scripts/look.ts';
-import { MEALS, open, takePhoto, vision } from '../e2e/helpers.ts';
+import { MEALS, open, vision } from '../e2e/helpers.ts';
 
 /** A photo read into Today, a typed meal, the number, the meals eaten before. */
 const look: Look = async ({ page, shot }) => {
