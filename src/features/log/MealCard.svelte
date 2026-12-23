@@ -142,10 +142,10 @@
       <button type="button" class="press absolute top-3 right-3 z-10 grid size-11 place-items-center rounded-full {meal.thumb ? 'bg-black/40 text-snow top-4.5 right-4.5' : 'text-ink-2'}" aria-label={t.sheet.close} onclick={close} data-testid="card-close"><X size={22} strokeWidth={2} /></button>
     </div>
     <div class="px-5 pt-4 pb-5">
-      <input type="text" maxlength="120" enterkeyhint="done" aria-label={t.meal.name} bind:value={title} placeholder={items[0]?.name ?? ''} class="text-heading placeholder:text-ink w-full min-w-0 bg-transparent outline-none focus-visible:underline focus-visible:decoration-line-strong focus-visible:underline-offset-4 {meal.thumb ? '' : 'pr-12'}" data-testid="meal-title" />
+      <input type="text" maxlength="120" enterkeyhint="done" aria-label={t.meal.name} bind:value={title} placeholder={items[0]?.name ?? ''} class="text-heading placeholder:text-ink h-11 w-full min-w-0 bg-transparent outline-none focus-visible:underline focus-visible:decoration-line-strong focus-visible:underline-offset-4 {meal.thumb ? '' : 'pr-12'}" data-testid="meal-title" />
       <div class="mt-1 flex items-end justify-between gap-3">
         <p class="text-display num" data-testid="meal-total"><Count value={sum.kcal} /> <span class="text-subhead text-ink-3">{t.after.kcal}</span></p>
-        <label class="text-callout text-ink-2 bg-surface-2 mb-1 flex h-9 items-center rounded-full px-3"><span class="sr-only">{t.meal.eatenAt}</span><input type="time" bind:value={time} class="num bg-transparent text-[length:var(--text-callout)]! outline-none" data-testid="meal-time" /></label>
+        <label class="text-ink-2 bg-surface-2 flex h-11 items-center rounded-full px-4"><span class="sr-only">{t.meal.eatenAt}</span><input type="time" bind:value={time} class="num bg-transparent outline-none" data-testid="meal-time" /></label>
       </div>
       <p class="text-callout text-ink-2 mt-1"><Facts facts={[t.after.proteinN(num(sum.protein)), t.after.carbsN(num(sum.carbs)), t.after.fatN(num(sum.fat))]} /></p>
 

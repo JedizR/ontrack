@@ -1,6 +1,6 @@
 // Sign in, sync, session expiry, sign out and account deletion against the mock backend. Each test has its own
 // server space; two browser contexts in one space are two phones on one account. Data is logged through the real
-// actions (window.ontrack, dev only) until the logging screens exist.
+// actions (window.ontrack, dev only).
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { EMAIL, seedAccount, signIn, space, toLanding } from './helpers';
 
@@ -51,7 +51,7 @@ test('a wrong code says so and clears, the right one signs in', { tag: '@smoke' 
   await page.getByTestId('signin-send').click();
   await expect(page.getByTestId('signin-resend')).toBeDisabled();
   await page.getByTestId('signin-code').fill('000000');
-  await expect(page.getByTestId('signin-error')).toHaveText('That code did not match. Check the email and try again.');
+  await expect(page.getByTestId('signin-error')).toHaveText('That code did not match.');
   await expect(page.getByTestId('signin-code')).toHaveValue('');
   await page.getByTestId('signin-code').fill('123456');
   await expect(page.getByTestId('signin-sheet')).toBeHidden();
@@ -65,8 +65,7 @@ test('Google sign in leaves the app and comes back signed in', async ({ browser 
   await expect(page.getByTestId('avatar')).toHaveAttribute('aria-label', 'Profile');
   expect(new URL(page.url()).hash).toBe('');
   await page.getByTestId('avatar').click();
-  await page.getByTestId('me-settings').click(); // the person button opens the Profile page; Settings is its button
-  await expect(page.getByTestId('account-sheet')).toContainText('google.user@example.com');
+  await expect(page.getByTestId('me-sheet')).toContainText('google.user@example.com');
   await context.close();
 });
 
@@ -123,15 +122,13 @@ test('signing out sends what is waiting, then deletes the data from the phone', 
   // offline, it stops and says what would be lost
   await context.setOffline(true);
   await page.getByTestId('avatar').click();
-  await page.getByTestId('me-settings').click(); // the person button opens the Profile page; Settings is its button
   await page.getByTestId('account-signout').click();
   await expect(page.getByTestId('account-unsent')).toBeVisible();
   await context.setOffline(false);
-  await page.getByTestId('account-sheet').getByRole('button', { name: 'Close' }).click();
+  await page.getByTestId('card-close').click();
 
   await expect.poll(() => pending(page)).toBe(0);
   await page.getByTestId('avatar').click();
-  await page.getByTestId('me-settings').click(); // the person button opens the Profile page; Settings is its button
   // sign out reloads the page; the landing page can show for a moment before it does
   const reloaded = page.waitForEvent('load');
   await page.getByTestId('account-signout').click();
@@ -160,8 +157,6 @@ test('deleting the account removes its data everywhere', async ({ browser }) => 
   await expect.poll(() => pending(page)).toBe(0);
 
   await page.getByTestId('avatar').click();
-
-  await page.getByTestId('me-settings').click(); // the person button opens the Profile page; Settings is its button
   await page.getByTestId('account-delete').click();
   await expect(page.getByTestId('delete-confirm-button')).toBeDisabled();
   await page.getByTestId('delete-confirm').fill(EMAIL);
