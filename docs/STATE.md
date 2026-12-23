@@ -34,7 +34,7 @@ In order. The reasons are in [PRODUCT.md](PRODUCT.md), Next.
 
 ## What is real
 
-- GitHub `JedizR/ontrack` (private, CI on every pull request). Vercel `jedizrs-projects/ontrack` (Hobby; `main` is production, every branch gets a preview). Supabase `ontrack` (Singapore, free, migrations 0001 to 0007 applied). A daily cron keeps the database awake.
+- GitHub `JedizR/ontrack` (public: a scan on 23 December found no key in it or its history; CI on every pull request). Vercel `jedizrs-projects/ontrack` (Hobby; `main` is production, every branch gets a preview). Supabase `ontrack` (Singapore, free, migrations 0001 to 0007 applied). A daily cron keeps the database awake.
 - Preview and production share one database.
 - Sign in: Google (the consent screen is in Testing) and 6 digit email codes.
 - Gemini on the owner's prepaid credits. Free: 5 AI meal logs a day, 10 AI answers a month. Pro: 100 a day.
