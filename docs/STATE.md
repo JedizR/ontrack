@@ -9,10 +9,9 @@ Where things stand. Read first, update last, one screen. Why things are as they 
 
 ### Before or just after merging v3.0.0
 
-1. Apply `supabase/migrations/0008_shared_weeks.sql` (`supabase db push`), then run `pnpm test:live`. It is additive. Until it is applied, Friends hides the week board and everything else works.
-2. Merge, tag `v3.0.0`, wait for the deploy, `pnpm smoke:prod` ([OPERATIONS.md](OPERATIONS.md), Release).
-3. The iPhone app: sign it once with the owner's Apple ID and run it on the phone ([IOS.md](IOS.md)).
-4. Look at these on the real phone; no test here can: the camera (macro, zoom, light), a real photo read, a real barcode, the map's tiles, VoiceOver.
+1. Merge, tag `v3.0.0`, wait for the deploy, `pnpm smoke:prod` ([OPERATIONS.md](OPERATIONS.md), Release).
+2. The iPhone app: sign it once with the owner's Apple ID and run it on the phone ([IOS.md](IOS.md)).
+3. Look at these on the real phone; no test here can: the camera (macro, zoom, light), a real photo read, a real barcode, the map's tiles, VoiceOver.
 
 ### Known limits
 
@@ -34,7 +33,7 @@ In order. The reasons are in [PRODUCT.md](PRODUCT.md), Next.
 
 ## What is real
 
-- GitHub `JedizR/ontrack` (public: a scan on 23 December found no key in it or its history; CI on every pull request). Vercel `jedizrs-projects/ontrack` (Hobby; `main` is production, every branch gets a preview). Supabase `ontrack` (Singapore, free, migrations 0001 to 0007 applied). A daily cron keeps the database awake.
+- GitHub `JedizR/ontrack` (public: a scan on 23 December found no key in it or its history; CI on every pull request). Vercel `jedizrs-projects/ontrack` (Hobby; `main` is production, every branch gets a preview). Supabase `ontrack` (Singapore, free, migrations 0001 to 0008 applied). A daily cron keeps the database awake.
 - Preview and production share one database.
 - Sign in: Google (the consent screen is in Testing) and 6 digit email codes.
 - Gemini on the owner's prepaid credits. Free: 5 AI meal logs a day, 10 AI answers a month. Pro: 100 a day.
