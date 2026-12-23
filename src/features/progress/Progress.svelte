@@ -1,142 +1,197 @@
-<!-- SCREENS.md section 9, Progress (R3): two haze cards, the weight trend and the consistency, then the chart card (what it
-     shows, the chart, its range under it as a finance app has it, three small boxes), then what the chart shows in more
-     detail (the goal, maintenance, intake, training), the weeks, check-ins (this week's first when it is ready), History. -->
+<!-- Progress: is it working, in one look. One number and its chart, then the days kept, then quiet rows: the check-in,
+     the goal, the target, the week's recap, Ask and everything past. -->
 <script lang="ts">
-  import * as t from '$words';
-  import Figure from '$ui/Figure.svelte';
-  import Count from '$ui/Count.svelte';
+  import Sparkles from '@lucide/svelte/icons/sparkles';
+  import Bar from '$ui/Bar.svelte';
   import Box from '$ui/Box.svelte';
-  import Facts from '$ui/Facts.svelte';
+  import BoxHead from '$ui/BoxHead.svelte';
   import Button from '$ui/Button.svelte';
+  import Count from '$ui/Count.svelte';
+  import CoachCard from '$ui/CoachCard.svelte';
+  import DayChart from '$ui/DayChart.svelte';
+  import Disclosure from '$ui/Disclosure.svelte';
+  import Medal from '$ui/Medal.svelte';
   import Row from '$ui/Row.svelte';
   import Segmented from '$ui/Segmented.svelte';
-  import Track from '$ui/Track.svelte';
-  import EmptyState from '$ui/EmptyState.svelte';
-  import TrendChart from '$ui/TrendChart.svelte';
-  import WeekBars from '$ui/WeekBars.svelte';
   import TrainDots from '$ui/TrainDots.svelte';
-  import { db } from '$data/store.svelte';
-  import { view } from '$ui/view.svelte';
+  import TrendChart from '$ui/TrendChart.svelte';
+  import AskCard from './AskCard.svelte';
+  import BadgesCard from './BadgesCard.svelte';
+  import HistoryCard from './HistoryCard.svelte';
   import { cards } from '$ui/cards.svelte';
+  import { view } from '$ui/view.svelte';
+  import { haptic } from '$ui/haptics';
+  import { db } from '$data/store.svelte';
   import { prefs } from '$data/prefs.svelte';
+  import { badges } from '$core/badges';
   import { accountOf, checkinDueOn } from '$core/progress';
   import { baseline, dayCounts, effectiveRate, proteinBand, roundTarget, weeklyEee, U, V } from '$core/engine';
-  import DayChart from '$ui/DayChart.svelte';
-  import AskCard from './AskCard.svelte';
-  import Sparkles from '@lucide/svelte/icons/sparkles';
   import { dayView, planFor } from '$core/day';
   import { addDays, dayTitle, daysBetween, shortDate, yearOf } from '$core/dates';
   import { kgToLb, weightText } from '$core/units';
-  import { haptic } from '$ui/haptics';
-  import Check from '@lucide/svelte/icons/check';
-  import Disclosure from '$ui/Disclosure.svelte';
-  import Dumbbell from '@lucide/svelte/icons/dumbbell';
-  import ChevronRight from '@lucide/svelte/icons/chevron-right';
-  import { LIBRARY } from '$core/tables/exercises';
   import { num } from '$core/format';
-  import HistoryCard from './HistoryCard.svelte';
-  import CoachCard from '$ui/CoachCard.svelte';
   import { askFacts, weekFacts } from '$core/coach-facts';
   import type { CoachRequest } from '$core/coach-api';
   import type { Checkin } from '$core/records';
-  const tray = $derived(prefs.tray);
-  // the weigh-in flow loads on first use, as on Today
-  const weighIn = (date: string) => import('$features/log/weigh').then((m) => m.weighIn(date));
+  import * as t from '$words';
+
+  // the weigh-in loads on first use, as on Today
+  const weighIn = () => import('$features/log/weigh').then((m) => m.weighIn(view.today));
+  const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+  const round = (v: number | null) => (v == null ? null : Math.round(v));
 
   const acct = $derived(accountOf(db));
   const profile = $derived(db.get('profile', 'profile'));
   const plans = $derived(db.live('plan'));
   const today = $derived(view.today);
   const plan = $derived(planFor(plans, today));
-  const hasProgram = $derived(!!db.get('program', 'program')?.sessions.length);
+  const program = $derived(db.get('program', 'program'));
 
-  // R3, finance-app ranges (1W 1M 3M 6M 1Y All) in whole weeks, so the weeks below cover exactly the days in view. 1W, 1M and All always show; a longer
-  // one shows once the account is older than the one before it
-  const age = $derived(acct?.first ? daysBetween(acct.first, today) + 1 : 1);
-  const RANGES = $derived([1, 4, 13, 26, 52].map((w) => w * U.daysPerWeek).filter((d, i, all) => i < 2 || age > all[i - 1]).concat(0));
+  // ----- what the hero shows, and over how long: whole weeks, a longer range once the account is older than the one before -----
+  type Show = 'weight' | 'calories' | 'protein' | 'training';
+  const SHOWS: { value: Show; label: string; short?: string }[] = [
+    { value: 'weight', label: t.progress.weight },
+    { value: 'calories', label: t.progress.calories, short: t.progress.caloriesShort },
+    { value: 'protein', label: t.today.protein },
+    { value: 'training', label: t.progress.training, short: t.progress.trainingShort },
+  ];
+  let show = $state<Show>('weight');
   let range = $state(4 * U.daysPerWeek);
-  // the first day in view: the range's start, or the account's first day when that is later
+  const age = $derived(acct?.first ? daysBetween(acct.first, today) + 1 : 1);
+  const ranges = $derived([1, 4, 13, 26, 52].map((w) => w * U.daysPerWeek).filter((d, i, all) => i < 2 || age > all[i - 1]).concat(0));
   const from = $derived.by(() => {
     const first = acct?.first ?? today;
     const start = range ? addDays(today, 1 - range) : first;
     return start > first ? start : first;
   });
   const span = $derived(daysBetween(from, today));
+  const daily = $derived(span < 4 * U.daysPerWeek);
+  const weeks = $derived(acct ? acct.weeks(today, Math.ceil((span + 1) / U.daysPerWeek)) : []);
+  const days = $derived(weeks.flatMap((w) => w.days).filter((d) => d.date >= from && d.date <= today));
+  const complete = $derived(days.filter((d) => d.complete));
 
-  // today's check-in numbers: the measured rate and maintenance
+  // ----- weight -----
   const result = $derived(acct?.checkinOn(today) ?? null);
   const metric = $derived(profile?.units !== 'imperial');
+  const unit = $derived(metric ? t.after.kg : t.after.lb);
   const inUnit = (kg: number) => (metric ? kg : kgToLb(kg));
+  const one = (v: number) => v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '-' : ''}${num(Math.abs(v), 1)}`;
   const trendNow = $derived(acct?.trendOn(today));
+  const lastKg = $derived(acct?.points.at(-1)?.kg);
   const points = $derived(
-    acct?.points.filter((p) => p.date >= from && p.date <= today).map((p) => ({ day: daysBetween(from, p.date), value: inUnit(p.kg), trend: inUnit(p.trend) })) ?? [],
+    (acct?.points ?? []).filter((p) => p.date >= from && p.date <= today).map((p) => ({
+      day: daysBetween(from, p.date), value: inUnit(p.kg), trend: inUnit(p.trend),
+      facts: [dayTitle(p.date), `${one(inUnit(p.kg))} ${unit}`, t.progress.trendRead(one(inUnit(p.trend)))],
+    })),
   );
-  const targetRate = $derived(plan && profile ? (plan.goal === 'maintain' ? 0 : effectiveRate(plan, profile.sex) * (plan.goal === 'lose' ? -1 : 1)) : 0);
-  // the band: the target rate, give or take the change the check-in still calls on track (SCIENCE.md section 10)
-  const band = $derived({ perDay: inUnit(((targetRate / U.percent) * (trendNow ?? 0)) / U.daysPerWeek), tol: inUnit(V.onTrackChange / V.kcalPerKg) });
+  /** how much the trend moved since `date`, in the user's unit */
+  const since = (date: string) => {
+    const was = acct?.trendOn(date);
+    return trendNow == null || was == null ? null : Math.round((inUnit(trendNow) - inUnit(was)) * 10) / 10 || 0;
+  };
   const rate = $derived(result?.stats.ratePctPerWeek ?? null);
-  // what the trend moved over the range: from its value on the first day in view (the first weigh-in's, before there is one)
-  const thenKg = $derived(acct?.trendOn(from));
-  const then = $derived(thenKg != null && Number.isFinite(thenKg) ? inUnit(thenKg) : points[0]?.trend);
-  const delta = $derived(trendNow != null && then != null ? Math.round((inUnit(trendNow) - then) * 10) / 10 || 0 : null);
-  const signed = (d: number) => `${d > 0 ? '+' : ''}${num(d, 1)}`;
+  const targetRate = $derived(plan && profile && plan.goal !== 'maintain' ? effectiveRate(plan, profile.sex) * (plan.goal === 'lose' ? -1 : 1) : 0);
+  const weightLine = $derived.by(() => {
+    if (lastKg == null) return t.progress.noWeighIns;
+    if (trendNow == null || (acct?.points.length ?? 0) < 2) return t.progress.oneWeighIn;
+    if (rate != null) {
+      const perWeek = Math.round((rate / U.percent) * inUnit(trendNow) * 10) / 10;
+      return t.progress.weekly(perWeek, `${num(Math.abs(perWeek), 1)} ${unit}`, result?.proposal.reason === 'on_track');
+    }
+    const moved = since(from) ?? 0;
+    return t.progress.moved(moved, `${num(Math.abs(moved), 1)} ${unit}`, t.progress.rangeName[range]);
+  });
+  const week = $derived(since(addDays(today, -7)));
+  // how far the weigh-ins are from the two things the first check-in needs
+  const needs = $derived.by(() => {
+    const p = (acct?.points ?? []).filter((w) => daysBetween(w.date, today) < V.rateWindowDays);
+    if (p.length < V.minWeighIns) return t.progress.ofWeighIns(num(p.length), num(V.minWeighIns));
+    return t.progress.ofDays(num(Math.min(V.minSpanDays, daysBetween(p[0].date, p.at(-1)!.date) + 1)), num(V.minSpanDays));
+  });
 
-  // R1: the goal weight, its own card: how far from the first weigh-in to the goal, and how much is left
+  // ----- the goal: how far from the first weigh-in to the goal weight -----
   const goalKg = $derived(plan?.goalWeightKg);
-  const startKg = $derived(acct?.points[0]?.kg);
   const goalFrac = $derived.by(() => {
-    if (!goalKg || startKg == null || trendNow == null) return null;
-    const total = Math.abs(goalKg - startKg);
+    const start = acct?.points[0]?.kg;
+    if (!goalKg || start == null || trendNow == null) return null;
+    const total = Math.abs(goalKg - start);
     if (total < 0.2) return null;
-    const done = goalKg > startKg ? trendNow - startKg : startKg - trendNow;
-    return { done: Math.min(total, Math.max(0, done)), total };
+    return { total, done: Math.min(total, Math.max(0, goalKg > start ? trendNow - start : start - trendNow)) };
   });
   const goalLine = $derived.by(() => {
-    if (!goalKg || trendNow == null || !plan || plan.goal === 'maintain') return goalKg ? '' : t.plan.goalWeightHint;
+    if (!goalKg || trendNow == null || !plan || !profile || plan.goal === 'maintain') return '';
     const left = plan.goal === 'lose' ? trendNow - goalKg : goalKg - trendNow;
-    if (left <= 0) return t.progress.goalReached;
-    return t.plan.toGo(weightText(left, profile?.units ?? 'metric'));
+    return left <= 0 ? t.progress.goalReached : t.plan.toGo(weightText(left, profile.units));
   });
 
+  // ----- calories and protein -----
+  const avgKcal = $derived(round(mean(complete.map((d) => d.intake))));
+  const gap = $derived(avgKcal == null ? 0 : avgKcal - Math.round(mean(complete.map((d) => d.target))!));
+  // calories out: what living takes (the plan's baseline) plus the sessions done
+  const outOf = (d: (typeof days)[number]) => (d.living ?? 0) + (d.exercise ?? 0);
+  const avgOut = $derived(round(mean(days.map(outOf))));
+  const avgExercise = $derived(round(mean(days.map((d) => d.exercise ?? 0))));
   const measured = $derived(result?.stats.tdeeObserved ?? null);
   const formula = $derived(plan && profile ? baseline(plan.bmr, profile.neat) + weeklyEee(plan) / U.daysPerWeek : 0);
+  const avgProtein = $derived(round(mean(complete.map((d) => d.protein))));
+  const band = $derived(plan ? proteinBand(plan.proteinG) : ([0, 0] as const));
+  const inBand = (g: number) => g >= band[0] && g <= band[1];
+  const bars = $derived.by(() => {
+    if (!plan || !profile) return [];
+    const kcal = show === 'calories', unitOf = kcal ? t.after.kcal : t.after.g;
+    const facts = (date: string, v: number | null, more: string | false) => [shortDate(date), v == null ? t.progress.notLogged : `${num(Math.round(v))} ${unitOf}`, ...(more ? [more] : [])];
+    if (daily) return days.map((d) => {
+      const v = d.items ? (kcal ? d.intake : d.protein) : null;
+      return { value: v, target: kcal ? d.target : plan.proteinG, faint: !d.complete, reached: kcal ? d.onTrack : d.complete && inBand(d.protein), facts: facts(d.date, v, kcal && t.progress.burned(num(Math.round(outOf(d))))) };
+    });
+    return weeks.map((w) => {
+      const v = kcal ? w.meanIntake : w.meanProtein, target = kcal ? w.meanTarget : plan.proteinG;
+      return { value: v, target, reached: v != null && (kcal ? dayCounts(plan.goal, v, target, profile.sex) : inBand(v)), facts: facts(w.start, v, false) };
+    });
+  });
 
-  const weeks = $derived(acct ? acct.weeks(today, Math.ceil((span + 1) / U.daysPerWeek)) : []);
-  const complete = $derived(weeks.flatMap((w) => w.days.filter((d) => d.complete)));
-  const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-  const bars = $derived(
-    weeks.map((w) => ({ avg: w.meanIntake, target: w.meanTarget, reached: w.meanIntake != null && !!plan && !!profile && dayCounts(plan.goal, w.meanIntake, w.meanTarget, profile.sex) })),
-  );
-  const four = $derived(acct ? acct.weeks(today, 4) : []);
-
-  // the training card (PRD F20): the weeks cover exactly the days in view, so a week's average divides by those days,
-  // a short first week counting as a whole one
+  // ----- training: sessions marked done against planned. A short first week counts as a whole one -----
   const training = $derived.by(() => {
     const sum = (k: 'planned' | 'done' | 'strength' | 'cardioMinutes') => weeks.reduce((a, w) => a + w.training[k], 0);
     const per = U.daysPerWeek / Math.max(span + 1, U.daysPerWeek);
-    // rounded as shown, so the words and the track agree on whether the target is reached
     return { planned: sum('planned'), done: sum('done'), strength: Math.round(sum('strength') * per * 10) / 10, cardio: Math.round(sum('cardioMinutes') * per) };
   });
-  // R1: "at a glance", Cal AI's top tiles: the four weeks' on track days, the range's sessions, the range's average intake
-  const onTrackDays = $derived(four.reduce((n, w) => n + w.onTrack, 0));
+  const dots = $derived((acct?.weeks(today, 5) ?? []).flatMap((w) => w.days).map((d) => ({ date: d.date, state: d.sessions.some((s) => s.status === 'done') ? 'done' : d.sessions.length ? 'missed' : 'rest' }) as const));
   const thisWeek = $derived(weeks.at(-1)?.training);
-  const avgKcal = $derived(complete.length ? Math.round(mean(complete.map((d) => d.intake))) : null);
-  const avgProtein = $derived(complete.length ? Math.round(mean(complete.map((d) => d.protein))) : null);
 
-  // R2, the AI week recap (WHOOP's weekly report, numbers as slots): this week so far, once a day is fully logged
+  // ----- the hero in words -----
+  const hero = $derived.by((): { label: string; value: number | null; from?: number; format?: (v: number) => string; unit: string; line: string } => {
+    if (show === 'weight') {
+      const v = points.length > 1 && trendNow != null ? inUnit(trendNow) : lastKg != null ? inUnit(lastKg) : null;
+      return { label: t.progress.weightTrend, value: v, from: points[0]?.trend, format: one, unit, line: weightLine };
+    }
+    if (show === 'calories') return { label: t.progress.eaten, value: avgKcal, unit: t.after.kcal, line: avgKcal == null ? t.progress.intakeNone : t.progress.vsTarget(gap, num(Math.abs(gap))) };
+    if (show === 'protein') return { label: t.progress.proteinAvg, value: avgProtein, unit: t.after.g, line: avgProtein == null ? t.progress.intakeNone : t.progress.inRange(num(complete.filter((d) => inBand(d.protein)).length), num(complete.length)) };
+    if (!training.planned) return { label: t.progress.sessions, value: null, unit: '', line: program?.sessions.length ? t.progress.trainingSoon : t.progress.trainingNone };
+    return { label: t.progress.sessions, value: training.done, unit: t.after.ofPlanned(num(training.planned)), line: thisWeek?.planned ? t.progress.weekPills(num(thisWeek.done), num(thisWeek.planned)) : '' };
+  });
+
+  // ----- check-ins -----
+  const checkins = $derived(db.live('checkin').map((r) => r.data).sort((a, b) => b.date.localeCompare(a.date)));
+  const due = $derived(!!profile && checkinDueOn(plans, profile.checkinWeekday, today) && !checkins.some((c) => c.date === today));
+  function outcome(c: Checkin) {
+    const { reason, kcalChange } = c.proposal;
+    if (c.decision === 'accepted') return kcalChange > 0 ? t.progress.raised(num(kcalChange)) : t.progress.lowered(num(-kcalChange));
+    return reason === 'raise' || reason === 'lower' ? t.progress.keptTarget : t.progress.outcome[reason];
+  }
+  const past = $derived(checkins.map((c) => ({ date: c.date, outcome: outcome(c) })));
+
+  // ----- the week's recap once a day is fully logged; Ask is open from the first day -----
   const weekReq = $derived.by((): CoachRequest | null => {
     const w = acct?.weeks(today, 1)[0];
     if (!w || !plan || !profile || !w.days.some((d) => d.complete)) return null;
-    const now = acct?.trendOn(today);
-    const was = acct?.trendOn(addDays(today, -7));
-    const trend = now != null && was != null && Number.isFinite(was) ? { now, was } : undefined;
+    const now = acct?.trendOn(today), was = acct?.trendOn(addDays(today, -7));
+    const trend = now != null && was != null ? { now, was } : undefined;
     return { kind: 'week', facts: weekFacts({ week: w, proteinG: plan.proteinG, units: profile.units, trend, logs: db.live('slog').map((r) => r.data) }), localDate: today };
   });
-
-  // Ask Ontrack (27 Nov): open from the first day, told who the user is, their plan, their day and program, then the week
   const asked = $derived.by(() => {
     if (!plan || !profile) return null;
-    const program = db.get('program', 'program');
     const meals = db.live('meal').map((r) => r.data).filter((m) => m.date === today).sort((a, b) => b.at.localeCompare(a.at));
     const d = dayView({ plan, sex: profile.sex, mode: profile.calorieMode, date: today, sessions: program?.sessions ?? [], logs: db.live('slog').map((r) => r.data), meals });
     const weighed = db.live('weight').map((r) => r.data).filter((w) => w.date <= today).sort((a, b) => a.date.localeCompare(b.date)).at(-1);
@@ -145,302 +200,112 @@
       day: { ...d, sessions: d.sessions.map((s) => ({ name: s.session.name, done: s.status === 'done' })) }, meals: meals.map((m) => m.title).filter(Boolean), program,
     });
   });
-  const checkins = $derived(db.live('checkin').map((r) => r.data).sort((a, b) => b.date.localeCompare(a.date)));
-  const due = $derived(!!profile && checkinDueOn(plans, profile.checkinWeekday, today) && !checkins.some((c) => c.date === today));
-  function outcome(c: Checkin) {
-    const { reason, kcalChange } = c.proposal;
-    if (c.decision === 'accepted') return kcalChange > 0 ? t.progress.raised(num(kcalChange)) : t.progress.lowered(num(-kcalChange));
-    return reason === 'raise' || reason === 'lower' ? t.progress.kept : t.progress.outcome[reason];
-  }
-  let history = $state(false);
-  let asking = $state(false);
 
-  // R2, the owner (17 November): the chart is Progress's main content, and the user picks what it shows
-  type Show = 'weight' | 'calories' | 'protein' | 'training';
-  // four fit at the largest text when two of them show their short names (Kcal, Train); the full name is still read out
-  const SHOWS: { value: Show; label: string; short?: string }[] = [
-    { value: 'weight', label: t.progress.weight },
-    { value: 'calories', label: t.progress.calories, short: t.progress.caloriesShort },
-    { value: 'protein', label: t.today.protein },
-    { value: 'training', label: t.progress.training, short: t.progress.trainingShort },
-  ];
-  let show = $state<Show>('weight');
-  const inRange = $derived(weeks.flatMap((w) => w.days).filter((d) => d.date >= from && d.date <= today));
-  const sessionBars = $derived(weeks.map(({ training: k }) => ({ avg: k.done, target: k.planned, reached: k.planned > 0 && k.done >= k.planned })));
-  // R7b, the owner: a dot a day, green with a workout done (a rest day's activity too), grey a training day without, an outline a rest day
-  // the owner (25 Nov): always this week and the three before it, as a habit tracker's month; the range sets the boxes
-  const dots = $derived((acct ? acct.weeks(today, 5).flatMap((w) => w.days) : []).map((d) => ({ date: d.date, state: d.sessions.some((s) => s.status === 'done') ? 'done' : d.sessions.length ? 'missed' : 'rest' }) as const));
-  const daily = $derived(span < 4 * U.daysPerWeek);
-  // calories in against calories out: what living takes (the plan's baseline) plus the sessions done
-  const outOf = (d: (typeof inRange)[number]) => (d.living ?? 0) + (d.exercise ?? 0);
-  const avgOut = $derived(inRange.length ? Math.round(mean(inRange.map(outOf))) : null);
-  const avgExercise = $derived(inRange.length ? Math.round(mean(inRange.map((d) => d.exercise ?? 0))) : null);
-  const balance = $derived(avgKcal != null && avgOut != null ? avgKcal - avgOut : null);
-  const signedKcal = (n: number) => `${n > 0 ? '+' : n < 0 ? '-' : ''}${num(Math.abs(n))}`;
-  const calDays = $derived(inRange.map((d) => ({ value: d.items ? d.intake : null, faint: !d.complete, reached: d.onTrack, out: d.living != null ? { living: d.living, exercise: d.exercise ?? 0 } : undefined })));
-  // protein against its band
-  const pBand = $derived(plan ? proteinBand(plan.proteinG) : ([0, 0] as [number, number]));
-  const inBand = (g: number) => g >= pBand[0] && g <= pBand[1];
-  const proDays = $derived(inRange.map((d) => ({ value: d.items ? d.protein : null, faint: !d.complete, reached: d.complete && inBand(d.protein) })));
-  const proteinHit = $derived(complete.filter((d) => inBand(d.protein)).length);
-  const proBars = $derived(weeks.map((w) => ({ avg: w.meanProtein, target: plan?.proteinG ?? 0, reached: w.meanProtein != null && inBand(w.meanProtein) })));
-  // what the chart has to draw; with nothing, it says so in its middle
-  const hasData = $derived(
-    show === 'weight' ? points.length > 1 : show === 'training' ? training.planned > 0 : inRange.some((d) => d.items > 0),
-  );
-  const lastKg = $derived(acct?.points.at(-1)?.kg);
-  // how many days the weigh-ins so far cover, the second thing the first check-in needs
-  const spanDays = $derived(acct && acct.points.length ? daysBetween(acct.points[0].date, acct.points.at(-1)!.date) + 1 : 0);
-  const changeOf = (days: number) => {
-    const was = acct?.trendOn(addDays(today, -days));
-    return trendNow == null || was == null || !Number.isFinite(was) ? null : signed(Math.round((inUnit(trendNow) - inUnit(was)) * 10) / 10 || 0);
-  };
+  // ----- days kept: five medals around the next one -----
+  const kept = $derived(badges(db.live('meal').map((r) => r.data)));
+  const medals = $derived.by(() => {
+    const at = kept.all.findIndex((b) => b.id === kept.next);
+    const start = Math.max(0, Math.min(kept.all.length - 5, (at < 0 ? kept.all.length : at) - 2));
+    return kept.all.slice(start, start + 5);
+  });
+
+  let asking = $state(false), badging = $state(false);
+  let history = $state<'checkins' | 'days' | null>(null);
 </script>
 
-{#snippet meter(title: string, line: string | string[], value: number, target: number, zone: [number, number], testid: string)}
-  {@const facts = [line].flat()}
-  <div data-testid={testid}>
-    <p class="text-body font-semibold">{title}</p>
-    <p class="text-callout text-ink-2"><Facts {facts} /></p>
-    <div class="mt-2"><Track grow {value} {target} {zone} label="{title}. {facts.join(', ')}" /></div>
-  </div>
-{/snippet}
-
-<section aria-label={t.tabs.progress} data-testid="tab-progress" class="flex flex-col gap-3 pt-2 [@media(max-height:620px)]:pt-0">
+<section aria-label={t.tabs.progress} data-testid="tab-progress" class="flex flex-col gap-7 pt-1">
   {#if !acct || !plan || !profile}
     <p class="text-ink-2" data-testid="no-plan">{t.today.noPlan}</p>
   {:else}
-    <!-- R3, the owner (19 November): ONE white card holding sub-boxes, built as Today's. Its first row is two gradient boxes side by
-         side, the weight trend and the consistency, each an eyebrow, a figure and one line on the same rows (the left one is the
-         way to weigh in, no button). Then what the chart shows, the chart and its range (a row of short pills under it, the chosen
-         one filled, as in a finance app), and the last row three small grey boxes. The boxes at the card's corners take its corner
-         less the gap (U1b). Words on the gradients are night in both themes, as the Add sheet's composer -->
-    {@const unit = metric ? t.after.kg : t.after.lb}
-    {@const trending = trendNow != null && points.length > 1}
-    <section class="flex flex-col gap-2 {tray ? 'bg-surface shadow-card rounded-xl p-2' : ''}" aria-label={SHOWS.find((x) => x.value === show)?.label} data-testid="progress-{show === 'weight' ? 'weight' : `chart-${show}`}">
-      <div class="grid grid-cols-2 gap-2">
-        <button type="button" class="text-night rounded-tl-sheet flex min-w-0 flex-col rounded-md p-5 text-left transition-transform duration-[var(--d-press)] active:scale-[0.98] [@media(max-height:620px)]:p-4 [background:var(--grad-trend)]" data-theme="light" aria-describedby="weigh-hint" onclick={() => weighIn(today)} data-testid="progress-log-weight">
-          <span class="text-eyebrow text-night/70">{t.progress.weightTrend}</span>
-          <span class="mt-2 flex items-baseline gap-1">
-            {#if trending}
-              <!-- always one decimal: a trend of 60.0 is a measurement, and the lighter tenth keeps 72.4 from reading as 724 -->
-              <span class="text-display" data-testid="progress-trend"><Count value={inUnit(trendNow)} from={points[0].trend} format={(v) => v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}>{#snippet children(text)}<Figure {text} />{/snippet}</Count></span>
-            {:else if lastKg != null}
-              <span class="text-display" data-testid="progress-last"><Figure text={inUnit(lastKg).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} /></span>
-            {:else}
-              <!-- nothing weighed yet: a faint stand-in for the figure, never a word at its size -->
-              <span class="bg-night/10 h-9 w-20 rounded-full" aria-hidden="true"></span>
-            {/if}
-            {#if lastKg != null}<span class="text-callout text-night/70">{unit}</span>{/if}
-          </span>
-          <span class="text-caption mt-1">
-            {#if trending}<Facts rest="text-night/70" facts={[delta != null && `${signed(delta)} ${unit}`, t.progress.rangeName[range]]} />
-            {:else}<span class="text-night/70">{lastKg != null ? t.after.lastWeigh : t.progress.noWeighIns}</span>{/if}
-          </span>
-        </button>
-        <span id="weigh-hint" hidden>{t.weigh.action}</span>
-        <div class="text-night rounded-tr-sheet flex min-w-0 flex-col rounded-md p-5 [@media(max-height:620px)]:p-4 [background:var(--grad-streak)]" data-theme="light" role="group" aria-label={t.progress.consistency} data-testid="progress-consistency">
-          <span class="text-eyebrow text-night/70">{t.progress.consistency}</span>
-          <span class="mt-2 flex items-baseline gap-1"><span class="text-display" data-testid="progress-consistency-days"><Count value={onTrackDays} from={0} /></span><span class="text-callout text-night/70">{t.after.days}</span></span>
-          <span class="text-caption mt-1"><Facts rest="text-night/70" facts={[t.after.onTrack, t.progress.fourWeeks]} /></span>
-        </div>
+    <Segmented bind:value={show} options={SHOWS} label={t.progress.metricLabel} />
+
+    <div data-testid="progress-{show}">
+      <p class="text-caption text-ink-2">{hero.label}</p>
+      <div class="flex min-h-12 items-end justify-between gap-3">
+        <p class="text-display num min-w-0">
+          {#if hero.value != null}<span data-testid="progress-value">{#key show}<Count value={hero.value} from={hero.from} format={hero.format} />{/key}</span><span class="text-callout text-ink-3 font-normal tracking-normal">{' '}{hero.unit}</span>{/if}
+        </p>
+        {#if show === 'weight'}<Button size="sm" onclick={weighIn} data-testid="progress-log-weight">{t.weigh.action}</Button>
+        {:else if (show === 'calories' || show === 'protein') && avgKcal == null}<Button size="sm" onclick={() => (cards.add = true)} data-testid="progress-add">{t.shell.add}</Button>
+        {:else if show === 'training' && !program?.sessions.length}<Button size="sm" onclick={() => { prefs.tab = 1; scrollTo({ top: 0 }); }} data-testid="progress-plan">{t.progress.planWeek}</Button>{/if}
       </div>
+      <p class="text-callout text-ink-2 num" data-testid="progress-line">{hero.line}</p>
 
-      <Segmented bind:value={show} options={SHOWS} label={t.progress.metricLabel} />
-
-      {#snippet box(label: string, value: string, cap: string, corner: string, testid: string, onclick?: () => void)}
-        {#if onclick}
-          <button type="button" class="bg-surface-2 active:bg-surface-3 {corner} flex min-h-[calc(var(--s-16)+var(--s-4))] min-w-0 flex-col justify-start rounded-md px-4 py-3 text-left transition-colors duration-[var(--d-press)]" {onclick} data-testid={testid}>
-            <span class="text-caption text-ink-2">{label}</span><span class="text-subhead num">{value}</span>{#if cap}<span class="text-caption text-ink-2">{cap}</span>{/if}
-          </button>
-        {:else}
-          <div class="bg-surface-2 {corner} flex min-h-[calc(var(--s-16)+var(--s-4))] min-w-0 flex-col justify-start rounded-md px-4 py-3" data-testid={testid}>
-            <span class="text-caption text-ink-2">{label}</span><span class="text-subhead num">{value}</span>{#if cap}<span class="text-caption text-ink-2">{cap}</span>{/if}
-          </div>
-        {/if}
-      {/snippet}
-
-      <!-- the chart, always there: with nothing to show yet it is a grey box with one line. A new range or metric draws it again -->
-      <div class={tray ? 'px-2' : ''} data-testid="progress-chart">
+      <div class="mt-3" data-testid="progress-chart">
         {#key `${show}${range}`}
-          {#if !hasData}
-            <div class="text-caption text-ink-2 bg-surface-2 grid h-[156px] place-items-center rounded-md" data-testid="chart-empty">{t.progress.noData}</div>
-          {:else if show === 'weight'}
-            <TrendChart {points} {span} {band} from={shortDate(from)} to={shortDate(today)} label={t.progress.chart(shortDate(from), shortDate(today), num(inUnit(trendNow ?? points[0].value), 1))} />
-          {:else if show === 'calories'}
-            {#if daily}<DayChart height={134} days={calDays} from={shortDate(from)} to={shortDate(today)} label={t.progress.bars(num(weeks.length))} />
-            {:else}<WeekBars weeks={bars} height={134} from={shortDate(weeks[0].start)} to={shortDate(today)} label={t.progress.bars(num(weeks.length))} />{/if}
-            <div class="text-caption text-ink-2 mt-1 flex flex-wrap justify-center gap-x-4 gap-y-1" aria-hidden="true">
-              <span class="inline-flex items-center gap-1.5"><i class="bg-progress size-2.5 rounded-xs"></i>{t.progress.legendIn}</span>
-              {#if daily}<span class="inline-flex items-center gap-1.5"><i class="bg-ink h-0.5 w-3 rounded-full"></i>{t.progress.legendOut}</span>
-              <span class="inline-flex items-center gap-1.5"><i class="bg-lavender size-2.5 rounded-xs"></i>{t.progress.legendExercise}</span>{/if}
-            </div>
-          {:else if show === 'protein'}
-            {#if daily}<DayChart days={proDays} band={pBand} from={shortDate(from)} to={shortDate(today)} label={t.progress.bars(num(weeks.length))} />
-            {:else}<WeekBars weeks={proBars} from={shortDate(weeks[0].start)} to={shortDate(today)} label={t.progress.bars(num(weeks.length))} />{/if}
-          {:else}
+          {#if show === 'weight'}
+            <TrendChart {points} {span} goal={goalKg ? { value: inUnit(goalKg), text: t.progress.goalAt(weightText(goalKg, profile.units)) } : undefined} from={shortDate(from)} to={shortDate(today)} label={t.progress.chart(shortDate(from), shortDate(today), trendNow == null ? '' : one(inUnit(trendNow)))} />
+          {:else if show === 'training'}
             <TrainDots days={dots} {today} label={t.progress.trainDots(num(dots.filter((d) => d.state === 'done').length), num(dots.filter((d) => d.state !== 'rest').length))} />
+          {:else}
+            <DayChart {bars} from={shortDate(daily ? from : weeks[0].start)} to={shortDate(today)} label={show === 'calories' ? t.progress.kcalChart : t.progress.proteinChart} />
           {/if}
         {/key}
-        <!-- small text pills, equal and left under the chart, the chosen one filled (the 44 tap is the button, the pill is 32) -->
-        <div class="mt-1 flex" role="radiogroup" aria-label={t.progress.range}>
-          {#each RANGES as d (d)}
-            <button type="button" role="radio" aria-checked={range === d} aria-label={t.progress.rangeName[d]} class="group grid min-h-11 min-w-11 place-items-center" onclick={() => { if (range !== d) { haptic(); range = d; } }} data-testid="range-{d}">
-              <span class="text-callout grid h-8 min-w-11 place-items-center rounded-full px-3 font-semibold transition-colors duration-[var(--d-ui)] {range === d ? 'bg-ink text-canvas' : 'text-ink-2 group-active:bg-surface-2'}">{t.progress.rangeShort[d]}</span>
-            </button>
-          {/each}
-        </div>
+      </div>
+      <!-- the training grid is always four weeks; the range still sets its numbers -->
+      <div class="mt-1 flex justify-center" role="radiogroup" aria-label={t.progress.range}>
+        {#each ranges as d (d)}
+          <button type="button" role="radio" aria-checked={range === d} aria-label={t.progress.rangeName[d]} class="group grid min-h-11 min-w-12 place-items-center" onclick={() => { if (range !== d) { haptic(); range = d; } }} data-testid="range-{d}">
+            <span class="text-callout grid h-8 min-w-11 place-items-center rounded-full px-2 {range === d ? 'bg-surface-2 font-medium' : 'text-ink-2 group-active:bg-surface-2'}">{t.progress.rangeShort[d]}</span>
+          </button>
+        {/each}
       </div>
 
-      <div class="grid grid-cols-3 gap-2" data-testid="progress-boxes">
+      <div data-testid="progress-facts">
         {#if show === 'weight'}
-          {#if rate != null}
-            {@render box(t.progress.boxPace, `${num(rate, 1)}${t.after.percent}`, t.progress.target(num(targetRate, 1)), 'rounded-bl-sheet', 'progress-box-pace')}
-          {:else}
-            <!-- before the first check-in: how far the weigh-ins are to the two things it needs -->
-            {@render box(t.progress.boxCheckin, acct.points.length < V.minWeighIns ? t.after.daysOf(num(acct.points.length), num(V.minWeighIns)) : t.after.daysOf(num(Math.min(V.minSpanDays, spanDays)), num(V.minSpanDays)), acct.points.length < V.minWeighIns ? t.after.weighIns : t.after.days, 'rounded-bl-sheet', 'progress-box-pace')}
-          {/if}
-          {@render box(t.progress.boxWeek, changeOf(7) ?? t.progress.dash, changeOf(7) ? unit : '', '', 'progress-box-week')}
-          {@render box(t.progress.boxGoal, goalKg ? weightText(goalKg, profile.units) : t.goal[plan.goal], goalKg ? goalLine : t.progress.change, 'rounded-br-sheet', 'progress-goal-row', () => (cards.goal = true))}
+          {#if rate != null}<Row title={t.progress.pace} caption={t.progress.target(num(targetRate, 1))} value={num(rate, 1)} unit={t.progress.percentWeek} testid="progress-pace" />
+          {:else}<Row title={t.progress.firstCheckin} value={needs} testid="progress-pace" />{/if}
+          {#if week != null}<Row title={t.progress.week} value={signed(week)} {unit} testid="progress-week" />{/if}
         {:else if show === 'calories'}
-          {@render box(t.progress.boxIn, avgKcal == null ? t.progress.dash : num(avgKcal), avgKcal == null ? '' : t.after.perDay, 'rounded-bl-sheet', 'progress-box-in')}
-          {@render box(t.progress.boxOut, avgOut == null ? t.progress.dash : num(avgOut), avgExercise ? t.progress.outSplit(num(avgExercise)) : t.after.perDay, '', 'progress-box-out')}
-          {@render box(t.progress.boxBalance, balance == null ? t.progress.dash : signedKcal(balance), balance == null ? '' : t.after.perDay, 'rounded-br-sheet', 'progress-box-balance')}
+          {#if avgOut != null}<Row title={t.progress.out} caption={avgExercise ? t.progress.outSplit(num(avgExercise)) : undefined} value={num(avgOut)} unit={t.after.kcal} testid="progress-out" />{/if}
+          {#if avgKcal != null && avgOut != null}<Row title={t.progress.balance} value={`${avgKcal > avgOut ? '+' : avgKcal < avgOut ? '-' : ''}${num(Math.abs(avgKcal - avgOut))}`} unit={t.after.kcal} testid="progress-balance" />{/if}
+          {#if measured != null}<Row title={t.progress.maintenance} caption={t.progress.formula(num(roundTarget(formula)), num(V.rateWindowDays / U.daysPerWeek))} value={num(roundTarget(measured))} unit={t.after.kcal} testid="progress-maintenance" />{/if}
         {:else if show === 'protein'}
-          {@render box(t.progress.boxAvg, avgProtein == null ? t.progress.dash : `${num(avgProtein)} ${t.after.g}`, t.after.perDay, 'rounded-bl-sheet', 'progress-box-avg')}
-          {@render box(t.progress.boxTarget, `${num(plan.proteinG)} ${t.after.g}`, t.after.perDay, '', 'progress-box-target')}
-          {@render box(t.progress.boxDays, t.after.daysOf(num(proteinHit), num(complete.length)), '', 'rounded-br-sheet', 'progress-box-days')}
-        {:else}
-          {@render box(t.progress.boxStrength, num(training.strength, 1), t.after.aWeek, 'rounded-bl-sheet', 'progress-box-strength')}
-          {@render box(t.progress.boxCardio, num(training.cardio), t.after.minAWeek, '', 'progress-box-cardio')}
-          <!-- R5: sessions marked Done of those planned in the range (set logging, and the kg it lifted, went in R3) -->
-          {@render box(t.progress.boxDone, t.after.daysOf(num(training.done), num(training.planned)), t.after.sessions, 'rounded-br-sheet', 'progress-box-done')}
+          <Row title={t.progress.proteinTarget} value={num(plan.proteinG)} unit={t.after.gADay} testid="progress-target" />
+        {:else if training.planned}
+          <div data-testid="progress-strength"><Row title={t.progress.strength} caption={t.progress.target(num(V.strengthSessions))} value={num(training.strength, 1)} unit={t.after.aWeek} /><Bar value={training.strength} target={V.strengthSessions} zone={[V.strengthSessions, Infinity]} label={t.progress.strength} /></div>
+          <div data-testid="progress-cardio"><Row title={t.progress.cardio} caption={t.progress.cardioTarget(num(V.aerobicMinutes.min), num(V.aerobicMinutes.max))} value={num(training.cardio)} unit={t.after.minAWeek} /><Bar value={training.cardio} target={V.aerobicMinutes.max} zone={[V.aerobicMinutes.min, V.aerobicMinutes.max]} label={t.progress.cardio} /></div>
         {/if}
       </div>
-    </section>
+    </div>
 
-    {#snippet askOpen()}
-      <Button variant="plain" size="sm" class="-ml-4 mt-1 -mb-2" onclick={() => (asking = true)} data-testid="ask-open"><Sparkles size={16} strokeWidth={2.25} aria-hidden="true" />{t.ask.open}</Button>
-    {/snippet}
-    {#if weekReq}
-      <CoachCard req={weekReq} eyebrow={t.progress.yourWeek} testid="progress-coach" action={askOpen} />
-    {:else if asked}
-      <!-- before a day of the week is fully logged there is no recap yet, but Ask is open (27 Nov) -->
-      <section class="rounded-lg p-5 {tray ? 'bg-surface shadow-card' : 'bg-surface-2'}" data-testid="progress-ask">
-        <p class="text-eyebrow text-ink-2">{t.ask.title}</p>
-        <p class="text-callout mt-2">{t.ask.lead}</p>
-        {@render askOpen()}
-      </section>
-    {/if}
-    {#if asked}<AskCard bind:open={asking} facts={asked} localDate={today} />{/if}
-
-    <!-- what the chart shows, in more detail: the goal for weight, the weeks and maintenance for calories, the meters for training -->
-    {#if show === 'weight' && goalFrac}
-      <Box data-testid="progress-goal-card">
-        <p class="text-callout"><Facts facts={[t.plan.goalWeight, goalLine]} rest="text-ink-2" /></p>
-        <div class="mt-2" data-testid="progress-goal-track"><Track value={goalFrac.done} target={goalFrac.total} label={t.progress.goalTrack(num(Math.round((goalFrac.done / goalFrac.total) * U.percent)))} /></div>
-      </Box>
-    {/if}
-    {#if show === 'calories' || show === 'protein'}
-      <Box aria-label={t.progress.intake} data-testid="progress-intake">
-        <p class="text-eyebrow text-ink-2">{t.progress.byWeek}</p>
-        {#if complete.length}
-          <p class="text-display mt-2" data-testid="progress-intake-avg"><Count value={mean(complete.map((d) => d.intake))} from={0} /></p>
-          <p class="text-caption text-ink-2 mt-1">{t.after.kcalWeekAvg}</p>
-          <div class="mt-4">
-            {#key range}<WeekBars weeks={bars} from={shortDate(weeks[0].start)} to={shortDate(today)} label={t.progress.bars(num(weeks.length))} />{/key}
-          </div>
-          <p class="text-callout text-ink-2 mt-2">{t.progress.intakeLine}</p>
-          <p class="text-body border-line mt-4 border-t pt-4" data-testid="progress-protein"><Facts facts={[t.progress.protein(num(Math.round(mean(complete.map((d) => d.protein))))), t.progress.proteinTarget(num(plan.proteinG))]} rest="text-ink-2" /></p>
-        {:else}
-          <p class="text-body text-ink-2 mt-2">{t.progress.intakeNone}</p>
-          <Button class="mt-4" onclick={() => (cards.add = true)} data-testid="progress-add">{t.shell.add}</Button>
-        {/if}
-      </Box>
-      {#if measured != null}
-        <Box aria-label={t.progress.maintenance} data-testid="progress-maintenance">
-         <Disclosure title={t.progress.maintenance} line={`${num(roundTarget(measured))} ${t.after.measured}`}>
-          <div class="flex flex-wrap gap-x-10 gap-y-4">
-            <div>
-              <p class="text-display" data-testid="progress-measured"><Count value={roundTarget(measured)} from={0} /></p>
-              <p class="text-caption text-ink-2 mt-1">{t.after.measured}</p>
-            </div>
-            <div>
-              <p class="text-display text-ink-2" data-testid="progress-formula"><Count value={roundTarget(formula)} from={0} /></p>
-              <p class="text-caption text-ink-2 mt-1">{t.after.formula}</p>
-            </div>
-          </div>
-          <p class="text-callout text-ink-2 mt-3">{t.progress.measured(num(V.rateWindowDays / U.daysPerWeek))}</p>
-         </Disclosure>
-        </Box>
-      {/if}
-    {/if}
-    {#if show === 'training'}
-    <Box aria-label={t.progress.training} data-testid="progress-training">
-        <p class="text-eyebrow text-ink-2">{t.progress.training}</p>
-        {#if training.planned}
-          <p class="text-display mt-2" data-testid="progress-sessions-done"><Count value={training.done} from={0} /></p>
-          <p class="text-caption text-ink-2 mt-1">{t.after.ofPlanned(num(training.planned))}</p>
-          {#if thisWeek && thisWeek.planned}
-            <!-- R1: this week, a pill for each planned session: ticked once done -->
-            <div class="border-line mt-4 flex flex-wrap items-center gap-2 border-t pt-4" role="img" aria-label={t.progress.weekPills(num(thisWeek.done), num(thisWeek.planned))} data-testid="progress-week-pills">
-              {#each Array.from({ length: thisWeek.planned }, (_, i) => i) as i (i)}
-                <span class="grid size-9 place-items-center rounded-full transition-colors duration-[var(--d-ui)] {i < thisWeek.done ? 'bg-ink text-canvas' : 'bg-track text-ink-2'}" aria-hidden="true">{#if i < thisWeek.done}<Check size={18} strokeWidth={2.75} />{:else}<span class="text-callout num font-semibold">{i + 1}</span>{/if}</span>
-              {/each}
-              <span class="text-callout text-ink-2 ml-1">{t.progress.weekPills(num(thisWeek.done), num(thisWeek.planned))}</span>
-            </div>
-          {/if}
-          <div class="mt-4">
-            {#key range}<WeekBars weeks={sessionBars} from={shortDate(weeks[0].start)} to={shortDate(today)} label={t.progress.sessionBars(num(weeks.length))} />{/key}
-          </div>
-          <p class="text-callout text-ink-2 mt-2">{t.progress.sessionsLine}</p>
-          <div class="border-line mt-4 flex flex-col gap-4 border-t pt-4">
-            {@render meter(t.progress.strength, [t.progress.strengthLine(num(training.strength, 1)), t.progress.target(num(V.strengthSessions))], training.strength, V.strengthSessions, [V.strengthSessions, Infinity], 'progress-strength')}
-            {@render meter(t.progress.cardio, t.progress.cardioLine(num(training.cardio), num(V.aerobicMinutes.min), num(V.aerobicMinutes.max)), training.cardio, V.aerobicMinutes.max, [V.aerobicMinutes.min, V.aerobicMinutes.max], 'progress-cardio')}
-          </div>
-        {:else}
-          <!-- with a program whose first session is still to come there is nothing to plan, only to wait for -->
-          <div class="mt-2">
-            {#if hasProgram}<EmptyState text={t.progress.trainingSoon} />
-            {:else}<EmptyState text={t.progress.trainingNone} action={t.progress.planWeek} onaction={() => { prefs.tab = 1; scrollTo({ top: 0 }); }} />{/if}
-          </div>
-        {/if}
+    {#if due}
+      <Box>
+        <BoxHead title={t.progress.ready} line={t.checkin.cardLine}>{#snippet action()}<Button variant="primary" onclick={() => (cards.checkin = today)} data-testid="checkin-ready">{t.checkin.open}</Button>{/snippet}</BoxHead>
       </Box>
     {/if}
 
-    <!-- the consistency card above is the figure; the weeks behind it open here -->
-    <Box list aria-label={t.progress.weeklyDetail} data-testid="progress-weeks">
-      <Disclosure title={t.progress.weeklyDetail} line={t.progress.consistencyLine} testid="consistency-detail">
-        <div class="flex flex-col gap-4">
-          {#each four as w, i (w.start)}
-            <div role="img" aria-label={t.progress.weekOnTrack(t.progress.weeksAgo[i], num(w.onTrack))} data-testid="consistency-week">
-              <div class="text-caption text-ink-2 flex justify-between gap-3" aria-hidden="true">
-                <span>{t.progress.weeksAgo[i]}</span><span class="num text-ink font-semibold">{t.progress.ofSeven(num(w.onTrack))}</span>
-              </div>
-              <div class="mt-2 grid grid-cols-7 justify-items-center" aria-hidden="true">
-                {#each w.days as d (d.date)}<i class="size-3 rounded-full {d.onTrack ? 'bg-success-ink' : 'bg-track'}" data-on={d.onTrack || undefined}></i>{/each}
-              </div>
+    <button type="button" class="press block w-full text-left" aria-haspopup="dialog" onclick={() => (badging = true)} data-testid="days-kept">
+      <span class="text-heading num block">{t.progress.kept(kept.days)}</span>
+      <span class="text-callout text-ink-2 block">{t.progress.keptLine}</span>
+      <span class="mt-3 flex justify-between">{#each medals as b (b.id)}<Medal id={b.id} earned={b.earned} size={52} part={b.id === kept.next ? kept.days / b.need : 0} />{/each}</span>
+    </button>
+
+    <div class="border-line border-t pt-2">
+      {#if past.length}<Row title={t.progress.checkins} caption={past[0].outcome} value={shortDate(past[0].date)} chevron onclick={() => (history = 'checkins')} testid="progress-checkins" />
+      {:else if !due}<Row title={t.progress.checkins} caption={t.progress.checkinsNone} testid="progress-checkins" />{/if}
+      <Row title={t.progress.goal} caption={goalLine ? `${t.goal[plan.goal]}. ${goalLine}` : t.goal[plan.goal]} value={goalKg ? weightText(goalKg, profile.units) : undefined} chevron onclick={() => (cards.goal = true)} testid="progress-goal-row" />
+      {#if goalFrac}<div class="mb-2" data-testid="progress-goal-track"><Bar value={goalFrac.done} target={goalFrac.total} label={t.progress.goalTrack(num(Math.round((goalFrac.done / goalFrac.total) * U.percent)))} /></div>{/if}
+      <Row title={t.plan.how} chevron onclick={() => (cards.how = true)} testid="progress-how" />
+      <Row title={t.progress.history} caption={t.progress.historyLine} chevron onclick={() => (history = 'days')} testid="progress-history" />
+      <Disclosure title={t.progress.consistency} line={t.progress.consistencyLine(num(acct.weeks(today, 4).reduce((n, w) => n + w.onTrack, 0)))} testid="consistency-detail">
+        <div class="flex flex-col gap-3">
+          {#each acct.weeks(today, 4) as w, i (w.start)}
+            <div class="flex items-center gap-3" role="img" aria-label={t.progress.weekOnTrack(t.progress.weeksAgo[i], num(w.onTrack))} data-testid="consistency-week">
+              <span class="text-caption text-ink-2 flex-1">{t.progress.weeksAgo[i]}</span>
+              {#each w.days as d (d.date)}<i class="size-3 flex-none rounded-full {d.onTrack ? 'bg-done' : 'bg-track'}"></i>{/each}
             </div>
           {/each}
-          {#if plan}<p class="text-caption text-ink-2" data-testid="consistency-counts">{t.progress.counts[plan.goal]}</p>{/if}
+          <p class="text-caption text-ink-2">{t.progress.counts[plan.goal]}</p>
         </div>
       </Disclosure>
-    </Box>
+    </div>
 
-    <h2 class="text-heading mt-2">{t.progress.checkins}</h2>
-    <Box list aria-label={t.progress.checkins} data-testid="progress-checkins">
-      {#if due}<Row title={t.progress.ready} caption={t.progress.readyLine} chevron onclick={() => (cards.checkin = today)} testid="checkin-ready" />{/if}
-      {#each checkins as c (c.date)}
-        <Row title={dayTitle(c.date)} caption={outcome(c)} chevron onclick={() => (cards.checkin = c.date)} testid="checkin-row" />
-      {:else}
-        {#if !due}<p class="text-body text-ink-2 py-4">{t.progress.checkinsNone}</p>{/if}
-      {/each}
-    </Box>
+    {#if weekReq}<div data-testid="progress-recap"><p class="text-caption text-ink-2 mb-1">{t.progress.yourWeek}</p><CoachCard req={weekReq} plain testid="progress-coach" /></div>{/if}
+    <Button full onclick={() => (asking = true)} data-testid="ask-open"><Sparkles size={18} strokeWidth={1.9} aria-hidden="true" />{t.ask.open}</Button>
 
-    <Box list aria-label={t.progress.history}>
-      <Row title={t.progress.history} caption={t.progress.historyLine} chevron onclick={() => (history = true)} testid="progress-history" />
-    </Box>
-
-    <HistoryCard bind:open={history} {acct} />
+    {#if asked}<AskCard bind:open={asking} facts={asked} localDate={today} />{/if}
+    <BadgesCard bind:open={badging} {kept} />
+    <HistoryCard bind:kind={history} {acct} checkins={past} />
   {/if}
 </section>

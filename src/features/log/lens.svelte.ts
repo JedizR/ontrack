@@ -31,7 +31,7 @@ export class Lens {
   #stream: MediaStream | null = null;
   #run = 0; // a late answer from an earlier start is dropped
 
-  constructor(private oncode: (code: string) => void, private photos: boolean) {}
+  constructor(private oncode: ((code: string) => void) | null, private photos: boolean) {}
 
   stop() {
     this.#run++;
@@ -87,7 +87,7 @@ export class Lens {
     if (me !== this.#run) return;
     if (!detector && !this.photos) { this.stop(); return void (this.problem = 'reader'); }
     this.live = true;
-    if (detector) void this.#watch(detector, me);
+    if (detector && this.oncode) void this.#watch(detector, me);
   }
 
   async #watch(d: Detector, me: number) {
@@ -102,7 +102,7 @@ export class Lens {
           if (!code) continue;
           this.stop();
           haptic();
-          return this.oncode(code);
+          return this.oncode!(code);
         }
       }
       this.slow = Date.now() - since > 8000;

@@ -1,5 +1,4 @@
-<!-- SCREENS.md section 6: tapping the hero opens how the day's target was calculated, the same breakdown as Your plan,
-     for the day on screen (training, rest or skipped, or every day in even mode). -->
+<!-- How the target of the day on screen is worked out, each line with its source. -->
 <script lang="ts">
   import Floating from '$ui/Floating.svelte';
   import { cards } from '$ui/cards.svelte';
@@ -20,7 +19,7 @@
   const bodyFat = $derived(profile?.bodyFatPct != null && profile.bodyFatPct >= V.bodyFatRange.min && profile.bodyFatPct <= V.bodyFatRange.max);
 </script>
 
-<Floating bind:open={cards.how} title={t.plan.how} layer="base" testid="how-sheet">
+<Floating bind:open={cards.how} title={t.plan.how} testid="how-card">
   {#if plan && profile && day}
     <p class="text-callout text-ink-2">{profile.calorieMode === 'even' ? t.plan.howEven : day.training ? t.plan.howTraining : t.plan.howRest}</p>
     <div class="mt-2"><Breakdown parts={targetParts(plan, profile.sex, day.eee)} goal={plan.goal} rate={plan.ratePctPerWeek} {bodyFat} /></div>

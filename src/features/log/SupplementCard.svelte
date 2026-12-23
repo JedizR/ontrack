@@ -1,34 +1,23 @@
-<!-- SCREENS.md section 7, Supplement sheet (N2, F21): three steps in one sheet. Kind, from Add a supplement: six presets.
-     Label: the name, the scoop and the values in one scoop on typed steppers, starting from the food table where USDA has
-     the preset and following the scoop until a value is changed. Amount: live calories and macros, scoops in half steps
-     from the last amount, water or a milk from the table, Add; with no calories it logs as taken. Opened from Today it
-     edits the entry: Save changes and Delete. Ontrack never suggests a supplement or an amount.
-     B1 (owner): setting up leads with the user's own tub, From your tub: scan its barcode or photograph its label, which
-     fill the Label step from the serving and the scoops in it; typical values come second, and a supplement still on them
-     says Typical, with one quiet way to set it from the tub.
-     O1 (owner, after N2): the Label step follows the label: the serving as printed, the scoops in it and the values per
-     serving; Ontrack keeps one scoop. Milk is set in millilitres and kept in grams through the milk's cup in the table.
-     M9a: a macro the label photo did not show stays empty until typed, and a logged entry's time is edited on its
-     amount step, as the Meal sheet does. -->
+<!-- A supplement: logged by the scoop, or set up from the user's own tub (its barcode or label). Ontrack never suggests a
+     supplement or an amount. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { toast, undoToast } from '$ui/toast.svelte';
-  import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import ScanBarcode from '@lucide/svelte/icons/scan-barcode';
-  import Camera from '@lucide/svelte/icons/camera';
-  import Skeleton from '$ui/Skeleton.svelte';
-  import Facts from '$ui/Facts.svelte';
-  import SourceLabel from '$ui/SourceLabel.svelte';
-  import Scanner from './Scanner.svelte';
   import Floating from '$ui/Floating.svelte';
-  import Row from '$ui/Row.svelte';
-  import Chip from '$ui/Chip.svelte';
   import Button from '$ui/Button.svelte';
+  import Chip from '$ui/Chip.svelte';
+  import Count from '$ui/Count.svelte';
+  import Disclosure from '$ui/Disclosure.svelte';
+  import Facts from '$ui/Facts.svelte';
+  import Skeleton from '$ui/Skeleton.svelte';
+  import SourceLabel from '$ui/SourceLabel.svelte';
   import Stepper from '$ui/Stepper.svelte';
   import { cards } from '$ui/cards.svelte';
   import { view } from '$ui/view.svelte';
+  import { haptic } from '$ui/haptics';
+  import { toast, undoToast } from '$ui/toast.svelte';
   import { db } from '$data/store.svelte';
-  import { deleteMeal, findProduct, logSupplement, readLabel, removeSupplement, saveSupplement, type Found, type LabelResult } from '$data/actions';
+  import { deleteMeal, findProduct, logSupplement, readLabel, removeSupplement, saveSupplement } from '$data/actions';
   import { loadFoods, type Food } from '$core/tables/foods';
   import { FOOD_SOURCES } from '$core/tables/sources';
   import { GLASS_ML, MAX_MILK_G, MAX_SCOOPS, MILKS, PRESET_FOOD, fromServing, kindsFor, mlOf, gramsOf, noCalories, oneScoop, perScoopOf, scoopOf, scoopsIn, supplementItems, type Kind } from '$core/supplements';
@@ -36,97 +25,61 @@
   import { planFor, totals } from '$core/day';
   import { atTime, stampOn, timeOf, today } from '$core/dates';
   import { num } from '$core/format';
-  import { haptic } from '$ui/haptics';
   import * as t from '$words';
   import { supplementSchema, type Meal, type Supplement } from '$core/records';
+  import Capture from './Capture.svelte';
 
   type Values = Supplement['perScoop'];
-  /** each value, its step (half grams, for labels like 1.5 g), its unit and its label; one largest value (four digits)
-   * keeps the steppers the same width, so the rows form columns */
-  const NUTRIENTS: [keyof Values, number, string, string][] = [
-    ['kcal', 10, t.after.kcal, t.quick.calories],
-    ['protein', 0.5, t.after.g, t.quick.protein],
-    ['carbs', 0.5, t.after.g, t.quick.carbs],
-    ['fat', 0.5, t.after.g, t.quick.fat],
-  ];
+  const NUTRIENTS = [['kcal', 10], ['protein', 0.5], ['carbs', 0.5], ['fat', 0.5]] as const;
 
-  type Step = 'kind' | 'source' | 'scan' | 'finding' | 'new' | 'reading' | 'label' | 'amount';
-  let step = $state<Step>('kind');
-  /** where the Label step's back chevron goes */
-  let labelBack = $state<Step>('source');
-  let scans = $state(0);
-  let typing = $state(false);
-  let found = $state<Found | null>(null);
-  let failure = $state<Exclude<LabelResult, { ok: true }>['error'] | null>(null);
-  let limit = $state(0);
-  let input = $state<HTMLInputElement>();
-  let code = $state('');
-  /** each lookup or label read gets a number; one that is no longer the latest is dropped (back, closed, retaken) */
-  let ask = 0;
+  let step = $state<'amount' | 'form' | 'scan' | 'busy'>('form');
   let id = $state<string | null>(null);
   let mealId = $state<string | undefined>();
-  // the label step, in the label's terms: a serving, the scoops in it, the values in it
+  // the form, in the label's terms: a serving, the scoops in it, the values in it
   let kind = $state<Kind>('whey');
-  let name = $state('');
-  let servingG = $state(0);
-  let per = $state(1);
-  let preset = $state<Food | undefined>();
-  /** values per 100 g from the tub (scanned or read) that the values per scoop follow, like a preset's */
-  let base = $state<LabelMacros | undefined>();
-  /** where the Label step's numbers came from, for its line on why */
+  let name = $state(''), servingG = $state(0), per = $state(1);
+  let preset = $state<Food | undefined>(); // the food table's typical values, which follow the serving
+  let base = $state<LabelMacros | undefined>(); // values per 100 g from the tub, which follow it the same way
+  let own = $state<LabelMacros | null>(null); // typed or printed values; a macro the label did not show is null
   let origin = $state<'typical' | 'off' | 'label' | 'typed'>('typed');
-  /** the user's values for a serving; null while a preset's follow the serving. A macro the label did not show is null */
-  let own = $state<LabelMacros | null>(null);
-  /** the scoops the user takes, the first amount logged */
-  let usual = $state(1);
-  // the amount step
-  let scoops = $state(1);
-  let mix = $state<string | null>(null);
-  let milkG = $state(0);
-  /** a logged entry's time, HH:MM */
-  let time = $state('');
+  let open = $state(false);
+  let note = $state(''); // why the scan did not fill the form
+  // the amount
+  let scoops = $state(1), mix = $state<string | null>(null), milkG = $state(0), time = $state('');
+  let foods = $state<Food[] | null>(null), failed = $state(false);
+  let ask = 0; // an answer that is no longer the latest is dropped
 
-  let foods = $state<Food[] | null>(null);
-  let failed = $state(false);
   async function load() {
     try {
       foods = await loadFoods();
       failed = false;
     } catch {
       failed = true;
-      // no milk values: water, except on a logged entry, which must not lose its milk (Save waits for a choice)
-      if (!mealId) mix = null;
+      if (!mealId) mix = null; // water, except on a logged entry, which must not lose its milk
     }
     return foods ?? [];
   }
   const byId = $derived(new Map((foods ?? []).map((f) => [f.id, f])));
   const milks = $derived(MILKS.flatMap((m) => byId.get(m) ?? []));
+  const kinds = $derived(kindsFor(planFor(db.live('plan'), today())?.goal));
 
   const s = $derived(id ? db.get('supplement', id) : undefined);
   const values = $derived(own ?? perScoopOf(preset ?? (base && { per100: base }), servingG));
-  /** a macro still to fill in from the label */
   const missing = $derived(values.protein === null || values.carbs === null || values.fat === null);
-  /** what the supplement keeps: one scoop, once every value is there */
-  const kept = $derived(missing ? null : oneScoop(servingG, per, values as Values));
-  /** still the table's typical values, untouched (B1) */
+  const kept = $derived(missing ? null : oneScoop(servingG, per, values as Values)); // what is stored: one scoop
   const typical = $derived(origin === 'typical' && own === null && !!(preset || base));
   const heavy = $derived(servingG > 0 && (values.protein ?? 0) + (values.carbs ?? 0) + (values.fat ?? 0) > servingG);
-  const named = $derived(name.trim().length > 0);
-  /** a scanned or read serving can give a scoop or values the record cannot hold; Save waits for them to be fixed */
-  const savable = $derived(named && !heavy && !!kept && supplementSchema.safeParse({ name: name.trim(), kind, ...kept, lastScoops: usual }).success);
-  // gain puts whey and mass gainer first (O1); the list never recommends one
-  const kinds = $derived(kindsFor(planFor(db.live('plan'), today())?.goal));
+  const usual = $derived(s?.lastScoops ?? 1);
+  const savable = $derived(!!name.trim() && !heavy && !!kept && supplementSchema.safeParse({ name: name.trim(), kind, ...kept, lastScoops: usual }).success);
 
   const zero = $derived(!!s && noCalories(s));
   const milk = $derived(mix && !zero ? byId.get(mix) : undefined);
-  const items = $derived(s && id ? supplementItems(id, s, scoops, milk ? { food: milk, grams: milkG, mine: db.get('food', milk.id)?.per100 } : undefined) : []);
-  const sum = $derived(totals(items));
-  // a milk still loading is not logged as water
-  const ready = $derived(!mix || zero || !!milk);
+  const sum = $derived(totals(s && id ? supplementItems(id, s, scoops, milk ? { food: milk, grams: milkG, mine: db.get('food', milk.id)?.per100 } : undefined) : []));
+  const ready = $derived(!mix || zero || !!milk); // a milk still loading is not logged as water
 
   const close = () => { cards.supplement = null; };
   function toAmount(sup: Supplement, logged?: Meal) {
-    const mixed = logged ? logged.items.find((i) => i.foodId) : undefined;
+    const mixed = logged?.items.find((i) => i.foodId);
     scoops = logged?.items[0]?.scoops ?? sup.lastScoops;
     mix = logged ? (mixed?.foodId ?? null) : (sup.lastMix?.foodId ?? null);
     milkG = (logged ? mixed?.grams : sup.lastMix?.grams) ?? 0;
@@ -139,12 +92,11 @@
     untrack(() => {
       ask++;
       if (!o) return;
-      if (!foods) void load();
       id = o.id;
       mealId = o.meal;
-      // R2: a pinned kind on Add (whey, creatine) skips the kind step
-      if (!o.id) { step = 'kind'; if (o.kind) pick(o.kind); return; }
-      labelBack = 'amount';
+      note = name = '';
+      if (!foods) void load();
+      if (!o.id) { origin = 'typed'; step = 'form'; return void choose(o.kind ?? 'whey'); }
       const sup = db.get('supplement', o.id);
       const logged = o.meal ? db.get('meal', o.meal) : undefined;
       if (!sup || (o.meal && !logged)) return close();
@@ -154,104 +106,84 @@
   // removed on another device while open
   $effect(() => { if (cards.supplement && id && !s) untrack(close); });
 
-  /** A kind picked: From your tub. */
-  function pick(k: Kind) {
+  /** A kind picked: its name and, where the food table has it, typical values. What came from the tub stays. */
+  async function choose(k: Kind) {
+    const named = !name || Object.values(t.supplement.kinds).includes(name as never);
     kind = k;
-    name = k === 'other' ? '' : t.supplement.kinds[k];
-    usual = 1;
-    if (PRESET_FOOD[k] && !foods) void load();
-    step = 'source';
-  }
-  /** The Label step with these numbers; `from` says where they came from. */
-  function toLabel(o: { servingG: number; scoops?: number; base?: LabelMacros; own: LabelMacros | null; preset?: Food }, from: typeof origin) {
-    servingG = o.servingG;
-    per = o.scoops ?? 1;
-    base = o.base;
-    own = o.own;
-    preset = o.preset;
-    origin = from;
-    labelBack = 'source';
-    step = 'label';
-  }
-  async function useTypical() {
-    const opened = cards.supplement;
-    const list = foods ?? (await load());
-    if (cards.supplement !== opened) return; // closed or opened elsewhere while the table loaded
-    const food = list.find((f) => f.id === PRESET_FOOD[kind]);
-    toLabel({ servingG: scoopOf(food), own: null, preset: food }, 'typical');
-  }
-  /** Typed from the label: empty when setting up, the current numbers when setting an existing one from its tub. */
-  const typeIt = () => toLabel(s ? { servingG: s.scoopG, own: { ...s.perScoop } } : { servingG: 0, own: null }, 'typed');
-
-  function scanTub() {
-    scans++;
-    typing = false;
-    step = 'scan';
-  }
-  async function look(c: string) {
+    if (origin === 'off' || origin === 'label') return;
+    if (named) name = k === 'other' ? '' : t.supplement.kinds[k];
     const me = ++ask;
-    code = c;
-    step = 'finding';
-    const r = await findProduct(c);
-    if (me !== ask) return; // closed, gone back or scanned again meanwhile
-    found = r;
-    if (r.kind !== 'found') return void (step = 'new');
+    const list = PRESET_FOOD[k] ? (foods ?? (await load())) : [];
+    if (me !== ask) return;
+    preset = list.find((f) => f.id === PRESET_FOOD[k]);
+    base = undefined;
+    own = null;
+    per = 1;
+    servingG = scoopOf(preset);
+    origin = preset ? 'typical' : 'typed';
+    open = !preset;
+  }
+  /** The form filled from the tub. */
+  function fill(o: ReturnType<typeof fromServing>, from: 'off' | 'label' | 'typed') {
+    ({ servingG, scoops: per, base, own } = o);
+    preset = undefined;
+    origin = from;
+    open = true;
+    step = 'form';
+  }
+  async function look(code: string) {
+    const me = ++ask;
+    note = '';
+    step = 'busy';
+    const r = await findProduct(code);
+    if (me !== ask) return;
+    if (r.kind !== 'found') {
+      note = r.kind === 'offline' ? t.supplement.tubOffline : r.kind === 'failed' ? t.scan.failed : t.supplement.tubMissing;
+      return void (step = 'form');
+    }
     const p = r.product;
     if (!id) name = p.name.slice(0, 60);
-    toLabel(fromServing({ per100: p.per100, servingG: p.servingG, scoops: scoopsIn(p.serving) }), p.source === 'off' ? 'off' : p.source === 'label' ? 'label' : 'typed');
+    fill(fromServing({ per100: p.per100, servingG: p.servingG, scoops: scoopsIn(p.serving) }), p.source === 'off' ? 'off' : p.source === 'label' ? 'label' : 'typed');
   }
-  function photoTub() {
-    input?.click();
-  }
-  async function taken() {
-    const file = input?.files?.[0];
-    if (input) input.value = '';
-    if (!file || !cards.supplement) return;
+  async function readFrom(file: Blob) {
     const me = ++ask;
-    failure = null;
-    step = 'reading';
+    note = '';
+    step = 'busy';
     const r = await readLabel(file, today());
     if (me !== ask) return;
     if (!r.ok) {
-      limit = ('usage' in r && r.usage?.limit) || 0;
-      return void (failure = r.error);
+      note = r.error === 'offline' ? t.scan.readOffline : r.error === 'not_food' ? t.scan.notLabel : r.error === 'daily_limit' ? t.scan.limit(num(('usage' in r && r.usage?.limit) || 0)) : t.scan.readFailed;
+      return void (step = 'form');
     }
-    const l = r.label;
-    toLabel(fromServing({ per100: l.per100, perServing: l.perServing, servingG: l.servingG, scoops: l.scoops }), 'label');
+    const { per100, perServing, servingG: g, scoops: n } = r.label;
+    fill(fromServing({ per100, perServing, servingG: g, scoops: n }), 'label');
   }
-  function editLabel() {
+  /** The form for the one being logged; `scan` goes straight to the tub. */
+  function edit(to: 'form' | 'scan') {
     if (!s) return;
     kind = s.kind;
     name = s.name;
-    usual = s.lastScoops;
+    note = '';
+    preset = undefined;
+    servingG = s.scoopG;
+    per = 1; // kept as one scoop, so it shows as a serving of one
     // typical values keep following the scoop, so they stay typical until one is changed
     const follow = s.typical && s.scoopG > 0;
-    // kept as one scoop, so it shows as a serving of one scoop
-    toLabel(follow ? { servingG: s.scoopG, own: null, base: per100From(s.perScoop, s.scoopG) } : { servingG: s.scoopG, own: { ...s.perScoop } }, s.typical ? 'typical' : 'typed');
-    labelBack = 'amount';
+    base = follow ? per100From(s.perScoop, s.scoopG) : undefined;
+    own = follow ? null : { ...s.perScoop };
+    origin = s.typical ? 'typical' : 'typed';
+    open = true;
+    step = to;
   }
-  /** Set an existing supplement from its tub: the From your tub step, then back to its amount. */
-  function define() {
-    if (!s) return;
-    kind = s.kind;
-    name = s.name;
-    usual = s.lastScoops;
-    step = 'source';
-  }
-  // a field the user only touched (the stepper sets on blur) leaves a preset following the scoop
+  // a field only touched (the stepper sets on blur) leaves typical values following the scoop
   const setValue = (key: keyof Values, v: number | null) => { if (values[key] !== v) own = { ...values, [key]: v }; };
 
   function save() {
     if (!savable || !kept) return;
     const lastMix = s?.lastMix;
-    const data: Supplement = { name: name.trim(), kind, scoopG: kept.scoopG, perScoop: { ...kept.perScoop }, lastScoops: usual, ...(lastMix ? { lastMix: { foodId: lastMix.foodId, grams: lastMix.grams } } : {}), ...(typical ? { typical: true as const } : {}) };
-    const isNew = !id;
+    const data: Supplement = { name: name.trim(), kind, scoopG: kept.scoopG, perScoop: { ...kept.perScoop }, lastScoops: usual, ...(lastMix ? { lastMix: { ...lastMix } } : {}), ...(typical ? { typical: true as const } : {}) };
     id = saveSupplement(data, id ?? undefined);
-    if (isNew) toAmount(data);
-    else {
-      scoops = usual;
-      step = 'amount';
-    }
+    toAmount(data);
   }
   function removeIt() {
     if (!id || !s) return;
@@ -260,13 +192,11 @@
     close();
     undoToast(t.supplement.removed(n), undo);
   }
-
-  /** A milk picked: the millilitres shown stay as they were (a glass the first time), its grams follow its own cup. */
-  function choose(f: Food) {
+  /** A milk picked: the millilitres shown stay (a glass the first time), its grams follow its own cup. */
+  function pour(f: Food) {
     const was = milk ?? (s?.lastMix ? byId.get(s.lastMix.foodId) : undefined);
-    const ml = was && milkG ? mlOf(was, milkG) : GLASS_ML;
     mix = f.id;
-    milkG = Math.min(MAX_MILK_G, gramsOf(f, ml));
+    milkG = Math.min(MAX_MILK_G, gramsOf(f, was && milkG ? mlOf(was, milkG) : GLASS_ML));
   }
   function add() {
     if (!s || !id || !ready) return;
@@ -294,182 +224,81 @@
     undoToast(t.supplement.deleted(n), undo);
   }
 
-  const title = $derived(step === 'kind' ? t.supplement.setup : step !== 'amount' && !id ? t.supplement.kinds[kind] : (s?.name ?? ''));
-  const back = $derived<(() => void) | undefined>(
-    step === 'source' ? () => (step = id ? 'amount' : 'kind')
-    : step === 'scan' && typing ? () => (typing = false)
-    : step === 'scan' || step === 'new' || step === 'reading' ? () => { ask++; step = 'source'; }
-    : step === 'label' ? () => (step = labelBack)
+  const title = $derived(step === 'scan' || step === 'busy' ? t.supplement.scanTub : id ? (s?.name ?? '') : t.supplement.setup);
+  const back = $derived(
+    step === 'scan' || step === 'busy' ? () => { ask++; step = 'form'; }
+    : step === 'form' && id ? () => (step = 'amount')
     : undefined,
   );
-  const readWords = $derived(failure === 'offline' ? t.scan.readOffline : failure === 'not_food' ? t.scan.notLabel : failure === 'daily_limit' ? t.scan.limit(num(limit)) : t.scan.readFailed);
-  const tiles = 'flex min-h-26 flex-col items-start gap-3 rounded-md p-4 text-left transition-[transform,background-color] duration-[var(--d-press)]';
 </script>
 
 {#snippet footer()}
-  {#if step === 'new'}
-    <Button variant="primary" size="lg" full onclick={photoTub} data-testid="tub-photo-new">{t.supplement.photoTub}</Button>
-  {:else if step === 'label'}
-    <Button variant="primary" size="lg" full disabled={!savable} onclick={save} data-testid="supplement-save">{id ? t.meal.save : t.supplement.save}</Button>
-  {:else}
-    <Button variant="primary" size="lg" full disabled={!ready} onclick={add} data-testid="supplement-add">{mealId ? t.meal.save : zero ? t.supplement.take : t.search.add(num(sum.kcal))}</Button>
-  {/if}
+  {#if step === 'form'}<Button variant="primary" size="lg" full disabled={!savable} onclick={save} data-testid="supplement-save">{id ? t.meal.save : t.supplement.save}</Button>
+  {:else}<Button variant="primary" size="lg" full disabled={!ready} onclick={add} data-testid="supplement-add">{mealId ? t.meal.save : zero ? t.supplement.take : t.search.add(num(sum.kcal))}</Button>{/if}
 {/snippet}
 
-<!-- outside the sheet, so it is still there when the camera hands the photo back -->
-<input bind:this={input} type="file" accept="image/*" capture="environment" hidden onchange={taken} data-testid="tub-input" />
-
-<Floating
-  bind:open={() => cards.supplement !== null, (v) => { if (!v) close(); }}
-  {title}
-  {step}
-  layer="base"
-  testid="supplement-sheet"
-  footer={(step === 'label' || step === 'amount' || step === 'new') ? footer : undefined}
-  onback={back}
-  backLabel={t.supplement.back}
->
-  {#if step === 'kind'}
-    <div data-testid="supplement-kinds">
-      {#each kinds as k (k)}
-        <!-- R7: a kind already set up (creatine, which the Add row leaves out) opens at its amount, ready to log -->
-        <!-- R7: creatine, not pinned on Add, opens its amount once set up; any other kind can be set up again (a second tub) -->
-          {@const mine = k === 'creatine' ? db.live('supplement').find((r) => r.data.kind === k) : undefined}
-        <Row title={mine ? mine.data.name : t.supplement.kinds[k]} caption={mine ? t.supplement.amount(num(mine.data.lastScoops, 1), !!mine.data.lastMix && !noCalories(mine.data)) : t.supplement.fromTub} onclick={() => { if (mine) cards.supplement = { id: mine.id }; else pick(k); }} testid="kind-{k}">
-          {#snippet trailing()}<ChevronRight class="text-ink-2 flex-none" size={24} strokeWidth={2} aria-hidden="true" />{/snippet}
-        </Row>
-      {/each}
-    </div>
-    <p class="text-caption text-ink-2 mt-3">{t.supplement.noAdvice}</p>
-  {:else if step === 'source'}
-    <div class="flex flex-col gap-4" data-testid="supplement-source">
-      <p class="text-body">{t.supplement.tubLine}</p>
-      <!-- the tub first: Scan is the step's featured way, shown first as on the Add sheet (U1b) -->
-      <div class="grid grid-cols-2 gap-3">
-        <button type="button" class="feature text-ink active:brightness-90 active:scale-[0.97] {tiles}" onclick={scanTub} data-featured data-testid="tub-scan">
-          <span class="bg-ink/10 grid size-10 place-items-center rounded-sm"><ScanBarcode size={22} strokeWidth={2} /></span>
-          <span><span class="text-body block font-semibold">{t.supplement.scanTub}</span><span class="text-caption block">{t.supplement.scanTubLine}</span></span>
-        </button>
-        <button type="button" class="bg-surface-2 active:bg-surface-3 active:scale-[0.97] {tiles}" onclick={photoTub} data-testid="tub-photo">
-          <span class="bg-surface text-accent-ink ring-accent-soft grid size-10 place-items-center rounded-sm ring-1"><Camera size={22} strokeWidth={2} /></span>
-          <span><span class="text-body block font-semibold">{t.supplement.photoTub}</span><span class="text-caption text-ink-2 block">{t.supplement.photoTubLine}</span></span>
-        </button>
-      </div>
-      {#if !id && PRESET_FOOD[kind]}
-        <Button variant="plain" size="sm" class="-ml-4 self-start" onclick={useTypical} data-testid="tub-typical">{t.supplement.typical}</Button>
-      {:else}
-        <Button variant="plain" size="sm" class="-ml-4 self-start" onclick={typeIt} data-testid="tub-type">{t.supplement.typeNumbers}</Button>
-      {/if}
-    </div>
-  {:else if step === 'scan'}
-    {#key scans}<Scanner oncode={look} bind:typing />{/key}
-  {:else if step === 'finding' || (step === 'reading' && !failure)}
+<Floating bind:open={() => cards.supplement !== null, (v) => { if (!v) close(); }} {title} {step} testid="supplement-card" footer={step === 'form' || step === 'amount' ? footer : undefined} onback={back} backLabel={t.supplement.back}>
+  {#if step === 'scan'}
+    <Capture oncode={(c) => void look(c)} onphoto={(f) => void readFrom(f)} />
+  {:else if step === 'busy'}
     <div class="flex flex-col gap-4" aria-busy="true">
-      <p class="text-callout text-ink-2" aria-live="polite">{step === 'finding' ? t.scan.finding : t.scan.reading}</p>
-      <!-- the Label step's sizes, which replaces it -->
-      <Skeleton class="h-14 rounded-sm" />
-      {#each [0, 1, 2, 3, 4] as i (i)}<Skeleton class="h-11 rounded-sm" />{/each}
+      <p class="text-callout text-ink-2" aria-live="polite">{t.supplement.reading}</p>
+      {#each [0, 1, 2] as i (i)}<Skeleton class="h-12 rounded-md" />{/each}
     </div>
-  {:else if step === 'new' || step === 'reading'}
-    <div class="flex flex-col gap-3" data-testid="supplement-tub-failed">
-      <p class="text-body" role="alert">{step === 'reading' ? readWords : found?.kind === 'offline' ? t.supplement.tubOffline : found?.kind === 'failed' ? t.scan.failed : t.supplement.tubMissing}</p>
-      <div class="flex flex-wrap gap-2">
-        {#if step === 'reading'}<Button onclick={photoTub} data-testid="tub-retry">{t.scan.retry}</Button>
-        {:else if found?.kind === 'offline' || found?.kind === 'failed'}<Button onclick={() => look(code)} data-testid="tub-retry">{t.scan.retry}</Button>{/if}
-        <Button variant="plain" onclick={typeIt} data-testid="tub-type">{t.supplement.typeNumbers}</Button>
-        {#if !id && PRESET_FOOD[kind]}<Button variant="plain" onclick={useTypical} data-testid="tub-typical">{t.supplement.typical}</Button>{/if}
-      </div>
-    </div>
-  {:else if step === 'label'}
-    <div class="flex flex-col gap-5" data-testid="supplement-label">
-      <div class="flex flex-col gap-2">
-        <label for="supplement-name" class="text-caption text-ink-2">{t.supplement.name}</label>
-        <input id="supplement-name" type="text" maxlength="60" enterkeyhint="done" autocomplete="off" bind:value={name} placeholder={t.supplement.nameHint} class="input-field w-full min-w-0" data-testid="supplement-name" />
-      </div>
-      <!-- at the largest text a stepper drops under its label, still on the right -->
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span class="text-body font-semibold">{t.supplement.serving}</span>
-        <div class="ml-auto"><Stepper bind:value={servingG} min={0} max={1000} unit={t.after.g} label={t.after.grams} testid="supplement-serving" column /></div>
-      </div>
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span class="text-body font-semibold">{t.supplement.scoopsPer}</span>
-        <div class="ml-auto"><Stepper bind:value={per} step={0.5} min={0.5} max={MAX_SCOOPS} label={t.supplement.scoopsPer} testid="supplement-per" column /></div>
-      </div>
-      <div class="flex flex-col gap-3">
-        <h3 class="text-eyebrow text-ink-2">{t.supplement.perServing}</h3>
-        {#each NUTRIENTS as [key, by, unit, label] (key)}
-          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span class="text-body font-semibold">{label}</span>
-            <div class="ml-auto"><Stepper bind:value={() => values[key], (v) => setValue(key, v)} step={by} min={0} max={key === 'kcal' ? 2000 : 1000} {unit} {label} testid="supplement-{key}" column /></div>
-          </div>
-        {/each}
-      </div>
-      {#if heavy}
-        <p class="text-callout text-attention" role="alert" data-testid="supplement-heavy">{t.supplement.heavy}</p>
-      {:else if missing}
-        <p class="text-callout text-attention" role="alert" data-testid="supplement-missing">{t.scan.fillIn(values)}</p>
-      {:else if noCalories({ perScoop: values })}
-        <p class="text-callout text-ink-2" data-testid="supplement-zero">{t.supplement.zero}</p>
+  {:else if step === 'form'}
+    <div class="flex flex-col gap-3" data-testid="supplement-form">
+      {#if !id}
+        <div class="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5" role="group" aria-label={t.supplement.kind} data-testid="supplement-kinds">
+          {#each kinds as k (k)}<Chip selected={kind === k} onclick={() => void choose(k)} testid="kind-{k}">{t.supplement.kinds[k]}</Chip>{/each}
+        </div>
       {/if}
-      <p class="text-caption text-ink-2" data-testid="supplement-why">{origin === 'typical' ? t.supplement.why(FOOD_SOURCES['usda-sr-legacy'].name) : origin === 'off' ? t.supplement.fromOff : origin === 'label' ? t.supplement.fromPhoto : t.supplement.copy}</p>
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span class="text-body font-semibold">{t.supplement.usual}</span>
-        <div class="ml-auto"><Stepper bind:value={usual} step={0.5} min={0.5} max={MAX_SCOOPS} label={t.supplement.scoops} testid="supplement-usual" column /></div>
-      </div>
-      {#if id}
-        <Button variant="danger" class="-ml-5 self-start" onclick={removeIt} data-testid="supplement-remove">{t.supplement.remove}</Button>
-      {/if}
+      <Button full onclick={() => (step = 'scan')} data-testid="tub-scan"><ScanBarcode size={20} strokeWidth={2} aria-hidden="true" />{t.supplement.scanTub}</Button>
+      <p class="text-callout text-alert empty:hidden" role="alert" data-testid="supplement-note">{note}</p>
+      <input type="text" maxlength="60" enterkeyhint="done" autocomplete="off" aria-label={t.supplement.name} placeholder={t.supplement.nameHint} bind:value={name} class="field" data-testid="supplement-name" />
+      <div class="flex flex-wrap items-center justify-between gap-x-3"><span class="text-body">{t.supplement.serving}</span><div class="ml-auto"><Stepper bind:value={servingG} min={0} max={1000} unit={t.after.g} label={t.after.grams} testid="supplement-serving" column /></div></div>
+      <Disclosure title={t.supplement.perServing} line={missing ? undefined : `${num(values.kcal)} ${t.after.kcal}`} bind:open testid="supplement-values">
+        <div class="flex flex-col gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-x-3"><span class="text-body">{t.supplement.scoopsPer}</span><div class="ml-auto"><Stepper bind:value={per} step={0.5} min={0.5} max={MAX_SCOOPS} label={t.supplement.scoopsPer} testid="supplement-per" column /></div></div>
+          {#each NUTRIENTS as [key, by] (key)}
+            {@const label = key === 'kcal' ? t.quick.calories : t.quick[key]}
+            <div class="flex flex-wrap items-center justify-between gap-x-3"><span class="text-body">{label}</span><div class="ml-auto"><Stepper bind:value={() => values[key], (v) => setValue(key, v)} step={by} min={0} max={key === 'kcal' ? 2000 : 1000} unit={key === 'kcal' ? t.after.kcal : t.after.g} {label} testid="supplement-{key}" column /></div></div>
+          {/each}
+        </div>
+      </Disclosure>
+      {#if heavy}<p class="text-callout text-alert" role="alert" data-testid="supplement-heavy">{t.supplement.heavy}</p>
+      {:else if missing}<p class="text-callout text-alert" role="alert" data-testid="supplement-missing">{t.scan.fillIn(values)}</p>
+      {:else if noCalories({ perScoop: values })}<p class="text-callout text-ink-2" data-testid="supplement-zero">{t.supplement.zero}</p>{/if}
+      <p class="text-caption text-ink-3" data-testid="supplement-why">{origin === 'typical' ? t.supplement.why(FOOD_SOURCES['usda-sr-legacy'].name) : origin === 'off' ? t.supplement.fromOff : origin === 'label' ? t.supplement.fromPhoto : t.supplement.copy}</p>
+      {#if id}<Button variant="danger" class="self-start -ml-5" onclick={removeIt} data-testid="supplement-remove">{t.supplement.remove}</Button>
+      {:else}<p class="text-caption text-ink-3">{t.supplement.noAdvice}</p>{/if}
     </div>
   {:else if s}
-    <div class="flex flex-col gap-5" data-testid="supplement-amount">
+    <div class="flex flex-col gap-4" data-testid="supplement-amount">
       {#if zero}
         <p class="text-body text-ink-2" data-testid="supplement-zero">{t.supplement.zero}</p>
       {:else}
-        <div aria-live="polite">
-          <div class="flex items-baseline gap-2">
-            <span class="text-display" data-testid="supplement-kcal">{num(sum.kcal)}</span>
-            <span class="text-heading text-ink-2">{t.after.kcal}</span>
-          </div>
-          <p class="text-caption text-ink-2 mt-2" data-testid="supplement-macros"><Facts facts={[t.after.proteinN(num(sum.protein, 1)), t.after.carbsN(num(sum.carbs, 1)), t.after.fatN(num(sum.fat, 1))]} /></p>
+        <div>
+          <p class="text-display num" aria-live="polite"><span aria-hidden="true" data-testid="supplement-kcal"><Count value={sum.kcal} /></span><span class="sr-only">{num(sum.kcal)}</span> <span class="text-subhead text-ink-3">{t.after.kcal}</span></p>
+          <p class="text-callout text-ink-2 mt-1" data-testid="supplement-macros"><Facts facts={[t.after.proteinN(num(sum.protein, 1)), t.after.carbsN(num(sum.carbs, 1)), t.after.fatN(num(sum.fat, 1))]} /></p>
         </div>
-        {#if s.typical && !mealId}
-          <!-- the one quiet nudge (B1): gone once it is set from the tub -->
-          <div class="-my-3 flex flex-wrap items-center gap-x-2" data-testid="supplement-typical">
-            <span class="text-caption text-ink-2"><SourceLabel source="typical" /></span>
-            <Button variant="plain" size="sm" onclick={define} data-testid="supplement-define">{t.supplement.define}</Button>
-          </div>
-        {/if}
       {/if}
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span class="text-body font-semibold">{t.supplement.scoops}</span>
-        <div class="ml-auto"><Stepper bind:value={scoops} step={0.5} min={0.5} max={MAX_SCOOPS} label={t.supplement.scoops} testid="supplement-scoops" column /></div>
-      </div>
+      <div class="flex flex-wrap items-center justify-between gap-x-3"><span class="text-body">{t.supplement.scoops}</span><div class="ml-auto"><Stepper bind:value={scoops} step={0.5} min={0.5} max={MAX_SCOOPS} label={t.supplement.scoops} testid="supplement-scoops" column /></div></div>
       {#if !zero}
-        <div class="flex flex-col gap-2">
-          <h3 class="text-eyebrow text-ink-2">{t.supplement.mix}</h3>
-          <div class="-mx-6 flex gap-2 overflow-x-auto px-6" role="group" aria-label={t.supplement.mix} data-testid="supplement-mix">
-            <Chip selected={!mix} onclick={() => (mix = null)}>{t.supplement.water}</Chip>
-            {#each milks as f (f.id)}
-              <Chip selected={mix === f.id} onclick={() => choose(f)}>{t.supplement.milks[f.id as keyof typeof t.supplement.milks] ?? f.name}</Chip>
-            {/each}
-          </div>
-          {#if failed}<p class="text-caption text-ink-2" role="alert">{t.supplement.milkFailed}</p>{/if}
+        <div class="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5" role="group" aria-label={t.supplement.mix} data-testid="supplement-mix">
+          <Chip selected={!mix} onclick={() => (mix = null)}>{t.supplement.water}</Chip>
+          {#each milks as f (f.id)}<Chip selected={mix === f.id} onclick={() => pour(f)}>{t.supplement.milks[f.id as keyof typeof t.supplement.milks] ?? f.name}</Chip>{/each}
         </div>
-        {#if milk}
-          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span class="text-body font-semibold">{t.supplement.milk}</span>
-            <div class="ml-auto"><Stepper bind:value={() => mlOf(milk, milkG), (ml) => (milkG = Math.min(MAX_MILK_G, gramsOf(milk, ml)))} step={50} min={50} max={mlOf(milk, MAX_MILK_G)} unit={t.after.ml} label={t.after.millilitres} testid="supplement-milk" column /></div>
-          </div>
-        {/if}
+        {#if failed}<p class="text-caption text-ink-2" role="alert">{t.supplement.milkFailed}</p>{/if}
+        {#if milk}<div class="flex flex-wrap items-center justify-between gap-x-3"><span class="text-body">{t.supplement.milk}</span><div class="ml-auto"><Stepper bind:value={() => mlOf(milk, milkG), (ml) => (milkG = Math.min(MAX_MILK_G, gramsOf(milk, ml)))} step={50} min={50} max={mlOf(milk, MAX_MILK_G)} unit={t.after.ml} label={t.after.millilitres} testid="supplement-milk" column /></div></div>{/if}
       {/if}
       {#if mealId}
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <label for="supplement-time" class="text-body font-semibold">{t.meal.time}</label>
-          <input id="supplement-time" type="time" bind:value={time} class="input-field num ml-auto" data-testid="supplement-time" />
-        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3"><label for="supplement-time" class="text-body">{t.meal.time}</label><input id="supplement-time" type="time" bind:value={time} class="field num w-auto!" data-testid="supplement-time" /></div>
         <Button variant="danger" class="-ml-5 self-start" onclick={deleteEntry} data-testid="supplement-delete">{t.supplement.delete}</Button>
       {:else}
-        <Button variant="plain" size="sm" class="-my-2 -ml-4 self-start" onclick={editLabel} data-testid="supplement-edit">{t.supplement.edit}</Button>
+        <div class="-ml-4 flex flex-wrap items-center">
+          {#if s.typical}<Button variant="plain" size="sm" onclick={() => edit('scan')} data-testid="supplement-define"><SourceLabel source="typical" />{' '}{t.supplement.define}</Button>{/if}
+          <Button variant="plain" size="sm" onclick={() => edit('form')} data-testid="supplement-edit">{t.supplement.edit}</Button>
+        </div>
       {/if}
     </div>
   {/if}

@@ -13,9 +13,9 @@
 
 <Camera />
 <AgainCard />
-<!-- <ProductCard /> -->
+<ProductCard />
 <SupplementCard />
-<!-- <ActivityCard /> -->
+<ActivityCard />
 <SessionCard />
 <HowCard />
 <MealCard />

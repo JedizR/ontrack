@@ -1,143 +1,103 @@
-<!-- SCREENS.md section 7, Scan sheet (B1, F22): the camera or the typed number, then the product from the user's products,
-     the ones other users added, or Open Food Facts with live calories, portion chips and the amount, Add. A product none
-     of them has, or Open Food Facts has without nutrition, is read from a photo of its label (printed values only) or typed,
-     confirmed on the Label step, kept for the next scan and added for everyone (shareProduct). A macro the photo did not
-     show stays empty until typed (M9a). A product with the user's numbers (Yours) has Use default values: Open Food Facts'
-     numbers for its barcode again (F15, M9a). -->
+<!-- A packaged food, from the barcode the camera read or a photo of its label: the user's own product, a shared one or
+     Open Food Facts, at an amount. One that nobody has is read from its label, checked, kept, and shared with everyone. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import ScanBarcode from '@lucide/svelte/icons/scan-barcode';
   import Floating from '$ui/Floating.svelte';
+  import Button from '$ui/Button.svelte';
+  import Chip from '$ui/Chip.svelte';
   import Count from '$ui/Count.svelte';
   import Facts from '$ui/Facts.svelte';
-  import Chip from '$ui/Chip.svelte';
-  import Button from '$ui/Button.svelte';
-  import Stepper from '$ui/Stepper.svelte';
   import Skeleton from '$ui/Skeleton.svelte';
   import SourceLabel from '$ui/SourceLabel.svelte';
-  import Scanner from './Scanner.svelte';
+  import Stepper from '$ui/Stepper.svelte';
   import { cards } from '$ui/cards.svelte';
   import { view } from '$ui/view.svelte';
-  import { findProduct, logProduct, readLabel, saveProduct, shareProduct, type Found, type LabelResult } from '$data/actions';
+  import { haptic } from '$ui/haptics';
+  import { toast, undoToast } from '$ui/toast.svelte';
+  import { deleteMeal, findProduct, logProduct, readLabel, saveMeal, saveProduct, shareProduct, type Found, type LabelResult } from '$data/actions';
   import { OFF_SOURCE } from '$core/tables/sources';
   import { MAX_AMOUNT, ZERO, labelProblem, per100From, portionsOf, scaleTo, servingsNear, startOf, type LabelMacros, type Macros } from '$core/products';
   import { stampOn, today } from '$core/dates';
   import { num } from '$core/format';
-  import { haptic } from '$ui/haptics';
-  import { undoToast } from '$ui/toast.svelte';
   import * as t from '$words';
   import type { LabelRead } from '$core/analysis';
   import type { Product } from '$core/records';
+  import Capture from './Capture.svelte';
 
-  type Step = 'scan' | 'finding' | 'product' | 'new' | 'failed' | 'reading' | 'label';
-  const NUTRIENTS: [keyof Macros, number, string][] = [['kcal', 10, t.quick.calories], ['protein', 0.5, t.quick.protein], ['carbs', 0.5, t.quick.carbs], ['fat', 0.5, t.quick.fat]];
-  const r1 = (n: number) => Math.round(n * 10) / 10;
+  type Step = 'finding' | 'product' | 'new' | 'failed' | 'shoot' | 'reading' | 'label';
+  const NUTRIENTS = [['kcal', 10], ['protein', 0.5], ['carbs', 0.5], ['fat', 0.5]] as const;
 
-  let step = $state<Step>('scan');
-  let scans = $state(0); // a new Scanner for each scan
-  let typing = $state(false);
-  let code = $state('');
+  let step = $state<Step>('finding');
+  /** where Back goes from the camera and the label */
+  let home = $state<Step>('new');
+  let code = $state(''); // empty: a label photographed with no barcode, logged but not kept
   let found = $state<Found | null>(null);
   let product = $state<Product | null>(null);
   let grams = $state(100);
-  // the Label step
-  let name = $state('');
-  let unit = $state<'g' | 'ml'>('g');
-  let servingG = $state(0);
+  let name = $state(''), unit = $state<'g' | 'ml'>('g'), servingG = $state(0), packG = $state<number | undefined>();
   let values = $state<LabelMacros>({ ...ZERO });
-  let packG = $state<number | undefined>();
   /** what the photo read, to tell Label (kept as read) from Yours (changed) */
   let read = $state<string | null>(null);
-  let correcting = $state(false);
-  let failure = $state<Exclude<LabelResult, { ok: true }>['error'] | null>(null);
-  let limit = $state(0);
-  /** R5: the limit was the free plan's */
-  let free = $state(false);
-  /** why Use default values left the user's numbers: no connection, no answer, or Open Food Facts has none */
-  let stuck = $state<'offline' | 'failed' | 'none' | null>(null);
-  let input = $state<HTMLInputElement>();
-  /** each lookup or label read gets a number; one that is no longer the latest is dropped (back, closed, retaken) */
-  let ask = 0;
+  let failure = $state<Exclude<LabelResult, { ok: true }> | null>(null);
+  /** why Use default values left the user's numbers */
+  let stuck = $state('');
+  let ask = 0; // an answer that is no longer the latest is dropped
 
   $effect(() => {
-    if (cards.scan) untrack(() => {
-      ask++; step = 'scan'; scans++; typing = false; product = null; found = null;
-      const from = cards.scanFrom;
-      cards.scanFrom = null;
-      if (from) 'code' in from ? void look(from.code) : frame(from.label, 'label');
+    const from = cards.product;
+    untrack(() => {
+      ask++;
+      if (!from) return;
+      product = found = null;
+      code = '';
+      if ('code' in from) void look(from.code);
+      else { home = 'shoot'; void readFrom(from.label); }
     });
   });
 
   const item = $derived(product ? scaleTo(product.per100, grams) : ZERO);
-  const u = $derived(product?.unit ?? unit);
-  const unitWord = (x: 'g' | 'ml') => (x === 'ml' ? t.after.ml : t.after.g);
+  const u = $derived((product?.unit ?? unit) === 'ml' ? t.after.ml : t.after.g);
+  const unitName = $derived((product?.unit ?? unit) === 'ml' ? t.after.millilitres : t.after.grams);
+  const portions = $derived(product ? portionsOf(product) : []);
   const problem = $derived(labelProblem(servingG, values));
-  const named = $derived(name.trim().length > 0);
+  const shown = $derived(problem && (problem !== 'serving' || values.kcal || values.protein || values.carbs || values.fat));
   const snapshot = () => JSON.stringify([servingG, values]);
 
   async function look(c: string) {
     const me = ++ask;
     code = c;
-    stuck = null;
+    stuck = '';
     step = 'finding';
     const r = await findProduct(c);
-    if (me !== ask) return; // closed, gone back or scanned again meanwhile
+    if (me !== ask) return;
     found = r;
     if (r.kind === 'found') {
       product = r.product;
       grams = startOf(r.product);
-      step = 'product';
-    } else step = r.kind === 'empty' || r.kind === 'missing' ? 'new' : 'failed';
-  }
-  function again() {
-    ask++;
-    scans++;
-    typing = false;
-    step = 'scan';
+      step = home = 'product';
+    } else step = home = r.kind === 'empty' || r.kind === 'missing' ? 'new' : 'failed';
   }
 
-  /** The Label step, empty or with numbers to confirm. */
-  function toLabel(o: { unit?: 'g' | 'ml'; servingG?: number; values?: LabelMacros; packG?: number; name?: string } = {}, fromPhoto = false) {
+  /** The values to check, empty or filled in. */
+  function toLabel(o: { name?: string; unit?: 'g' | 'ml'; servingG?: number; values?: LabelMacros; packG?: number } = {}, fromPhoto = false) {
     name = o.name || (found?.kind === 'empty' ? found.name : '');
     unit = o.unit ?? 'g';
     servingG = o.servingG ?? 0;
     values = { ...(o.values ?? ZERO) };
     packG = o.packG;
     read = fromPhoto ? snapshot() : null;
-    failure = null;
     step = 'label';
-  }
-  function typeIt() {
-    correcting = false;
-    toLabel();
   }
   function correct() {
     if (!product) return;
-    correcting = true;
     const s = product.servingG ?? 100;
     toLabel({ name: product.name, unit: product.unit, servingG: s, values: scaleTo(product.per100, s), packG: product.packG });
   }
   /** A label as read: the serving's numbers when printed, else the 100 g column on a 100 g serving. */
   function fromRead(l: LabelRead) {
     const s = l.servingG ?? (l.perServing ? 0 : 100);
-    const v = l.perServing ?? (l.per100 ? scaleTo(l.per100, s || 100) : ZERO);
-    const pack = l.servingsPerPack && s ? r1(s * l.servingsPerPack) : 0;
-    toLabel({ name: l.name, unit: l.unit, servingG: s, values: v, packG: pack && pack <= MAX_AMOUNT ? pack : undefined }, true);
-  }
-
-  function photo() {
-    correcting = false;
-    input?.click();
-  }
-  async function taken() {
-    const file = input?.files?.[0];
-    if (input) input.value = '';
-    if (file) await readFrom(file);
-  }
-  // R1: a frame from the scanner's camera. A meal goes to Review, a label is read here
-  function frame(file: Blob, as: 'meal' | 'label') {
-    if (as === 'meal') { cards.scan = false; cards.review = { kind: 'photo', file }; }
-    else void readFrom(file);
+    const pack = l.servingsPerPack && s ? Math.round(s * l.servingsPerPack * 10) / 10 : 0;
+    toLabel({ name: l.name, unit: l.unit, servingG: s, values: l.perServing ?? (l.per100 ? scaleTo(l.per100, s || 100) : ZERO), packG: pack && pack <= MAX_AMOUNT ? pack : undefined }, true);
   }
   async function readFrom(file: Blob) {
     const me = ++ask;
@@ -145,208 +105,146 @@
     step = 'reading';
     const r = await readLabel(file, today());
     if (me !== ask) return;
-    if (r.ok) return fromRead(r.label);
-    failure = r.error;
-    limit = ('usage' in r && r.usage?.limit) || 0;
-    free = 'usage' in r && r.usage?.plan === 'free';
+    if (r.ok) fromRead(r.label);
+    else failure = r;
   }
 
-  function saveLabel() {
-    if (!named || problem) return;
-    const keep = product && correcting ? { brand: product.brand, lastG: product.lastG } : found?.kind === 'empty' ? { brand: found.brand } : {};
+  function save() {
+    if (!name.trim() || problem) return;
+    const keep = product ? { brand: product.brand, lastG: product.lastG } : found?.kind === 'empty' ? { brand: found.brand, lastG: undefined } : null;
     const p: Product = {
       name: name.trim(),
-      ...(keep.brand ? { brand: keep.brand } : {}),
-      source: read !== null && read === snapshot() ? 'label' : 'yours',
+      ...(keep?.brand ? { brand: keep.brand } : {}),
+      source: read === snapshot() ? 'label' : 'yours',
       unit,
       per100: per100From(values, servingG) as Macros, // no problem, so every macro is filled in
       servingG,
       ...(packG ? { packG } : {}),
-      ...(keep.lastG ? { lastG: keep.lastG } : {}),
+      ...(keep?.lastG ? { lastG: keep.lastG } : {}),
     };
-    saveProduct(p, code);
-    // nobody had it: now everyone does. Then it is found, so a correction in this sheet stays the user's own
-    if (found?.kind === 'missing' || found?.kind === 'empty') { shareProduct(code, p); found = { kind: 'found', code, product: p }; }
+    if (code) {
+      saveProduct(p, code);
+      // nobody had it: now everyone does. Then it is found, so a later correction stays the user's own
+      if (!product && (found?.kind === 'missing' || found?.kind === 'empty')) void shareProduct(code, p).then((ok) => ok && toast(t.scan.shared));
+    }
     product = p;
     grams = startOf(p);
-    correcting = false;
-    stuck = null;
-    step = 'product';
+    stuck = '';
+    step = home = 'product';
   }
-  /** Use default values (F15): Open Food Facts' numbers for the barcode in place of the user's, keeping their name and
-   * last amount. Without a connection, or with nothing in Open Food Facts, the user's numbers stay and the sheet says why. */
+  /** Open Food Facts' numbers in place of the user's, keeping their name and last amount. */
   async function useDefault() {
     const me = ++ask;
-    stuck = null;
+    stuck = '';
     const r = await findProduct(code, true);
     if (me !== ask || !product) return;
-    if (r.kind !== 'found') return void (stuck = r.kind === 'offline' || r.kind === 'failed' ? r.kind : 'none');
-    const p: Product = { ...r.product, name: product.name, ...(product.lastG ? { lastG: product.lastG } : {}) };
-    saveProduct(p, code);
-    product = p;
+    if (r.kind !== 'found') return void (stuck = r.kind === 'offline' ? t.scan.defaultOffline : r.kind === 'failed' ? t.scan.defaultFailed : t.scan.noDefault);
+    product = { ...r.product, name: product.name, ...(product.lastG ? { lastG: product.lastG } : {}) };
+    saveProduct(product, code);
   }
 
   function add() {
     if (!product || !grams) return;
     haptic();
-    const undo = logProduct(code, product, grams, view.date, stampOn(view.date));
-    const title = product.name;
-    cards.scan = false;
-    undoToast(t.add.logged(title), undo);
+    const p = $state.snapshot(product) as Product;
+    let undo: () => void;
+    if (code) undo = logProduct(code, p, grams, view.date, stampOn(view.date));
+    else {
+      const id = saveMeal({ date: view.date, at: stampOn(view.date), title: p.name, method: 'barcode', items: [{ name: p.name, grams, ...scaleTo(p.per100, grams), source: p.source }] });
+      undo = () => { deleteMeal(id); };
+    }
+    cards.product = null;
+    undoToast(t.add.logged(p.name), undo);
   }
 
   const readWords = $derived(
-    failure === 'offline' ? t.scan.readOffline
-    : failure === 'not_food' ? t.scan.notLabel
-    : failure === 'daily_limit' ? (free ? t.review.limitFree(num(limit)) : t.scan.limit(num(limit)))
+    failure?.error === 'offline' ? t.scan.readOffline
+    : failure?.error === 'not_food' ? t.scan.notLabel
+    : failure?.error === 'daily_limit' ? (failure.usage?.plan === 'free' ? t.review.limitFree(num(failure.usage.limit)) : t.scan.limit(num(failure.usage?.limit ?? 0)))
     : t.scan.readFailed,
   );
-  const title = $derived(
-    step === 'product' && product ? product.name
-    : step === 'new' ? t.scan.newTitle
-    : step === 'label' || step === 'reading' ? (correcting ? t.scan.correct : t.scan.checkTitle)
-    : t.scan.title,
-  );
-  const back = $derived<(() => void) | undefined>(
-    step === 'scan' && typing ? () => (typing = false)
-    : step === 'product' || step === 'new' || step === 'failed' ? again
-    : step === 'reading' ? () => { ask++; step = 'new'; }
-    : step === 'label' ? () => (step = correcting || found?.kind === 'found' ? 'product' : found?.kind === 'offline' || found?.kind === 'failed' ? 'failed' : 'new')
+  const title = $derived(step === 'product' && product ? product.name : step === 'new' ? t.scan.newTitle : step === 'shoot' || step === 'reading' ? t.scan.photo : step === 'label' ? (product ? t.scan.correct : t.scan.checkTitle) : t.scan.title);
+  const back = $derived(
+    step === 'reading' ? () => { ask++; step = 'shoot'; }
+    : (step === 'shoot' && home !== 'shoot') || step === 'label' ? () => (step = home)
     : undefined,
   );
 </script>
 
 {#snippet footer()}
-  {#if step === 'product'}
-    <Button variant="primary" size="lg" full disabled={!grams} onclick={add} data-testid="product-add">{t.search.add(num(item.kcal))}</Button>
-  {:else if step === 'new'}
-    <Button variant="primary" size="lg" full onclick={photo} data-testid="label-photo">{t.scan.photo}</Button>
-  {:else if step === 'label'}
-    <Button variant="primary" size="lg" full disabled={!named || !!problem} onclick={saveLabel} data-testid="label-save">{correcting ? t.meal.save : t.scan.save}</Button>
-  {/if}
+  {#if step === 'product'}<Button variant="primary" size="lg" full disabled={!grams} onclick={add} data-testid="product-add">{t.search.add(num(item.kcal))}</Button>
+  {:else if step === 'new'}<Button variant="primary" size="lg" full onclick={() => (step = 'shoot')} data-testid="label-photo">{t.scan.photo}</Button>
+  {:else}<Button variant="primary" size="lg" full disabled={!name.trim() || !!problem} onclick={save} data-testid="label-save">{product ? t.meal.save : t.scan.save}</Button>{/if}
 {/snippet}
 
-<!-- skeletons at the sizes of what replaces them: the Product step, or the Label step -->
-{#snippet pending(words: string, of: 'product' | 'label')}
-  <div class="flex flex-col gap-5" aria-busy="true">
-    <p class="text-callout text-ink-2" aria-live="polite">{words}</p>
-    {#if of === 'product'}
-      <div class="flex flex-col gap-2"><Skeleton class="h-12 w-36 rounded-sm" /><Skeleton class="h-4 w-56 rounded-xs" /><Skeleton class="h-4 w-24 rounded-xs" /></div>
-      <div class="flex gap-2"><Skeleton class="h-11 w-24 rounded-sm" /><Skeleton class="h-11 w-24 rounded-sm" /></div>
-      <Skeleton class="h-11 rounded-sm" />
-    {:else}
-      <Skeleton class="h-14 rounded-sm" />
-      {#each [0, 1, 2, 3, 4] as i (i)}<Skeleton class="h-11 rounded-sm" />{/each}
-    {/if}
-  </div>
-{/snippet}
-
-<!-- outside the sheet, so it is still there when the camera hands the photo back -->
-<input bind:this={input} type="file" accept="image/*" capture="environment" hidden onchange={taken} data-testid="label-input" />
-
-<Floating
-  bind:open={cards.scan}
-  {title}
-  {step}
-  layer="base"
-  testid="scan-sheet"
-  footer={(step === 'product' || step === 'new' || step === 'label') ? footer : undefined}
-  onback={back}
-  backLabel={t.scan.back}
->
-  {#if step === 'scan'}
-    {#key scans}<Scanner oncode={look} onphoto={frame} bind:typing />{/key}
-  {:else if step === 'finding'}
-    {@render pending(t.scan.finding, 'product')}
+<Floating bind:open={() => cards.product !== null, (v) => { if (!v) cards.product = null; }} {title} {step} testid="product-card" footer={step === 'product' || step === 'new' || step === 'label' ? footer : undefined} onback={back} backLabel={t.scan.back}>
+  {#if step === 'finding' || (step === 'reading' && !failure)}
+    <div class="flex flex-col gap-4" aria-busy="true">
+      <p class="text-callout text-ink-2" aria-live="polite">{step === 'finding' ? t.scan.finding : t.scan.reading}</p>
+      <Skeleton class="h-12 w-40 rounded-md" />
+      <Skeleton class="h-11 rounded-md" />
+      <Skeleton class="h-11 rounded-md" />
+    </div>
   {:else if step === 'product' && product}
-    <div class="flex flex-col gap-5" data-testid="product">
-      <div aria-live="polite">
-        {#if product.brand}<p class="text-caption text-ink-2 mb-1" data-testid="product-brand">{product.brand}</p>{/if}
-        <div class="flex items-baseline gap-2">
-          <span class="text-display" data-testid="product-kcal" aria-hidden="true"><Count value={item.kcal} /></span><span class="sr-only">{num(item.kcal)}</span>
-          <span class="text-heading text-ink-2">{t.after.kcal}</span>
-        </div>
-        <p class="text-caption text-ink-2 mt-2"><Facts facts={[t.after.proteinN(num(item.protein, 1)), t.after.carbsN(num(item.carbs, 1)), t.after.fatN(num(item.fat, 1))]} /></p>
-        <p class="text-caption text-ink-2 mt-1" data-testid="product-source"><SourceLabel source={product.source} /></p>
+    <div class="flex flex-col gap-4" data-testid="product">
+      <div>
+        {#if product.brand}<p class="text-callout text-ink-2" data-testid="product-brand">{product.brand}</p>{/if}
+        <p class="text-display num" aria-live="polite"><span aria-hidden="true" data-testid="product-kcal"><Count value={item.kcal} /></span><span class="sr-only">{num(item.kcal)}</span> <span class="text-subhead text-ink-3">{t.after.kcal}</span></p>
+        <p class="text-callout text-ink-2 mt-1"><Facts facts={[t.after.proteinN(num(item.protein, 1)), t.after.carbsN(num(item.carbs, 1)), t.after.fatN(num(item.fat, 1))]} /></p>
       </div>
-      <div class="-mx-6 flex gap-2 overflow-x-auto px-6" role="group" aria-label={t.search.portion}>
-        {#each portionsOf(product) as p (p.key)}
-          <!-- the serving chip follows the amount to the nearest half serving; a tap snaps to it -->
-          {@const n = p.key === 'serving' && !portionsOf(product).some((o) => o.key !== 'serving' && o.grams === grams) ? servingsNear(grams, p.grams) : 1}
+      <div class="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5" role="group" aria-label={t.search.portion}>
+        {#each portions as p (p.key)}
+          <!-- off every chip, the serving one follows the amount to the nearest half serving; a tap snaps to it -->
+          {@const n = p.key === 'serving' && !portions.some((o) => o.grams === grams) ? servingsNear(grams, p.grams) : 1}
           {@const g = n === 1 ? p.grams : Math.round(n * p.grams)}
-          <Chip selected={grams === g} onclick={() => (grams = g)}>{p.key === 'hundred' ? t.scan.portions.hundred(unitWord(u)) : p.key === 'serving' ? t.scan.portions.serving(num(n, 1)) : t.scan.portions.pack}</Chip>
+          <Chip selected={grams === g} onclick={() => (grams = g)}>{p.key === 'hundred' ? t.scan.portions.hundred(u) : p.key === 'serving' ? t.scan.portions.serving(num(n, 1)) : t.scan.portions.pack}</Chip>
         {/each}
       </div>
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <span class="text-body font-semibold">{t.scan.amount}</span>
-        <Stepper bind:value={grams} step={10} min={1} max={MAX_AMOUNT} unit={unitWord(u)} label={u === 'ml' ? t.after.millilitres : t.after.grams} testid="product-grams" />
-      </div>
-      <div class="-my-2 -ml-4 flex flex-wrap self-start">
-        <Button variant="plain" size="sm" onclick={correct} data-testid="product-correct">{t.scan.correct}</Button>
-        {#if product.source === 'yours'}<Button variant="plain" size="sm" onclick={useDefault} data-testid="product-default">{t.meal.useDefault}</Button>{/if}
-      </div>
-      {#if stuck && product.source === 'yours'}
-        <p class="text-callout text-ink-2" role="alert" data-testid="product-default-failed">{stuck === 'offline' ? t.scan.defaultOffline : stuck === 'failed' ? t.scan.defaultFailed : t.scan.noDefault}</p>
-      {/if}
-      {#if product.source === 'off'}
-        <p class="text-caption text-ink-2" data-testid="product-cite">
-          {t.search.from(OFF_SOURCE.name)}
-          <a href={OFF_SOURCE.terms} target="_blank" rel="noopener" class="active:bg-surface-2 -my-3 inline-flex min-h-11 items-center rounded-sm underline">{t.search.terms}</a>
+      <div class="flex flex-wrap items-center justify-between gap-2"><span class="text-body">{t.scan.amount}</span><Stepper bind:value={grams} step={10} min={1} max={MAX_AMOUNT} unit={u} label={unitName} testid="product-grams" /></div>
+      <div>
+        <p class="text-caption text-ink-3" data-testid="product-source">
+          {#if product.source === 'off'}{t.search.from(OFF_SOURCE.name)} <a href={OFF_SOURCE.terms} target="_blank" rel="noopener" class="relative underline after:absolute after:-inset-x-2 after:-inset-y-4">{t.search.terms}</a>{:else}<SourceLabel source={product.source} />{/if}
         </p>
-      {/if}
+        <div class="-ml-4 flex flex-wrap">
+          <Button variant="plain" size="sm" onclick={correct} data-testid="product-correct">{t.scan.correct}</Button>
+          {#if code && product.source === 'yours'}<Button variant="plain" size="sm" onclick={useDefault} data-testid="product-default">{t.meal.useDefault}</Button>{/if}
+        </div>
+        <p class="text-callout text-ink-2 empty:hidden" role="alert" data-testid="product-default-failed">{stuck}</p>
+      </div>
     </div>
   {:else if step === 'new'}
-    <div class="flex flex-col gap-3" data-testid="product-new">
-      <span class="bg-accent text-on-accent grid size-12 place-items-center rounded-sm" aria-hidden="true"><ScanBarcode size={24} /></span>
+    <div data-testid="product-new">
       <p class="text-body">{found?.kind === 'empty' ? t.scan.empty(found.name) : t.scan.missing}</p>
-      <p class="text-caption text-ink-2 num">{t.scan.code(code)}</p>
-      <Button variant="plain" class="-ml-5 self-start" onclick={typeIt} data-testid="label-type">{t.scan.typeLabel}</Button>
+      <Button variant="plain" size="sm" class="mt-2 -ml-4" onclick={() => toLabel()} data-testid="label-type">{t.scan.typeLabel}</Button>
     </div>
   {:else if step === 'failed'}
     <div class="flex flex-col gap-3" data-testid="product-failed">
       <p class="text-body" role="alert">{found?.kind === 'offline' ? t.scan.offline : t.scan.failed}</p>
-      <div class="flex flex-wrap gap-2">
-        <Button onclick={() => look(code)} data-testid="product-retry">{t.scan.retry}</Button>
-        <Button variant="plain" onclick={typeIt} data-testid="label-type">{t.scan.typeLabel}</Button>
-      </div>
+      <Button full onclick={() => look(code)} data-testid="product-retry">{t.scan.retry}</Button>
+      <Button variant="plain" full onclick={() => toLabel()} data-testid="label-type">{t.scan.typeLabel}</Button>
     </div>
+  {:else if step === 'shoot'}
+    <Capture onphoto={(f) => void readFrom(f)} />
   {:else if step === 'reading'}
-    {#if failure}
-      <div class="flex flex-col gap-3" data-testid="label-failed">
-        <p class="text-body" role="alert">{readWords}</p>
-        <div class="flex flex-wrap gap-2">
-          {#if failure === 'daily_limit' && free}<Button variant="primary" onclick={() => { cards.paywall = { from: 'limit' }; }} data-testid="label-pro">{t.review.getPro}</Button>
-          {:else}<Button onclick={photo} data-testid="label-retry">{t.scan.retry}</Button>{/if}
-          <Button variant="plain" onclick={typeIt} data-testid="label-type">{t.scan.typeLabel}</Button>
-        </div>
-      </div>
-    {:else}
-      {@render pending(t.scan.reading, 'label')}
-    {/if}
+    <div class="flex flex-col gap-3" data-testid="label-failed">
+      <p class="text-body" role="alert">{readWords}</p>
+      {#if failure?.error === 'daily_limit' && failure.usage?.plan === 'free'}<Button variant="primary" full onclick={() => { cards.paywall = { from: 'limit' }; }} data-testid="label-pro">{t.review.getPro}</Button>
+      {:else}<Button full onclick={() => (step = 'shoot')} data-testid="label-retry">{t.scan.retry}</Button>{/if}
+      <Button variant="plain" full onclick={() => toLabel()} data-testid="label-type">{t.scan.typeLabel}</Button>
+    </div>
   {:else if step === 'label'}
-    <div class="flex flex-col gap-5" data-testid="label">
-      <div class="flex flex-col gap-2">
-        <label for="product-name" class="text-caption text-ink-2">{t.scan.name}</label>
-        <input id="product-name" type="text" maxlength="120" enterkeyhint="done" autocomplete="off" bind:value={name} placeholder={t.scan.nameHint} class="input-field w-full min-w-0" data-testid="label-name" />
-      </div>
-      <!-- at the largest text a stepper drops under its label, still on the right -->
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span class="text-body font-semibold">{t.scan.serving}</span>
-        <div class="ml-auto"><Stepper bind:value={servingG} step={5} min={0} max={5000} unit={unitWord(unit)} label={unit === 'ml' ? t.after.millilitres : t.after.grams} testid="label-serving" column /></div>
-      </div>
-      <div class="flex flex-col gap-3">
-        <h3 class="text-eyebrow text-ink-2">{t.scan.perServing}</h3>
-        {#each NUTRIENTS as [key, by, label] (key)}
-          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span class="text-body font-semibold">{label}</span>
-            <div class="ml-auto"><Stepper bind:value={values[key]} step={by} min={0} max={key === 'kcal' ? 5000 : 1000} unit={key === 'kcal' ? t.after.kcal : t.after.g} {label} testid="label-{key}" column /></div>
-          </div>
+    <div class="flex flex-col gap-3" data-testid="label">
+      <input type="text" maxlength="120" enterkeyhint="done" autocomplete="off" aria-label={t.scan.name} placeholder={t.scan.nameHint} bind:value={name} class="field" data-testid="label-name" />
+      <p class="text-callout text-ink-2">{t.scan.check}</p>
+      <div class="flex flex-wrap items-center justify-between gap-x-3"><span class="text-body">{t.scan.serving}</span><div class="ml-auto"><Stepper bind:value={servingG} step={5} min={0} max={5000} unit={u} label={unitName} testid="label-serving" column /></div></div>
+      <div class="border-line flex flex-col gap-2 border-t pt-3">
+        <p class="text-callout text-ink-2">{t.scan.perServing}</p>
+        {#each NUTRIENTS as [key, by] (key)}
+          {@const label = key === 'kcal' ? t.quick.calories : t.quick[key]}
+          <div class="flex flex-wrap items-center justify-between gap-x-3"><span class="text-body">{label}</span><div class="ml-auto"><Stepper bind:value={values[key]} step={by} min={0} max={key === 'kcal' ? 5000 : 1000} unit={key === 'kcal' ? t.after.kcal : t.after.g} {label} testid="label-{key}" column /></div></div>
         {/each}
       </div>
-      <p class="text-caption text-ink-2">{t.scan.check}</p>
-      {#if problem && (problem !== 'serving' || values.kcal || values.protein || values.carbs || values.fat)}
-        <p class="text-callout text-attention" role="alert" data-testid="label-problem">{problem === 'heavy' ? t.scan.heavy : problem === 'kcal' ? t.scan.tooMuch : problem === 'missing' ? t.scan.fillIn(values) : t.scan.noServing}</p>
-      {/if}
+      {#if shown}<p class="text-callout text-alert" role="alert" data-testid="label-problem">{problem === 'heavy' ? t.scan.heavy : problem === 'kcal' ? t.scan.tooMuch : problem === 'missing' ? t.scan.fillIn(values) : t.scan.noServing}</p>{/if}
     </div>
   {/if}
 </Floating>

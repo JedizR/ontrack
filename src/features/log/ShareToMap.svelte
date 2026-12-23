@@ -1,6 +1,5 @@
-<!-- SCREENS.md section 13, Share to map (S1b, F17): a switch row, off for every photo. On, the place comes from the
-     photo's own location, else the phone's position read once. The first time, one sentence about location comes
-     before the browser asks. The caption says where it will go; refusals say what to do. -->
+<!-- Share to map: a switch, off for every photo. On, the place comes from the photo, else the phone, read once; the first
+     time one sentence about location comes before the browser asks. -->
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import Switch from '$ui/Switch.svelte';
@@ -86,8 +85,8 @@
 <div class="border-line mt-4 border-t pt-4" data-testid={testid}>
   <div class="flex items-center gap-4">
     <div class="min-w-0 flex-1">
-      <p class="text-body font-semibold">{title}</p>
-      <p class="text-caption {stage === 'denied' ? 'text-attention' : 'text-ink-2'}" aria-live="polite" data-testid="{testid}-note">{caption}</p>
+      <p class="text-body font-medium">{title}</p>
+      <p class="text-caption {stage === 'denied' ? 'text-alert' : 'text-ink-2'}" aria-live="polite" data-testid="{testid}-note">{caption}</p>
     </div>
     <Switch bind:checked label={title} onchange={(v) => void turn(v)} testid="{testid}-switch" />
   </div>
