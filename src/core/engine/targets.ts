@@ -52,7 +52,7 @@ export function calorieStatus(goal: Goal, intake: number, target: number, sex: S
 }
 
 /**
- * R5, the owner ("a missed day is just a day"): whether a day counts as on track for consistency. In the band, or off it
+ * The owner ("a missed day is just a day"): whether a day counts as on track for consistency. In the band, or off it
  * in the goal's own direction: under it on a lose goal down to the floor, over it on a gain goal up to the cap.
  */
 export function dayCounts(goal: Goal, intake: number, target: number, sex: Sex): boolean {

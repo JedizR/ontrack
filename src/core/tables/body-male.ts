@@ -1,4 +1,4 @@
-// R2, the muscle map's body (front and back), male. Path data from react-native-body-highlighter 3.2.0,
+// The muscle map's body (front and back), male. Path data from react-native-body-highlighter 3.2.0,
 // MIT License, Copyright (c) 2022 ELABBASSI Hicham (https://github.com/HichamELBSI/react-native-body-highlighter).
 // Data only: drawn by src/lib/components/MuscleMap.svelte. Generated; do not edit by hand.
 import type { Body } from './body';

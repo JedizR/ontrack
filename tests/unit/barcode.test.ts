@@ -1,4 +1,4 @@
-// B1, F22: barcodes as product ids (check digits, UPC-A and UPC-E), and the WebAssembly reader Safari uses, on fixture
+// Barcodes as product ids (check digits, UPC-A and UPC-E), and the WebAssembly reader Safari uses, on fixture
 // images from scripts/barcode-fixtures.ts.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

@@ -150,7 +150,7 @@ export const experience = {
 };
 
 /**
- * R2, the AI coach (docs/SERVER.md). `facts` are the labels the model reads, by slot id, and `values` the words
+ * The AI coach (docs/SERVER.md). `facts` are the labels the model reads, by slot id, and `values` the words
  * inside a fact's value; the numbers come from the engine. Everything after them is the deterministic template shown
  * with the same facts when the coach cannot answer (offline, over the daily limit, signed out, an error).
  */
@@ -166,7 +166,7 @@ export const aiProgram = {
   used: 'Program changed. Targets follow from today.',
 };
 
-// R2, ask the coach to change the program (askProgram in src/data/coach.ts): why there is no answer
+// Ask the coach to change the program (askProgram in src/data/coach.ts): why there is no answer
 export const programAi = {
   offline: 'Adjust with AI needs a connection.',
   signedOut: 'Sign in to adjust your program with AI.',

@@ -126,7 +126,7 @@ export const savedSchema = z.object({
 });
 
 /**
- * A strength session logged set by set (R1, Bevel's workout log). It rides on the day's session log, so it needs no new
+ * A strength session logged set by set (Bevel's workout log). It rides on the day's session log, so it needs no new
  * collection: `kg` is always kilograms (the screen shows the user's units), `effort` is perceived effort 1 to 10, and a
  * set is what was lifted, not what was planned.
  */

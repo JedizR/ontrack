@@ -1,4 +1,4 @@
-// R2, the muscle map (after Strava's strength activity, which shows the body where a run shows its map): the body's
+// The muscle map (after Strava's strength activity, which shows the body where a run shows its map): the body's
 // drawn parts and which of Ontrack's ten muscles each one is. The path data loads on first use (body-male.ts,
 // body-female.ts), so only Train and the workout summary pay for it.
 import type { Muscle } from '../engine';

@@ -1,4 +1,4 @@
-// R2, the AI coach: the slot rule that keeps the model from writing a number, the handler, the app's side (fill, the
+// The AI coach: the slot rule that keeps the model from writing a number, the handler, the app's side (fill, the
 // template, the kept answers) and the facts builders.
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { coach, type Deps } from '../../server/handlers/coach';

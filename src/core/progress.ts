@@ -36,7 +36,7 @@ export type Records = { profile: Profile; plans: PlanRec[]; sessions: Session[];
 type Planned = { session: Omit<Session, 'exercises'>; status?: SessionLog['status'] };
 export type DayStats = {
   date: string; target: number; intake: number; protein: number; items: number; closed: boolean; onTrack: boolean; complete: boolean;
-  /** R2, calories out (Progress's calories chart): the plan's baseline, what living takes (resting energy and daily
+  /** Calories out (Progress's calories chart): the plan's baseline, what living takes (resting energy and daily
    *  movement), and the energy of the sessions marked done that day */
   living?: number; exercise?: number;
   /** The day's sessions as Today shows them, each with its done or skipped mark */

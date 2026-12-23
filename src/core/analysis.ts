@@ -5,7 +5,7 @@ import * as z from 'zod/mini';
 /** Base64 of a 1024 px JPEG at quality 0.8 is about 200 to 400 KB; the whole body is capped at 900 KB. */
 export const MAX_BODY_BYTES = 900_000;
 export const MAX_TEXT = 500;
-/** R7, voice: a WAV of 16 kHz mono 16-bit speech, at most 15 s (480 KB, 640 KB as base64), written down by the provider */
+/** Voice: a WAV of 16 kHz mono 16-bit speech, at most 15 s (480 KB, 640 KB as base64), written down by the provider */
 export const VOICE_RATE = 16_000;
 export const MAX_VOICE_SECONDS = 15;
 export const MAX_VOICE_BYTES = 44 + VOICE_RATE * 2 * MAX_VOICE_SECONDS;

@@ -126,7 +126,7 @@ export const TEMPLATES: Template[] = [
   },
 ];
 
-/** The answer to "What do you train?" (O1, onboarding RESEARCH section 11). */
+/** The answer to "What do you train?" */
 export type TrainKind = 'lifting' | 'cardio' | 'both';
 
 /**

@@ -1,4 +1,4 @@
-// R6, the first-week guide: three steps a new account takes in its plan's first 7 days (log a meal, weigh in, mark a
+// The first-week guide: three steps a new account takes in its plan's first 7 days (log a meal, weigh in, mark a
 // workout done), each read from the account's own records, so the guide is the same on every device and nothing about
 // it is stored but the choice to hide it. Day one already holds the onboarding weigh-in, so its weigh-in is tomorrow's.
 import { addDays, daysBetween, weekdayOf } from './dates';

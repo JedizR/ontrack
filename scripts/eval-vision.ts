@@ -1,9 +1,9 @@
 // Runs a folder of meal photos through the vision provider as /api/analyze would (resize to 1024 px JPEG at 0.8, the
 // model, the schema check, resolution against the food table) and prints what came back with the time each took.
 //   pnpm eval:vision <photo folder> [<output folder for the raw replies>]
-//   pnpm eval:vision --label <folder of nutrition label photos>   (B1: the label reader, printed values only)
-//   pnpm eval:vision --text <cases.json> [<output folder>]   (R2: described meals, each scored on the id it should reach)
-//   pnpm exec tsx scripts/eval-vision.ts --replay <folder of saved raw replies>   (R5: re-scores replies saved by the runs above
+//  pnpm eval:vision --label <folder of nutrition label photos>  (the label reader, printed values only)
+//  pnpm eval:vision --text <cases.json> [<output folder>]  (described meals, each scored on the id it should reach)
+//  pnpm exec tsx scripts/eval-vision.ts --replay <folder of saved raw replies>  (re-scores replies saved by the runs above
 //     with today's resolver, offline: no API call, no key; the folder is what the runs wrote to their output folder)
 // shortcut: resizes with macOS `sips`; the evaluation runs on the owner's Mac, not in CI
 import { execFileSync } from 'node:child_process';

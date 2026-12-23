@@ -73,7 +73,7 @@ export const session = {
   bringing: 'Bringing your data over',
 };
 
-/** R6, the first-week guide on Today: three steps in the plan's first 7 days, the first check-in as their payoff */
+/** The first-week guide on Today: three steps in the plan's first 7 days, the first check-in as their payoff */
 export const guide = {
   count: (n: string) => (n === '0' ? 'Your first week' : `First week, ${n} of 3 done`),
   next: {

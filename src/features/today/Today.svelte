@@ -234,7 +234,7 @@
               {:else if say === 'protein'}{@render suggestions(t.today.gapTitle(num(proteinLeft)), t.today.gapLine)}
               {:else if guide}
                 <div class="flex items-start gap-2">
-                  <BoxHead class="min-w-0 flex-1" title={guide.finished ? t.guide.doneTitle : t.guide.count(num(guide.done))} line={(guide.finished ? t.guide.doneLine : t.guide.next[guide.next])(dayTitle(guide.checkin).replace(/ (\d)/, ' $1'))} />
+                  <BoxHead class="min-w-0 flex-1" title={guide.finished ? t.guide.doneTitle : t.guide.count(num(guide.done))} line={(guide.finished ? t.guide.doneLine : t.guide.next[guide.next])(dayTitle(guide.checkin).replace(/ (\d)/, '\u00a0$1'))} />
                   <button type="button" class="press text-ink-3 -mt-2.5 -mr-2.5 grid size-11 flex-none place-items-center rounded-full" aria-label={t.guide.hide} onclick={() => { prefs.guideHidden = true; undoToast(t.guide.hidden, () => (prefs.guideHidden = false)); }} data-testid="guide-hide"><X size={18} strokeWidth={2} /></button>
                 </div>
               {/if}

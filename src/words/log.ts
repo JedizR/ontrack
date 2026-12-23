@@ -105,7 +105,7 @@ export const meal = {
   remembered: 'Ontrack remembers your numbers for this food.',
 };
 
-/** B1, F22: a packaged food by its barcode, from the user's products, Open Food Facts or its label */
+/** A packaged food by its barcode, from the user's products, Open Food Facts or its label */
 export const scan = {
   title: 'Scan food',
   viewfinder: 'Camera',
@@ -186,7 +186,7 @@ export const history = {
   nothing: 'Nothing logged',
 };
 
-/** N2, F21: set up from the tub's label, logged by the scoop. Ontrack never suggests a supplement or an amount. */
+/** Set up from the tub's label, logged by the scoop. Ontrack never suggests a supplement or an amount. */
 export const supplement = {
   setup: 'Add a supplement',
   kinds: { whey: 'Whey protein', plant: 'Plant protein', casein: 'Casein', gainer: 'Mass gainer', creatine: 'Creatine', other: 'Something else' },

@@ -1,4 +1,4 @@
-// B1, F22: a barcode read by the camera, end to end. Chromium plays tests/fixtures/barcodes/scan.y4m (Mama tom yum,
+// A barcode read by the camera, end to end. Chromium plays tests/fixtures/barcodes/scan.y4m (Mama tom yum,
 // 8850987101021, from scripts/barcode-fixtures.ts) as its camera; Open Food Facts answers from the mock backend.
 import { expect, test, type Page } from '@playwright/test';
 import { open, vision } from './helpers';

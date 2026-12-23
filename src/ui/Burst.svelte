@@ -1,4 +1,4 @@
-<!-- R2, a small congratulation: dots fly out of what was just done and fade, once. 19 Nov, the owner: a little explosion,
+<!-- A small congratulation: dots fly out of what was just done and fade, once. 19 Nov, the owner: a little explosion,
      subtle, all in the check's green: a ring opens behind the dots, which go out at two short distances. Decoration
      only; under reduced motion it is gone at once. -->
 <script lang="ts">

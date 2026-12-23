@@ -1,4 +1,4 @@
-// B1, F22: Open Food Facts answers parsed, the label reader's schema and handler path, the product sheet's numbers, and
+// Open Food Facts answers parsed, the label reader's schema and handler path, the product sheet's numbers, and
 // a tub's label turned into a supplement's scoop.
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';

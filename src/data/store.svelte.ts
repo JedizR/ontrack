@@ -84,7 +84,7 @@ export class Store {
   }
 
   /** Create or replace. updatedAt only moves forward, even if the clock steps back; and every write is later than any
-   *  record this store holds (R2: two plans saved the same day order by when they were written, even on a frozen clock) */
+   *  record this store holds (two plans saved the same day order by when they were written, even on a frozen clock) */
   put<C extends Collection>(c: C, id: string, data: DataOf[C]): Rec<DataOf[C]> {
     const prev = this.data[c][id];
     const rec: Rec<DataOf[C]> = { collection: c, id, updatedAt: Math.max(Date.now(), (prev?.updatedAt ?? 0) + 1, this.#latest + 1), data: $state.snapshot(data) as DataOf[C] };

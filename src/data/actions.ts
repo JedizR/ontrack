@@ -191,7 +191,7 @@ export function shareProduct(code: string, p: Product) {
 }
 const kept = (p: Program) => p.sessions.map(({ exercises: _, ...s }) => s);
 /**
- * A changed program, with a plan from today whose exercise energy follows it (R2, the owner: the target moves at once);
+ * A changed program, with a plan from today whose exercise energy follows it (the owner: the target moves at once);
  * every day before keeps its targets and sessions. A plan already waiting for a later day (a check-in accepted today, an
  * edit made before R2 under "from tomorrow") is written again on its own day with the new program, keeping its own
  * numbers, so the change is not lost when that day comes. Plans from before plans kept their sessions get the old

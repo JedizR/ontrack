@@ -22,7 +22,7 @@ export const GLASS_ML = 250;
 export const MAX_MILK_G = 1000;
 /** Grams in a millilitre of a drink, from the food table's own cup of it (USDA weighs a cup of whole milk at 244 g). */
 const gPerMl = (f: Pick<Food, 'portions'>) => (f.portions.find((p) => p.label === '1 cup')?.grams ?? ML_PER_CUP) / ML_PER_CUP;
-/** A drink's grams as the millilitres shown (owner, after N2: milk in ml), and back. */
+/** A drink's grams as the millilitres shown (owner, after milk in ml), and back. */
 export const mlOf = (f: Pick<Food, 'portions'> | undefined, grams: number) => (f ? Math.round(grams / gPerMl(f)) : grams);
 export const gramsOf = (f: Pick<Food, 'portions'> | undefined, ml: number) => (f ? r1(ml * gPerMl(f)) : ml);
 

@@ -16,7 +16,7 @@ Where things stand. Read first, update last, one screen. Why things are as they 
 
 ### Known limits
 
-- The new Gemini client (plain HTTPS, no SDK) is tested against recorded shapes. It has not been run against the live service from this branch.
+- Reading a photo, the coach and the program editor ran against the live Gemini on 23 December (three photos, about 3 s each). Voice and labels were not run live from this branch.
 - Google sign in inside the iPhone app needs an iOS client in Google Cloud. The app offers the email code there.
 - With a free Apple ID an installed iPhone app stops after 7 days and is run from Xcode again.
 - Browsers without scroll timelines get the landing page standing still, finished.

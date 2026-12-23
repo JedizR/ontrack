@@ -129,7 +129,7 @@
       tabindex="-1"
       style:height={full || !body ? undefined : `${Math.ceil((bare ? 0 : head) + body + (footer ? foot : 0))}px`}
       style:--drag="{drag}px"
-      style:--back={above}
+      style:--back={full ? 0 : above}
       style:transition={dragging ? 'none' : undefined}
       in:grow
       out:grow={{ out: true }}

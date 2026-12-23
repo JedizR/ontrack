@@ -49,7 +49,7 @@ export async function coach(request: Request, deps: Deps = liveDeps()): Promise<
   const read = await readPost(request, deps.caller, MAX_BODY_BYTES, coachBody);
   if (read.res) return read.res;
   const { user, body: req } = read;
-  // R5, and the owner on 27 Nov: on the free plan, Ask and Adjust with AI within the month's allowance; the automatic
+  // The owner, 27 Nov: on the free plan, Ask and Adjust with AI within the month's allowance; the automatic
   // words (the week recap, the check-in, a session, the protein picks) stay the app's own from the engine's facts
   const pro = isPro(user.billing);
   if (!pro && !(ADVICE_KINDS as readonly string[]).includes(req.kind)) return fail('pro_only');
