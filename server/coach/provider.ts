@@ -1,4 +1,4 @@
-// The coach's text writer behind one interface, as vision's: `gemini` in production, `mock` for dev and tests.
+// The coach model behind one interface: `gemini` in production, `mock` for dev and tests.
 import { env } from '../env.js';
 import type { CoachRequest, ProgramRequest } from '../../src/core/coach-api.js';
 

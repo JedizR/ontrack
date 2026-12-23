@@ -1,21 +1,19 @@
-// pnpm foods:build: data/food-list.csv + four published tables -> src/lib/data/foods.json (TECH-SPEC section 9).
+// pnpm foods:build: data/food-list.csv + the published tables -> src/core/tables/foods.json.
 // - USDA FoodData Central SR Legacy and FNDDS 2021-2023 (public domain): CSV archives downloaded into data/usda/
 //   (gitignored) the first time. A numeric source_id is an FDC id in either.
-// - SG FoodID (Health Promotion Board, Singapore; open licence with attribution): a source_id like F05060092. There is
-//   no bulk file, so the API's answer for each listed food is kept verbatim in data/sgfoodid/foods.json with its URL
-//   and the date, under a checksum. Missing foods are fetched; a changed file fails the build.
-// - Thai Food Composition Database, INMU, Mahidol University (N3), two ways in:
-//   `owner:<code>` is a row of the extract the owner supplied, data/thai/owner/nutrition_dataset.csv, under a checksum;
-//   `inmu:<code>` is the database's own page for the food, kept verbatim in data/thai/inmu/ and listed with its URL,
-//   the date read and a checksum in data/thai/pages.json. Missing pages are fetched; a changed page fails the build.
-//   Energy or carbohydrate a Thai row lacks is derived by Atwater and marked `derived`; a row whose energy and macros
-//   disagree is left out, with the reason.
-// - A recipe, `recipe:<id>`: data/thai/recipes/<id>.json lists a dish's sourced ingredients (food ids from this table) and
-//   the weight of the dish as served; the build works out its values per 100 g (data/thai/recipes/README.md).
+// - The saved sources are packed in data/sources.tar.gz (SG FoodID answers, the Thai FCD's pages and the owner's
+//   extract, each under a checksum). A listed food that is missing is fetched and the archive is packed again.
+// - SG FoodID (Health Promotion Board, Singapore; open licence with attribution): a source_id like F05060092.
+// - Thai Food Composition Database, INMU, Mahidol University: `owner:<code>` is a row of the extract the owner supplied
+//   (data/thai/owner/SOURCE.md), `inmu:<code>` the database's own page for the food. Energy or carbohydrate a Thai row
+//   lacks is derived by Atwater and marked `derived`; a row whose energy and macros disagree is left out, with the reason.
+// - A recipe, `recipe:<id>`: data/thai/recipes/<id>.json, a dish worked out from foods in this table (its README.md).
 // Nobody types a nutrient value. The build fails on a missing id or nutrient.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { Food, FoodTag } from '../src/core/tables/foods';
 import { V } from '../src/core/engine/constants.ts';
@@ -42,10 +40,12 @@ const USDA = {
   },
 } as const;
 const FILES = ['food.csv', 'food_nutrient.csv'];
-const SG_DIR = 'data/sgfoodid';
+const ARCHIVE = 'data/sources.tar.gz';
+const PACKED = ['sgfoodid', 'thai'];
+const SG_DIR = 'sgfoodid';
 const SG_API = 'https://pphtpc.hpb.gov.sg/bff/v1/food-portal/foods/details/';
 const SG_ID = /^[A-Z]\d{8}$/;
-const TH_DIR = 'data/thai';
+const TH_DIR = 'thai';
 const RECIPES_DIR = 'data/thai/recipes';
 const OWNER_FILE = 'owner/nutrition_dataset.csv';
 const REQUIRED = ['kcal', 'protein', 'carbs', 'fat'] as const;
@@ -356,6 +356,13 @@ async function inmuPages(dir: string, wanted: string[]): Promise<Table> {
 
 export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
+/** The saved sources, unpacked into a new temporary folder. */
+export function unpackSources(root: string) {
+  const dir = mkdtempSync(join(tmpdir(), 'ontrack-foods-'));
+  execFileSync('tar', ['-xzf', join(root, ARCHIVE), '-C', dir]);
+  return dir;
+}
+
 async function download(set: keyof typeof USDA, dir: string) {
   mkdirSync(dir, { recursive: true });
   const { archive } = USDA[set];
@@ -409,16 +416,25 @@ async function main() {
     if (!FILES.every((f) => existsSync(`${dir}/${f}`))) await download(set, dir);
     tables.push(readUsda(set, dir, wanted));
   }
-  tables.push(readSg(await sgExtract(`${root}${SG_DIR}`, [...wanted].filter((id) => SG_ID.test(id)))));
-  const thai = `${root}${TH_DIR}`;
-  const owner = readFileSync(`${thai}/${OWNER_FILE}`, 'utf8');
-  if (sha256(owner) !== readFileSync(`${thai}/${OWNER_FILE}.sha256`, 'utf8').trim()) throw new Error(`${TH_DIR}/${OWNER_FILE} does not match its checksum: it was edited. Copy the owner's file again.`);
-  tables.push(readOwner(owner));
-  tables.push(await inmuPages(thai, [...wanted].filter((id) => id.startsWith('inmu:')).map((id) => id.slice('inmu:'.length))));
+  const src = unpackSources(root);
+  const thai = `${src}/${TH_DIR}`;
+  // what a fetch rewrites: when either changes the archive is packed again, even if the build then fails
+  const fetched = () => [`${src}/${SG_DIR}/foods.json`, `${thai}/pages.json`].map((f) => readFileSync(f, 'utf8')).join();
+  const before = fetched();
+  try {
+    tables.push(readSg(await sgExtract(`${src}/${SG_DIR}`, [...wanted].filter((id) => SG_ID.test(id)))));
+    const owner = readFileSync(`${thai}/${OWNER_FILE}`, 'utf8');
+    if (sha256(owner) !== readFileSync(`${thai}/${OWNER_FILE}.sha256`, 'utf8').trim()) throw new Error(`${TH_DIR}/${OWNER_FILE} does not match its checksum: it was edited. Copy the owner's file again.`);
+    tables.push(readOwner(owner));
+    tables.push(await inmuPages(thai, [...wanted].filter((id) => id.startsWith('inmu:')).map((id) => id.slice('inmu:'.length))));
+  } finally {
+    if (fetched() !== before) execFileSync('tar', ['-czf', `${root}${ARCHIVE}`, '-C', src, ...PACKED], { env: { ...process.env, COPYFILE_DISABLE: '1' } });
+    rmSync(src, { recursive: true, force: true });
+  }
   for (const t of tables.filter((t) => t.excluded?.size)) console.log(`${t.name}: ${t.excluded!.size} rows left out\n${[...t.excluded!].map(([id, why]) => `  ${id}: ${why}`).join('\n')}`);
   const foods = buildFoods(csv, tables, readRecipes(`${root}${RECIPES_DIR}`));
-  writeFileSync(`${root}src/lib/data/foods.json`, `${JSON.stringify(foods)}\n`);
-  console.log(`wrote ${foods.length} foods to src/lib/data/foods.json`);
+  writeFileSync(`${root}src/core/tables/foods.json`, `${JSON.stringify(foods)}\n`);
+  console.log(`wrote ${foods.length} foods to src/core/tables/foods.json`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

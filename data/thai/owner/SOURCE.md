@@ -1,6 +1,6 @@
 # Owner-supplied Thai nutrition dataset
 
-- File: `nutrition_dataset.csv`, 1,005 rows, SHA-256 `42703598c7ba5eeb5980d9b74545d81abf81f2c67036b2bb6002321f8036ca80`. Copied from the owner's Downloads on 12 November 2026.
+- File: `thai/owner/nutrition_dataset.csv` inside `data/sources.tar.gz`, 1,005 rows, SHA-256 `42703598c7ba5eeb5980d9b74545d81abf81f2c67036b2bb6002321f8036ca80`. Copied from the owner's Downloads on 12 November 2026.
 - Where it came from: the owner found it on the internet and gave it to Claude for N3 ("I have this attached Thai nutrition facts for you"). The food codes (A1 rice, T285 green curry with pork, Z060001 packaged crackers and so on) and the Thai and English names match the INMU Thai Food Composition Database (Institute of Nutrition, Mahidol University). Cite it as "Thai Food Composition Database, INMU, Mahidol University, via an extract the owner supplied". The use rests on the owner's decision recorded for N3: Ontrack is a class proof of concept that is not launched publicly.
 - Columns: Food_Code, Thai_Name, English_Name, Scientific_name, SUGAR(g), Protein(g), Fat(g), Energy(kcal) by calculation, CHOCDF (g) Carbohydrate, FIBTG (g) Dietary fibre. "-" means no value. Values are per 100 g, or per 100 mL where the name says so (drinks, oils, milks).
 

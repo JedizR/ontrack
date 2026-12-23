@@ -1,5 +1,4 @@
-// The rule that makes the coach safe (TECH-SPEC section 7b): the model never writes a digit. A number is `{{id}}`, one of
-// the request's fact ids. Anything else is refused, so the model cannot change a number the engine computed.
+// The slot rule: the model never writes a digit, only `{{id}}` of a fact it was given, so it cannot change an engine number.
 import type { CoachKind, CoachPick, CoachRequest, CoachText } from '../../src/core/coach-api.js';
 import { modelOutput } from './prompt.js';
 

@@ -1,5 +1,4 @@
-// The mock provider for dev and tests: fixtures from tests/fixtures/vision/, chosen by a hash of the input. A
-// description that says "not food" or "fail" picks those cases; the mock backend can also name the next fixture.
+// The mock vision provider: fixtures from tests/fixtures/vision/, chosen by name or by a hash of the input.
 import { createHash } from 'node:crypto';
 import type { VisionProvider } from './provider.js';
 import basilPork from '../../tests/fixtures/vision/basil-pork.json' with { type: 'json' };

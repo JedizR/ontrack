@@ -1,4 +1,4 @@
-// What the model returns (TECH-SPEC section 8). The same schema validates the reply and, as JSON Schema, constrains it.
+// What the vision model returns: one schema validates the reply and, as JSON Schema, constrains it.
 import * as z from 'zod/mini';
 
 /** A Thai dish's main protein (docs/AI-THAI.md); `none` for anything that is not a Thai dish. */

@@ -1,8 +1,8 @@
-// The food table and its build (TECH-SPEC section 9).
-import { describe, expect, test } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { buildFoods, complete, csvLine, readInmuPage, readOwner, readRecipes, readSg, recipeProblem, recipeValues, sha256, type InmuPages, type Recipe, type SgExtract, type Table } from '../../scripts/build-foods';
+// The food table and its build.
+import { afterAll, describe, expect, test } from 'vitest';
+import { readFileSync, rmSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { buildFoods, complete, csvLine, readInmuPage, readOwner, readRecipes, readSg, recipeProblem, recipeValues, sha256, unpackSources, type InmuPages, type Recipe, type SgExtract, type Table } from '../../scripts/build-foods';
 import { V } from '$core/engine/constants';
 import { itemFor, searchFoods, type Food } from '$core/tables/foods';
 import FOODS from '$core/tables/foods.json';
@@ -12,8 +12,10 @@ const usda = (values: Record<string, Table['values'] extends Map<string, infer V
   { set: 'usda-sr-legacy', name: 'SR Legacy', ids: new Set(['1', '2', '3']), values: new Map(Object.entries(values)) },
 ];
 const FULL = { kcal: 130, protein: 2.7, fat: 0.3, carbs: 28.2, fiber: 0.4 };
-const SG_FILE = new URL('../../data/sgfoodid/foods.json', import.meta.url);
-const THAI = new URL('../../data/thai/', import.meta.url);
+const SOURCES = unpackSources(fileURLToPath(new URL('../..', import.meta.url)));
+afterAll(() => rmSync(SOURCES, { recursive: true, force: true }));
+const SG_FILE = pathToFileURL(`${SOURCES}/sgfoodid/foods.json`);
+const THAI = pathToFileURL(`${SOURCES}/thai/`);
 const OWNER = readFileSync(new URL('owner/nutrition_dataset.csv', THAI), 'utf8');
 
 describe('foods:build', () => {
@@ -143,7 +145,7 @@ describe('recipes', () => {
     expect(() => buildFoods(rows('a b'), t, loop)).toThrow(/wait on each other/);
   });
   test('every recipe file is valid, and every recipe food carries what its ingredients give', () => {
-    const recipes = readRecipes(fileURLToPath(new URL('recipes', THAI)));
+    const recipes = readRecipes(fileURLToPath(new URL('../../data/thai/recipes', import.meta.url)));
     expect(recipes.size).toBeGreaterThanOrEqual(90);
     const foods = FOODS as Food[];
     const byId = new Map(foods.map((f) => [f.id, f.per100]));
@@ -175,7 +177,7 @@ describe('foods.json', () => {
   });
   test('the SG FoodID extract is unedited and every SG food carries its values exactly', () => {
     const text = readFileSync(SG_FILE, 'utf8');
-    expect(sha256(text)).toBe(readFileSync(new URL('../../data/sgfoodid/foods.json.sha256', import.meta.url), 'utf8').trim());
+    expect(sha256(text)).toBe(readFileSync(`${SOURCES}/sgfoodid/foods.json.sha256`, 'utf8').trim());
     const extract = JSON.parse(text) as SgExtract;
     const sg = foods.filter((f) => f.source.set === 'sg-foodid');
     expect(sg.length).toBeGreaterThan(0);

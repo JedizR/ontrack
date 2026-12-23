@@ -1,5 +1,4 @@
-// Reading a pack's nutrition label (B1, F22, TECH-SPEC section 8): the prompt, the schema the model answers in, and the
-// answer turned into what the app shows. It copies printed values and never estimates; a column the label lacks is null.
+// Reading a nutrition label: the prompt, the reply schema (printed values only) and what the app shows of it.
 import * as z from 'zod/mini';
 import { V } from '../../src/core/engine/constants.js';
 import type { LabelMacros, LabelRead } from '../../src/core/analysis.js';

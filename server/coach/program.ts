@@ -1,6 +1,4 @@
-// The program coach (TECH-SPEC section 7b, kind `program`): the user's program and a request in, the whole new program out.
-// The model writes the program and a summary; this file asks for them, then clamps and checks them so a bad reply can
-// never put an exercise the app does not have, or a number out of range, into someone's week.
+// The program coach: asks for a whole new week, then clamps and checks it so no unknown exercise or wild number gets in.
 import * as z from 'zod/mini';
 import { EXERCISES } from '../../src/core/tables/exercises.js';
 import { programSchema, sessionSchema, type Program } from '../../src/core/records.js';
@@ -15,7 +13,7 @@ const MAX_SUMMARY = 300;
 const SETS = [1, 6] as const;
 const REPS = [3, 20] as const;
 const MINUTES = [10, 180] as const;
-/** The template's planks are held for seconds, not repeated (src/lib/data/templates.ts), so reps would cut them to 20. */
+/** The template's planks are held for seconds, not repeated (src/core/tables/templates.ts), so reps would cut them to 20. */
 const HOLDS = new Set(['plank', 'side-plank']);
 const HOLD_SECONDS = [10, 90] as const;
 

@@ -1,4 +1,4 @@
-// Photo and text analysis behind one interface (ARCHITECTURE A10): `gemini` in production, `mock` for dev and tests.
+// The vision model behind one interface: `gemini` in production, `mock` for dev and tests.
 import { env } from '../env.js';
 
 /** `label`: read a nutrition label (B1) instead of naming a meal's food */

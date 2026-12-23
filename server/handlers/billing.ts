@@ -1,6 +1,4 @@
-// POST /api/billing (R5 freemium): the caller's plan, a Stripe Checkout for Pro, its confirmation on the way back, and
-// cancel or resume at the period's end. The plan lives in the user's app_metadata, written here only. The dependencies
-// are passed in so the mock backend and the unit tests run this same handler with a fake Stripe.
+// POST /api/billing: the plan, a Stripe Checkout for Pro and its confirmation, cancel and resume; only this writes app_metadata.
 import { admin, caller, saveBilling, type Caller } from '../auth.js';
 import { json } from '../http.js';
 import { env } from '../env.js';
@@ -21,6 +19,7 @@ const ok = (billing: Billing, url?: string) => json(200, { ok: true, billing, ..
 /** The course preview: every Pro bill is 0 THB (the owner, 22 Nov), made by one 100 percent coupon on each checkout. */
 export const COUPON = 'ontrack-preview';
 
+// the dependencies are passed in so the mock backend and the unit tests run this same handler with a fake Stripe
 export const liveDeps = (): Deps => {
   const db = admin();
   return { caller: (r) => caller(r, db), save: (id, b) => saveBilling(db, id, b), stripe, configured: !!env('STRIPE_SECRET_KEY') };
@@ -45,10 +44,9 @@ export function billingOf(s: Sub): Billing {
 
 export async function billing(request: Request, deps: Deps = liveDeps()): Promise<Response> {
   if (request.method !== 'POST') return fail('bad_request');
-  const user = await deps.caller(request);
+  const [user, body] = await Promise.all([deps.caller(request), request.json().catch(() => undefined)]);
   if (!user) return fail('unauthorized');
-  let parsed;
-  try { parsed = billingRequest.safeParse(await request.json()); } catch { return fail('bad_request'); }
+  const parsed = billingRequest.safeParse(body);
   if (!parsed.success) return fail('bad_request');
   const req = parsed.data;
   const b = user.billing;

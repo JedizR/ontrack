@@ -1,10 +1,12 @@
-// Server side Supabase access with the secret key, and the caller's identity from their bearer token.
+// Supabase with the secret key, the caller behind a bearer token, and the plan kept in their app_metadata.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { env } from './env.js';
 import { billingSchema, FREE, type Billing } from '../src/core/plans.js';
 
+let client: SupabaseClient | undefined;
+/** One client a warm function, so its connections are reused. */
 export const admin = (): SupabaseClient =>
-  createClient(env('SUPABASE_URL'), env('SUPABASE_SECRET_KEY'), { auth: { persistSession: false, autoRefreshToken: false } });
+  (client ??= createClient(env('SUPABASE_URL'), env('SUPABASE_SECRET_KEY'), { auth: { persistSession: false, autoRefreshToken: false } }));
 
 export type Caller = { id: string; email?: string; billing: Billing };
 /** The user behind `Authorization: Bearer <access token>`, verified by Supabase, or null. R5: with the plan the server

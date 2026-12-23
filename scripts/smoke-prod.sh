@@ -21,7 +21,7 @@ check "location allowed for the food map" "$(curl -sI "$U/" | grep -ci 'geolocat
 check "microphone allowed for Speak (R7)" "$(curl -sI "$U/" | grep -ci 'microphone=(self)')" 1
 v=$(node -p "require('./package.json').version")
 entry=$(curl -s "$U/" | grep -o '/assets/index-[A-Za-z0-9_-]*\.js' | head -1)
-settings=$(curl -s "$U$entry" | grep -o 'SettingsSheet-[A-Za-z0-9_-]*\.js' | head -1)
-check "Settings shows version $v" "$(curl -s "$U/assets/$settings" | grep -cF "$v")" 1
+profile=$(curl -s "$U$entry" | grep -o 'Me-[A-Za-z0-9_-]*\.js' | head -1)
+check "Profile shows version $v" "$(curl -s "$U/assets/$profile" | grep -cF "$v")" 1
 pnpm -s check:pwa "$U/" || fail=1
 exit $fail

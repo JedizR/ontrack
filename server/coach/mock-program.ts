@@ -1,6 +1,4 @@
-// The mock program coach for dev and tests: it reads a split, the days, the session length and "cardio after" out of the
-// request with patterns, and builds the week from the bundled templates (src/lib/data/templates.ts). It is not a model:
-// a request it does not recognise changes nothing, and says so. The reply goes through the same validator as Gemini's.
+// The mock program coach: reads a split, days, length and cardio out of the request and builds the week from the templates.
 import { suggestTemplate, TEMPLATES } from '../../src/core/tables/templates.js';
 import type { Session } from '../../src/core/records.js';
 import type { ProgramOutput } from './program.js';

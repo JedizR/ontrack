@@ -1,5 +1,4 @@
-// The coach's system prompt and the shape of its reply (TECH-SPEC section 7b). The same schema validates the reply and,
-// as JSON Schema, constrains it. The prompt asks for what validate.ts then checks.
+// The coach's prompts and reply schema, which validates the reply and, as JSON Schema, constrains it.
 import * as z from 'zod/mini';
 import type { CoachKind } from '../../src/core/coach-api.js';
 import type { CoachInput } from './provider.js';
