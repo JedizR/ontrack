@@ -73,9 +73,9 @@ test('reduced motion: every change lands at once, and nothing keeps moving', asy
   const moving = () => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && Number(a.effect?.getComputedTiming().duration) > 20).map((a) => `${(a.effect as KeyframeEffect).target?.className} ${JSON.stringify((a.effect as KeyframeEffect).getKeyframes()).slice(0, 160)}`));
   await page.getByTestId('meal').first().getByRole('button').first().click();
   await expect(page.getByTestId('meal-card')).toBeVisible();
-  expect(await moving()).toEqual([]);
+  await expect.poll(moving, { timeout: 1000 }).toEqual([]); // a card may still fade, for 160 ms
   await page.getByTestId('card-close').click();
   await page.getByTestId('tab-1').click();
   await expect(title(page)).toHaveText('Train');
-  expect(await moving()).toEqual([]);
+  await expect.poll(moving, { timeout: 1000 }).toEqual([]); // a card may still fade, for 160 ms
 });

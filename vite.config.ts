@@ -102,6 +102,8 @@ export default defineConfig({
   },
   resolve: { alias: Object.fromEntries(['core', 'data', 'ui', 'words', 'features'].map((l) => [`$${l}`, fileURLToPath(new URL(`./src/${l}`, import.meta.url))])) },
   build: { target: 'es2022', outDir: NATIVE ? 'dist-ios' : 'dist' },
+  // found late, it made a cold dev server reload every page, and one just opening never came back
+  optimizeDeps: { include: ['maplibre-gl'] },
   server: { hmr: process.env.NO_HMR === '1' ? false : { overlay: false } },
   test: { include: ['tests/unit/**/*.test.ts'] },
 });

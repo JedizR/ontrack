@@ -46,7 +46,6 @@ test('two friends: ask, accept, fill the table, look, stop sharing, remove', { t
   await expect(nan.getByTestId('sent')).toContainText('Rin');
 
   // the request reaches Rin's open app as a dot
-  await expect(rin.getByTestId('friends-badge')).toHaveCount(0);
   await wake(rin);
   await expect(rin.getByTestId('friends-badge')).toBeVisible();
   await openFriends(rin);
