@@ -47,7 +47,7 @@ export const social = {
   locateNote: 'Ontrack reads where you are once, to move the map there. It is not sent or kept.',
   continue: 'Continue',
   notNow: 'Not now',
-  locateOff: "Location is off for Ontrack. Allow it in your browser's settings to use this.",
+  locateOff: "Location is off for Ontrack. Allow it in Settings to use this.",
   mapOffline: 'The map needs a connection.',
   noGl: 'This browser cannot draw the map.',
   mapFailed: 'The map did not load. Check your connection and try again.',
@@ -140,6 +140,6 @@ export const social = {
   useLocation: 'Use my location',
   locating: 'Finding where you are',
   fromHere: 'Placed where you are now, rounded to about 100 m.',
-  denied: "Location is off for Ontrack. Allow it in your browser's settings to share.",
+  denied: "Location is off for Ontrack. Allow it in Settings to share.",
   notFound: 'Could not find where you are.',
 };

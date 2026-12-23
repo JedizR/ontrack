@@ -6,7 +6,7 @@ class Stack {
   list = $state<symbol[]>([]);
   get open() { return this.list.length > 0; }
   /** how many cards sit on top of this one */
-  above(id: symbol) { return this.list.length - 1 - this.list.indexOf(id); }
+  above(id: symbol) { const at = this.list.indexOf(id); return at < 0 ? 0 : this.list.length - 1 - at; }
   add(id: symbol) { this.list.push(id); }
   drop(id: symbol) { this.list = this.list.filter((x) => x !== id); }
 }

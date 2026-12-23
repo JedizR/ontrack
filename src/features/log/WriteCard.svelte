@@ -129,7 +129,7 @@
     </div>
   {:else}
     <div class="bg-surface-2 focus-within:ring-ink flex items-end rounded-md p-1.5 focus-within:ring-2">
-      <textarea rows="1" maxlength={MAX_TEXT} enterkeyhint={pick ? 'search' : 'go'} autocomplete="off" spellcheck="false" aria-label={pick ? t.search.field : t.add.prompt} placeholder={pick ? t.search.field : thaiFirst() ? t.describe.hintThai : t.describe.hint} bind:value={q} onkeydown={enter} {@attach (el) => { if (!cards.write?.listen) el.focus({ preventScroll: true }); }} class="placeholder:text-ink-3 field-sizing-content max-h-36 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2.5 py-2.5 outline-none" data-testid="write-field"></textarea>
+      <textarea rows="1" maxlength={MAX_TEXT} enterkeyhint={pick ? 'search' : 'go'} autocomplete="off" spellcheck="false" aria-label={pick ? t.search.field : t.add.prompt} placeholder={pick ? t.search.field : thaiFirst() ? t.describe.hintThai : t.describe.hint} bind:value={q} onkeydown={enter} {@attach (el) => { if (!cards.write?.listen) el.focus({ preventScroll: true }); }} class="placeholder:text-ink-3 field-sizing-content max-h-36 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2.5 py-2.5 outline-none" data-focus={cards.write?.listen ? undefined : ''} data-testid="write-field"></textarea>
       <Mic start={cards.write?.listen} ontext={(s) => (q = `${typed ? `${typed} ` : ''}${s}`.slice(0, MAX_TEXT))} onnote={(s) => (note = s)} />
     </div>
     <p class="text-caption text-ink-2 mt-2 empty:hidden" aria-live="polite" data-testid="write-note">{note}</p>

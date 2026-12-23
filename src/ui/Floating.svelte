@@ -53,7 +53,8 @@
     const was = document.activeElement as HTMLElement | null;
     untrack(() => { stack.add(id); drag = 0; settled = false; });
     void tick().then(() => {
-      if (card && !card.contains(document.activeElement)) card.focus({ preventScroll: true });
+      // only now: a card just moved to the top layer has dropped any focus it was given
+      if (card && !card.contains(document.activeElement)) (card.querySelector<HTMLElement>('[data-focus]') ?? card).focus({ preventScroll: true });
       requestAnimationFrame(() => (settled = true));
     });
     // Android's back gesture closes the top card, where the browser offers it (Escape comes the same way)

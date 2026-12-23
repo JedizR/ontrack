@@ -1,5 +1,7 @@
 node_modules
 dist
+# the iPhone app's pages (ios/.gitignore has the rest)
+dist-ios
 .vercel
 .env
 .env.*

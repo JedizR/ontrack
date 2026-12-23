@@ -14,6 +14,7 @@ const photo = async (page: Page, fixture?: string, s?: string) => {
 const write = async (page: Page, text: string) => {
   await page.getByTestId('add').click();
   await page.getByTestId('add-write').click();
+  await expect(page.getByTestId('write-field')).toBeFocused(); // the keyboard is up at once
   await page.getByTestId('write-field').fill(text);
 };
 

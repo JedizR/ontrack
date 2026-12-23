@@ -1,4 +1,2 @@
 allowBuilds:
   esbuild: true
-  # pulled in by @google/genai; its postinstall only prints a notice
-  protobufjs: false

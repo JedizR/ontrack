@@ -12,6 +12,8 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 
 // the page's own white (src/ui/tokens.css); index.html and prefs.svelte.ts carry the dark one
 const CANVAS = '#ffffff';
+// the iPhone app: the same pages inside a native shell (docs/IOS.md)
+const NATIVE = process.env.NATIVE === '1';
 
 // the Latin face is in the first paint; Thai loads when Thai is on screen
 const preloadFonts = (): Plugin => ({
@@ -53,6 +55,7 @@ export default defineConfig({
     mockBackend(),
     devApi(),
     VitePWA({
+      disable: NATIVE, // the app carries its own files
       // a new worker takes over as soon as it is installed; the page then offers a reload (src/data/update.ts). One left
       // waiting for the page's word waited for ever on an iPhone
       registerType: 'autoUpdate',
@@ -95,11 +98,10 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __BUILD_DATE__: JSON.stringify(new Date().toISOString()),
-    // the iPhone app: the same pages inside a native shell (docs/IOS.md)
-    __NATIVE__: JSON.stringify(process.env.NATIVE === '1'),
+    __NATIVE__: JSON.stringify(NATIVE),
   },
   resolve: { alias: Object.fromEntries(['core', 'data', 'ui', 'words', 'features'].map((l) => [`$${l}`, fileURLToPath(new URL(`./src/${l}`, import.meta.url))])) },
-  build: { target: 'es2022' },
+  build: { target: 'es2022', outDir: NATIVE ? 'dist-ios' : 'dist' },
   server: { hmr: process.env.NO_HMR === '1' ? false : { overlay: false } },
   test: { include: ['tests/unit/**/*.test.ts'] },
 });

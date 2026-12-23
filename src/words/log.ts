@@ -26,7 +26,7 @@ export const describe = {
   nothing: 'Nothing came through. Try again a little closer to the phone.',
   offline: "You're offline. Type it instead, or try again when you're back.",
   failed: "That didn't come through. Try again, or type it.",
-  micOff: "The microphone is off for Ontrack. Allow it for this site in your browser's settings, or type it.",
+  micOff: "The microphone is off for Ontrack. Allow it in Settings, or type it.",
 };
 
 export const review = {
@@ -128,7 +128,7 @@ export const scan = {
   field: 'Barcode number',
   find: 'Find product',
   badCode: 'Those digits do not make a barcode. Check them against the pack.',
-  denied: "Camera access is off for Ontrack. Allow it for this site in your browser's settings.",
+  denied: "Camera access is off for Ontrack. Allow it in Settings.",
   noCamera: 'This browser cannot open a camera here.',
   busy: 'Another app is using the camera. Close it and try again.',
   reader: 'The scanner needs a connection the first time.',

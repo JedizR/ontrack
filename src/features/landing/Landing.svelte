@@ -250,6 +250,7 @@
 
       /* 1. the plates, then the photo, then the number: one screen held still while 2.3 more go by */
       .go { height: 330svh; view-timeline: --go; }
+      .shot-title, .frame, .lens { opacity: 0; }               /* until the timeline runs: WebKit starts it at the first scroll */
       .pin { position: sticky; top: 0; height: 100svh; }
       .go .words { position: absolute; inset: 0; }
       .cue { top: 254svh; bottom: auto; }
