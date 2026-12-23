@@ -7,27 +7,25 @@
 <meta name="color-scheme" content="light dark">
 <title>Privacy, Ontrack</title>
 <style>
-  /* colour values copied from design/tokens.css; this page loads nothing else */
-  :root {
-    --canvas: #f5f5f5; --surface: #ffffff; --ink: #121214; --ink-2: #525252; --accent-ink: #381ac9; --line: rgba(18, 18, 20, 0.08);
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --canvas: #121214; --surface: #1b1b1f; --ink: #ffffff; --ink-2: rgba(255, 255, 255, 0.8); --accent-ink: #a9a9ff; --line: rgba(255, 255, 255, 0.05); }
-  }
+  /* the page's colours, from src/ui/tokens.css; nothing else is loaded */
+  :root { --canvas: #ffffff; --ink: #0d0e10; --ink-2: #5b5d65; --line: rgba(13, 14, 16, 0.16); }
+  @media (prefers-color-scheme: dark) { :root { --canvas: #0b0b0d; --ink: #f6f6f7; --ink-2: #a9abb3; --line: rgba(255, 255, 255, 0.18); } }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; }
-  body { margin: 0; background: var(--canvas); color: var(--ink); font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; overflow-wrap: break-word; }
-  main { max-width: 40rem; margin: 0 auto; padding: 24px 16px 56px; }
-  h1 { font-size: 2rem; line-height: 1.2; margin: 24px 0 8px; }
-  h2 { font-size: 1.25rem; line-height: 1.3; margin: 32px 0 8px; }
+  body { margin: 0; background: var(--canvas); color: var(--ink-2); font: 16px/1.6 "Google Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap: break-word; -webkit-font-smoothing: antialiased; }
+  main { max-width: 38rem; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 20px 80px; }
+  h1, h2 { color: var(--ink); font-weight: 500; text-wrap: balance; }
+  h1 { font-size: 44px; line-height: 1.05; letter-spacing: -0.035em; margin: 56px 0 24px; }
+  h2 { font-size: 22px; line-height: 1.2; letter-spacing: -0.02em; margin: 56px 0 12px; }
   p, ul { margin: 0 0 12px; }
-  ul { padding-left: 1.25em; }
-  li { margin-bottom: 6px; }
-  a { color: var(--accent-ink); }
-  .back { display: inline-block; padding: 8px 0; font-weight: 600; text-decoration: none; }
-  .draft { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; color: var(--ink-2); margin: 8px 0 0; }
-  .owner { color: var(--accent-ink); font-weight: 600; }
-  .muted { color: var(--ink-2); }
+  ul { padding-left: 1.1em; }
+  li { margin-bottom: 10px; }
+  li::marker { color: var(--line); }
+  strong { color: var(--ink); font-weight: 500; }
+  a { color: var(--ink); text-underline-offset: 3px; text-decoration-color: var(--line); }
+  a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+  .back { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; text-decoration: none; }
+  .muted { margin-top: 56px; }
 </style>
 </head>
 <body>
@@ -70,7 +68,7 @@
   <p>When you tap Speak in Describe, your phone records what you say, up to 15 seconds, and sends the recording the same way, for Gemini to write it down in the languages you spoke. The words come back into the field for you to read and fix before anything is analysed. Ontrack asks for the microphone only then, and stops it when you tap Stop.</p>
   <p>Ontrack's server does not save the photo, the recording or the words. Its logs note only how long the analysis took, which model ran and how many foods it found. What Ontrack keeps is the result, the foods and grams it found, with the meal, and the small 320 pixel copy of the photo.</p>
   <p>The AI only names foods and estimates grams. Calories, protein, carbs and fat come from food tables whenever there is a match.</p>
-  <p>Each account can run up to 40 analyses a day, and the app as a whole has a daily cap, so the service stays within its free limits. The count starts again at midnight UTC, which is 7 in the morning in Thailand.</p>
+  <p>A free account can run up to 5 analyses a day and a Pro account up to 100, and the app as a whole has a daily cap. The count starts again at midnight UTC, which is 7 in the morning in Thailand.</p>
   <p>Ontrack uses Gemini's paid tier. Under Google's terms for paid services, Google does not use what is sent, or the answers, to improve its products; it keeps them for a limited time to detect abuse and meet legal duties. Even so, leave people, documents and anything private out of the photos you analyse.</p>
 
   <h2>Pro and payments</h2>
@@ -85,6 +83,7 @@
   <ul>
     <li><strong>Your profile for friends</strong> is a handle, a display name and an optional photo. Anyone signed in to Ontrack can find you by your handle and see these three things, so they can send you a request. Nobody signed out can. A profile photo is redrawn on your phone as a square before it is uploaded, which drops its location.</li>
     <li><strong>Friends.</strong> One of you sends a request, and the other accepts or declines it. Either of you can remove the friendship at any time.</li>
+    <li><strong>Your days</strong> show to your friends only while “Show my days to friends” is on. It is off to begin with. Friends who show theirs too see which days of this week you logged something, and nothing about what it was. Turning it off deletes those days from the server.</li>
     <li><strong>Your training program</strong> shows to your friends only while its switch is on. It is off to begin with.</li>
     <li><strong>Meals on the map.</strong> Each photo has its own choice to share it to the map, off every time unless you turn it on. Your friends, and nobody else, see a shared meal's photo, title, calories, protein, carbs and fat, the time, and a rounded place.</li>
     <li><strong>Location.</strong> The place comes from the location saved in the photo, or from your phone's position, read once when you take the photo, after you turn sharing on. Ontrack never uses live location and never keeps a track. The place is rounded to about 100 m on your phone before it leaves it, on a fixed grid, so sharing from the same spot many times does not give the exact spot away. The map's background tiles load from OpenFreeMap, which sees the area you look at but none of your meals.</li>
