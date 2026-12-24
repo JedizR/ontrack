@@ -14,7 +14,7 @@ type PlanRec = { updatedAt: number; data: Plan };
 export type Records = { profile: Profile; plans: PlanRec[]; sessions: Session[]; logs: SessionLog[]; meals: Meal[]; weights: Weight[]; closed: string[] };
 type Planned = { session: Omit<Session, 'exercises'>; status?: SessionLog['status'] };
 export type DayStats = {
-  date: string; target: number; intake: number; protein: number; items: number; closed: boolean; onTrack: boolean; complete: boolean;
+  date: string; target: number; intake: number; protein: number; /** the protein its own plan asked for */ proteinG: number; items: number; closed: boolean; onTrack: boolean; complete: boolean;
   /** The day's sessions as Today shows them, each with its done or skipped mark */
   sessions: Planned[];
 };
@@ -69,7 +69,7 @@ export function account(r: Records) {
     const items = meals.reduce((a, m) => a + m.items.filter((i) => i.kcal > 0 || !i.supplementId).length, 0);
     const d = { target: v.target, intake: v.eaten.kcal, items, closed: closed.has(date) };
     return {
-      date, ...d, protein: v.eaten.protein, onTrack: meals.length > 0 && v.counts, complete: isComplete({ day: 0, ...d }), sessions: v.sessions,
+      date, ...d, protein: v.eaten.protein, proteinG: plan.proteinG, onTrack: meals.length > 0 && v.counts, complete: isComplete({ day: 0, ...d }), sessions: v.sessions,
     };
   }
 

@@ -28,13 +28,16 @@ test('the check-in tells its story a page at a time, and Use writes the plan', {
   await page.getByTestId('card-back').click();
   await expect(page.getByTestId('checkin-rate')).toBeVisible();
   await page.getByTestId('checkin-end').click();
-  await expect(page.getByTestId('checkin-proposal')).toHaveText(/^2,460\s*to\s*2,560$/);
+  await expect(page.getByTestId('checkin-proposal')).toHaveText(/^2,460\s*to\s*2,560\s*$/);
   await expect(page.getByTestId('checkin-rest')).toHaveText('2,220 to 2,320 on rest days');
   await expect(page.getByTestId('checkin-sentence')).toContainText('You are gaining slower than planned, so you need a little more.');
   await expect(page.getByTestId('checkin-use')).toHaveText('Use 2,560 kcal');
   await page.getByTestId('checkin-use').click();
-  await expect(page.getByTestId('checkin-proposal')).toHaveText('2,560');
-  await expect(page.getByTestId('checkin-from')).toHaveText('From tomorrow, Thu, Nov 12');
+  await expect(page.getByTestId('checkin-proposal')).toHaveText('2,560 kcal on training days');
+  // what is true tomorrow, a rest day; then the line, drawn on to four weeks from now
+  await expect(page.getByTestId('checkin-from')).toHaveText('Starts tomorrow with 2,320 kcal');
+  await expect(page.getByTestId('ahead')).toHaveText('Around 61.2 kg by Dec 9');
+  await expect(page.getByTestId('checkin-after')).toHaveText('Your next check-in is Wed, Nov 25, after two weeks of the new target.');
   await page.getByTestId('checkin-done').click();
   await expect(card(page)).toBeHidden();
   expect((await plansOf(page)).filter((p) => p.source === 'checkin')).toMatchObject([{ effectiveFrom: '2026-11-12', tdeeSource: 'measured' }]);
@@ -81,7 +84,11 @@ test('weight, food and training each say one thing, read by a finger, and a past
   await chart.hover();
   await expect(page.getByTestId('progress-line')).toContainText('Trend');
   await expect(page.getByTestId('progress-label')).toContainText('weighed in');
+  await expect(page.getByTestId('progress-food')).toContainText('This week, 35 over target'); // its two full days
   await page.getByTestId('progress-food').click();
+  await expect(page.getByTestId('food-label')).toHaveText('Eaten a day, since you started');
+  await expect(page.getByTestId('food-line')).toHaveText("On average 20 under each day's target");
+  await expect(page.getByTestId('food-dots')).toHaveText(/8 on track\s*8 over\s*1 under\s*6 part days/);
   await expect(page.getByTestId('food-burn')).toContainText('2,220');
   await expect(page.getByTestId('food-balance')).toContainText('+80');
   await expect(page.getByTestId('mark')).toHaveCount(17);
@@ -117,6 +124,36 @@ test('five months in: the goal line, the day it will be reached, the months befo
   await page.getByTestId('progress-food').click();
   await expect(page.getByTestId('food-card').getByTestId('range-0')).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByTestId('mark')).toHaveCount(22);
+});
+
+test('a new pace is the plan at once, and a goal weight is kept as it is picked', async ({ page }) => {
+  await seeded(page, 'raise');
+  await page.getByTestId('progress-goal-row').click();
+  await page.getByTestId('set-goal-weight').click();
+  await pickerSave(page, '64');
+  await expect(page.getByTestId('toast')).toContainText('Goal weight saved');
+  await page.getByTestId('set-goal-weight').click();
+  await page.getByTestId('picker-clear').click();
+  await expect(page.getByTestId('toast').last()).toContainText('Goal weight taken off');
+  await page.getByTestId('toast-action').last().click(); // Undo
+  await expect(page.getByTestId('set-goal-weight')).toContainText('64 kg');
+  await page.getByTestId('card-close').click();
+  await expect(page.getByTestId('progress-goal-row')).toContainText('64 kg');
+  await page.getByTestId('progress-goal-row').click();
+  await page.getByTestId('set-pace').getByRole('radio', { name: 'Lean' }).click();
+  await expect(page.getByTestId('set-target')).toContainText('From tomorrow. Next check-in Wed, Nov 25');
+  await page.getByTestId('goal-save').click();
+  await expect(page.getByTestId('progress-line')).toHaveText('Up 0.1 kg a week. The plan is up 0.2 kg');
+  expect((await plansOf(page)).map((p) => p.goalWeightKg)).toEqual([64, 64]);
+});
+
+test('back after a break: a week without a full day has no number', async ({ page }) => {
+  await withPrefs(page, { badges: ['photo', 3, 7, 14, 30, 60, 100] });
+  await open(page, '/', longAccount().filter((r) => r.collection !== 'meal' || (r.data as { date: string }).date < '2026-11-01'));
+  await page.getByTestId('tab-2').click();
+  await expect(page.getByTestId('progress-food')).toHaveText(/^\s*Food\s*No full day yet this week\s*$/);
+  await page.getByTestId('progress-food').click();
+  await expect(page.getByTestId('food-label')).toHaveText('Eaten a day, over 1 month');
 });
 
 test('the goal: a new one shows its target live and saves it from tomorrow', async ({ page }) => {

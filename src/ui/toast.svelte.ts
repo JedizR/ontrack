@@ -22,5 +22,12 @@ export function dismiss(id?: string) {
   toasts.now = stays;
 }
 
-/** Said after something was logged or deleted, with the way back. A new one replaces the last, so Undo is never ambiguous. */
-export const undoToast = (text: string, undo: () => void) => toast(text, { id: `undo${++n}`, action: { label: t.toast.undo, onClick: undo } });
+let last = { id: '', of: undefined as string | undefined, count: 0, undo: () => {} };
+/** Said after something was logged or deleted, with the way back. A new one replaces the last; deletes of one kind (`of`, from
+ *  the action that deleted) join, so Undo brings back all of them. */
+export function undoToast(text: string, undo: (() => void) & { of?: string }) {
+  const was = last, say = t.several[undo.of ?? ''], joins = !!say && was.of === undo.of && toasts.now?.id === was.id;
+  const all = joins ? () => { undo(); was.undo(); } : undo;
+  last = { id: `undo${++n}`, of: undo.of, count: joins ? was.count + 1 : 1, undo: all };
+  return toast(joins ? say(String(last.count)) : text, { id: last.id, action: { label: t.toast.undo, onClick: all } });
+}

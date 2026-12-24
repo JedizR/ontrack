@@ -23,7 +23,7 @@
   const minutes = (key: string) => draft.filter((s) => s.key === key || s.key === afterKey(key)).reduce((a, s) => a + s.minutes, 0);
 
   function save() {
-    if (JSON.stringify(draft) === JSON.stringify(program.sessions) || use({ name: program.name, sessions: $state.snapshot(draft) }, t.train.saved)) open = false;
+    if (JSON.stringify(draft) === JSON.stringify(program.sessions) || use({ name: program.name, sessions: $state.snapshot(draft) })) open = false;
   }
 </script>
 

@@ -22,15 +22,19 @@ export function trackKeyboard() {
       root.style.removeProperty('--kb-safe');
     }
   };
+  // a tap on nothing puts it away: in the iPhone app there is no bar with a tick over the keys. Beside a card, the card does it
+  const away = (e: PointerEvent) => { if (typing() && !(e.target as Element).closest('input, textarea, button, a, label, [role=slider], [data-scrim]')) (document.activeElement as HTMLElement).blur(); };
   vv.addEventListener('resize', set);
   vv.addEventListener('scroll', set);
   addEventListener('focusin', set);
   addEventListener('focusout', set);
+  addEventListener('pointerup', away);
   return () => {
     vv.removeEventListener('resize', set);
     vv.removeEventListener('scroll', set);
     removeEventListener('focusin', set);
     removeEventListener('focusout', set);
+    removeEventListener('pointerup', away);
     root.style.removeProperty('--kb');
     root.style.removeProperty('--vvh');
     root.style.removeProperty('--kb-safe');

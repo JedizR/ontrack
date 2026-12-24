@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { PARTS, differ, lineOf, scaled } from '$features/log/items';
+import { PARTS, differ, lineOf, partOf, scaled } from '$features/log/items';
 
 test('a line scales from the original item, so changes never compound', () => {
   const rice = { name: 'White rice', grams: 158, kcal: 205, protein: 4.3, carbs: 44.5, fat: 0.4, source: 'db' as const, foodId: 'rice-white' };
@@ -17,9 +17,12 @@ test('how much of the whole meal goes on top of each food\'s own amount, and all
   const of = Object.fromEntries(PARTS) as Record<string, number>;
   expect(PARTS.map(([, k]) => scaled(lineOf(rice), k).kcal)).toEqual([68, 103, 205, 410]);
   expect(scaled({ base: rice, factor: 2 }, of.half)).toEqual({ ...rice });
-  // a meal kept at a third: all of it is three times what is kept
-  const third = scaled(lineOf(rice), of.third);
-  expect(Math.abs(scaled(lineOf(third), of.all / of.third).kcal - rice.kcal)).toBeLessThanOrEqual(1);
+  // all of a meal kept at a third is that third, and it still knows how much of the plate that was, for reading it again
+  expect(partOf({}, of.all)).toEqual({});
+  expect(partOf(partOf({}, of.third), of.all)).toEqual({ part: of.third });
+  expect(partOf(partOf({}, of.half), of.double)).toEqual({ part: 1 });
+  expect(partOf({ part: 0.1 }, of.third).part).toBeCloseTo(0.0333); // a third of a third of a third is still what it is
+  expect(partOf({ part: 0.001 }, of.third)).toEqual({ part: 0.001 }); // never outside what a record holds
 });
 
 describe('differ', () => {

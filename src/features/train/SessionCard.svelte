@@ -44,6 +44,7 @@
   let s = $state<Session>();
   let isNew = $state(false);
   let step = $state<'edit' | 'pick' | number>('edit'); // a number: that exercise
+  let swapping = $state<number | null>(null); // the exercise the picker finds another for
   let after = $state({ on: false, minutes: 30, intensity: 'moderate' as Intensity, setup: setupFor('cardio') });
   // only on another session: a sync, or another kind picked, while this is open changes nothing here
   $effect.pre(() => { if (editing) untrack(load); });
@@ -67,10 +68,11 @@
   }
   function pick(exerciseId: string) {
     if (!s) return;
+    if (swapping !== null) { s.exercises![swapping].exerciseId = exerciseId; step = 'edit'; return; } // its sets and reps stay
     s.exercises = [...(s.exercises ?? []), { exerciseId, sets: 3, repsMin: 8, repsMax: 12 }];
     step = s.exercises.length - 1;
   }
-  function commit(sessions: Session[], message: string) {
+  function commit(sessions: Session[], message?: string) {
     if (use({ name: program.name, sessions }, message)) open = false;
   }
   function save() {
@@ -83,7 +85,7 @@
     const rest = program.sessions.filter((x) => x.key !== key);
     const sessions = [...(isNew ? [...rest, next] : rest.map((x) => (x.key === next.key ? next : x))), ...tail];
     if (JSON.stringify(sessions) === JSON.stringify(program.sessions)) open = false; // nothing changed: no new plan
-    else commit(sessions, t.train.saved);
+    else commit(sessions);
   }
   const remove = () => commit(program.sessions.filter((x) => x.key !== s!.key && x.key !== afterKey(s!.key)), t.train.deleted);
 </script>
@@ -115,21 +117,21 @@
 
 <Floating
   bind:open
-  title={step === 'pick' ? t.train.addExercise : exercise ? nameOf(exercise.exerciseId) : isNew ? t.train.newSession : (s?.name ?? '')}
+  title={step === 'pick' ? (swapping === null ? t.train.addExercise : t.train.swapFor(nameOf(s!.exercises![swapping].exerciseId))) : exercise ? nameOf(exercise.exerciseId) : isNew ? t.train.newSession : (s?.name ?? '')}
   {step}
-  onback={step === 'edit' ? undefined : () => (step = 'edit')}
+  onback={step === 'edit' ? undefined : () => (step = step === 'pick' && swapping !== null ? swapping : 'edit')}
   backLabel={t.train.back}
   footer={step === 'pick' ? undefined : footer}
   testid="train-session-sheet"
 >
   {#if step === 'pick'}
-    <ExercisePicker onpick={pick} />
+    <ExercisePicker onpick={pick} instead={swapping === null ? undefined : s?.exercises?.[swapping]?.exerciseId} />
   {:else if exercise}
     <div class="flex flex-col gap-2">
       <div class="flex items-center justify-between gap-3">{t.train.setsLabel}<Stepper bind:value={exercise.sets} min={1} max={MAX.sets} label={t.train.setsLabel} /></div>
       <div class="flex items-center justify-between gap-3">{t.train.repsFrom}<Stepper bind:value={() => exercise.repsMin, (v) => { exercise.repsMin = v; exercise.repsMax = Math.max(exercise.repsMax, v); }} min={1} max={MAX.reps} label={t.train.repsFrom} /></div>
       <div class="flex items-center justify-between gap-3">{t.train.repsTo}<Stepper bind:value={exercise.repsMax} min={exercise.repsMin} max={MAX.reps} label={t.train.repsTo} /></div>
-      <div class="mt-2 text-center"><Button variant="danger" onclick={() => { s!.exercises!.splice(step as number, 1); step = 'edit'; }} data-testid="exercise-remove">{t.train.remove}</Button></div>
+      <div class="mt-2 flex justify-center gap-2"><Button onclick={() => { swapping = step as number; step = 'pick'; }} data-testid="exercise-swap">{t.train.swap}</Button><Button variant="danger" onclick={() => { s!.exercises!.splice(step as number, 1); step = 'edit'; }} data-testid="exercise-remove">{t.train.remove}</Button></div>
     </div>
   {:else if s}
     <div class="flex flex-col gap-6">
@@ -148,7 +150,7 @@
           {#each s.exercises ?? [] as e, i (i)}
             <Row title={nameOf(e.exerciseId)} caption={t.train.setsReps(num(e.sets), num(e.repsMin), num(e.repsMax))} onclick={() => (step = i)} chevron testid="session-exercise" />
           {/each}
-          <Button class="mt-2" disabled={(s.exercises?.length ?? 0) >= MAX.exercises} onclick={() => (step = 'pick')} data-testid="exercise-add"><Plus size={18} strokeWidth={2} aria-hidden="true" />{t.train.addExercise}</Button>
+          <Button class="mt-2" disabled={(s.exercises?.length ?? 0) >= MAX.exercises} onclick={() => { swapping = null; step = 'pick'; }} data-testid="exercise-add"><Plus size={18} strokeWidth={2} aria-hidden="true" />{t.train.addExercise}</Button>
         </div>
         <div class="border-line flex flex-col gap-2 border-t pt-3" data-testid="session-after">
           <div class="flex items-center justify-between gap-3"><span class="font-medium">{t.train.cardioAfter}</span><Switch bind:checked={after.on} label={t.train.cardioAfter} testid="session-after-on" /></div>

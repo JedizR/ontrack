@@ -538,7 +538,7 @@ describe('the app side', () => {
 });
 
 // ----- the facts builders -----
-const day = (date: string, o: Partial<DayStats> = {}): DayStats => ({ date, target: 2400, intake: 2300, protein: 130, items: 4, closed: false, onTrack: true, complete: true, sessions: [], ...o });
+const day = (date: string, o: Partial<DayStats> = {}): DayStats => ({ date, target: 2400, intake: 2300, protein: 130, proteinG: 130, items: 4, closed: false, onTrack: true, complete: true, sessions: [], ...o });
 const WEEK: WeekStats = {
   start: '2026-11-10',
   days: [day('2026-11-10', { protein: 140 }), day('2026-11-11', { intake: 2400, protein: 90 }), day('2026-11-12', { intake: 0, protein: 0, complete: false })],

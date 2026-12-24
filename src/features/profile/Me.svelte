@@ -77,7 +77,8 @@
   });
   const kg = $derived(db.live('weight').map((r) => r.data).filter((w) => w.date <= view.today).sort((a, b) => a.date.localeCompare(b.date)).at(-1)?.kg ?? goal?.plan.weightKg);
   const program = $derived(db.get('program', 'program')?.name || (sessions.length ? s.daysAWeek(num(new Set(sessions.map((x) => x.weekday)).size)) : s.noTraining));
-  const reminders = $derived([prefs.remind.checkin, prefs.remind.easy, __NATIVE__ && prefs.remind.lunch].filter(Boolean).length);
+  const gaining = $derived(goal?.plan.goal === 'gain');   // easy foods are only offered then
+  const reminders = $derived([prefs.remind.checkin, gaining && prefs.remind.easy, __NATIVE__ && prefs.remind.lunch].filter(Boolean).length);
   const shared = $derived(meals.filter((m) => m.data.share && m.data.thumb).length);
   const pro = $derived.by(() => {
     const b = membership.current, until = b.periodEnd ? shortDate(localDayOf(b.periodEnd)) : '';
@@ -189,7 +190,7 @@
     <p class="text-callout text-ink-2 mb-3">{__NATIVE__ ? s.remindersLineApp : s.remindersLine}</p>
     {#if __NATIVE__}{@render toggle(t.lunch.row, prefs.remind.lunch, async (v) => { if ((await lunch(v)) !== v) toast(t.lunch.denied); }, 'set-remind-lunch', t.lunch.rowLine)}{/if}
     {@render toggle(s.remindCheckin, prefs.remind.checkin, (v) => setRemind({ checkin: v }), 'set-remind-checkin', profile && s.remindCheckinLine(t.train.weekdays[profile.checkinWeekday]))}
-    {@render toggle(s.remindEasy, prefs.remind.easy, (v) => setRemind({ easy: v }), 'set-remind-easy', s.remindEasyLine(evening))}
+    {#if gaining}{@render toggle(s.remindEasy, prefs.remind.easy, (v) => setRemind({ easy: v }), 'set-remind-easy', s.remindEasyLine(evening))}{/if}
   {:else if step === 'look'}
     <div class="flex flex-col gap-7">
       {#snippet theme()}<Segmented label={t.prefs.theme} bind:value={() => prefs.theme, (v) => (prefs.theme = v)} options={THEMES} />{/snippet}
@@ -264,6 +265,7 @@
           {#if picking}
             <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
             <div class="origin-right" in:scale={{ start: 0.6, duration: dur('--d-move'), easing: quintOut }} out:scale={{ start: 0.6, duration: dur('--d-leave') }} onclick={picked} {@attach (el) => el.querySelector<HTMLElement>('[aria-checked=true]')?.focus({ preventScroll: true })}>
+              <p class="text-caption text-ink-2 pt-2">{s.checkinDay}</p>
               <DayPicker value={profile.checkinWeekday} onpick={(d) => set({ checkinWeekday: d })} label={s.checkinDay} testid="set-checkin-day" />
             </div>
           {:else}

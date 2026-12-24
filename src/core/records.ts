@@ -116,7 +116,7 @@ export const mealSchema = z.object({
   /** no photo of its own: the meal whose photo it shows, because it is that one eaten again (`photoOf` in day.ts) */
   pic: z.optional(str(1, 80)),
   /** how much of the plate was eaten, when not all of it: the items are already at that much, and this leads back */
-  part: z.optional(num(0.1, 10)),
+  part: z.optional(num(0.001, 1000)),
   /** the drawing a person chose for it, when the one its name gives was wrong (a FoodKind) */
   mark: z.optional(str(1, 20)),
   ai: z.optional(z.object({ model: str(0, 80), raw: z.optional(z.unknown()) })),

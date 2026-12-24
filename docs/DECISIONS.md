@@ -34,6 +34,19 @@ The owner tried it on their own iPhone: the animations were not smooth, cards an
 - **The iPhone app opens on a welcome of its own.** Someone who installed it needs no landing page.
 - **A meal without a photo gets a drawing** chosen from its words, in Thai or English, on the phone. No AI, no wait, and it can be changed by hand.
 
+Five people were then played on five phones (a first day, a daily user, someone who corrects everything, a check-in, a return after a break). What they changed:
+
+- **A page at rest is sharp.** The blur at the top comes with the first scroll. Before, it smeared the first line of every page and made it look scrolled already.
+- **A place comes in once.** Its rows arrive one by one the first time; come back to, it stands as it was left. Watching it again on every visit was waiting.
+- **The pile keeps its line in sight, and goes when the list moves.** At rest it had sunk to a blank edge that three of five took for a drawing fault.
+- **A number far from the last weigh-in is asked about once,** and every weigh-in has Undo. A slip of 30 kg went into the trend and could only be typed over.
+- **Swiping the days opens the same weekday there.** The strip used to move while the page under it stayed on today.
+- **A check-in ends with the line drawn on.** The new target is a number; four weeks of your own weight line at its pace is a reason to take it.
+- **A change of program starts tomorrow once today is trained.** The session you ticked stays the one you did, and past days keep the plan they had. The program before is one tap away.
+- **Deletes one after another share one Undo** ("3 meals deleted"), so clearing up a day can be taken back whole. A deleted meal's photo waits five minutes for that before it leaves storage.
+- **Activity has a circle on training days too, while the line stays at five.** People who train also walk. A sixth circle pushed the day's last one onto a line of its own.
+- **The keyboard is ours to close.** Its grey bar of arrows is gone in the app, and a tap on nothing puts it away.
+
 ### The first pass
 
 **Product**

@@ -40,7 +40,6 @@ const look: Look = async ({ page, shot }) => {
   await shot('goal');
   await page.getByTestId('set-goal').getByRole('radio').first().click();
   await page.waitForTimeout(900);
-  await page.getByTestId('set-target').scrollIntoViewIfNeeded();
   await shot('goal changed');
   await page.getByTestId('goal-save').click();
   await page.waitForTimeout(1500);

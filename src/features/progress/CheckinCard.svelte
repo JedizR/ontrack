@@ -1,6 +1,7 @@
 <!-- The weekly check-in, open any day. Before it is due: when it comes and what it still needs. When it is due: a story,
      a tap a page. Your three weeks, your weight, what you burn, then the target it asks for, and Use or Keep. The answer is
-     one tap from any page. One already made opens on what was decided and can be walked through again. -->
+     one tap from any page. A new target taken draws your weight on to where it should go (Ahead). One already made opens on
+     what was decided and can be walked through again. -->
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import Bar from '$ui/Bar.svelte';
@@ -16,16 +17,19 @@
   import { dur, haptic } from '$ui/haptics';
   import { db } from '$data/store.svelte';
   import { decideCheckin } from '$data/actions';
+  import { dayOn } from '$data/day';
   import { accountOf, type Account } from '$core/progress';
   import { checkinWhen } from '$core/checkin-when';
-  import { effectiveRate, roundTarget, tdeeAvg, U, V, type CheckinResult, type PlanNumbers } from '$core/engine';
-  import { dayPhotos, evenEee, planFor, targetWith, trainingDayEee } from '$core/day';
+  import { roundTarget, tdeeAvg, U, V, type CheckinResult, type PlanNumbers } from '$core/engine';
+  import { dayPhotos, evenEee, kgPerWeek, planFor, targetWith, trainingDayEee } from '$core/day';
   import { addDays, dayTitle, dayTitleShort, daysBetween, shortDate } from '$core/dates';
   import { num } from '$core/format';
   import { ids, type Checkin } from '$core/records';
-  import { kgToLb } from '$core/units';
+  import { kgToLb, weightText } from '$core/units';
   import * as t from '$words';
+  import Ahead from './Ahead.svelte';
   import DayPlate from './DayPlate.svelte';
+  import PlateKey from './PlateKey.svelte';
   import WaitLine from './WaitLine.svelte';
   import { outcomeOf, waitText } from './say';
 
@@ -94,8 +98,10 @@
   const inUnit = (kg: number) => (metric ? kg : kgToLb(kg));
   const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '-' : ''}${num(Math.abs(v), 1)}`;
   const trendKg = $derived(shown?.acct.trendOn(shown.date) ?? current?.weightKg ?? 0);
-  const weekly = (pct: number) => Math.round((pct / U.percent) * inUnit(trendKg) * 10) / 10 || 0;
-  const planned = $derived(current && profile && goal !== 'maintain' ? effectiveRate(current, profile.sex) * (goal === 'lose' ? -1 : 1) : 0);
+  const tenth = (v: number) => Math.round(v * 10) / 10 || 0;
+  /** what a plan's targets do to the weight in a week, down as less than nothing */
+  const pace = (p: PlanNumbers) => (p.goal === 'lose' ? -1 : 1) * kgPerWeek(p, profile?.sex ?? 'unspecified', profile?.calorieMode ?? 'matched');
+  const AHEAD = 4 * U.daysPerWeek; // how far the new target is drawn on
   const points = $derived((shown?.acct.points ?? []).filter((p) => window.includes(p.date)).map((p) => ({ day: daysBetween(window[0], p.date), value: inUnit(p.kg), trend: inUnit(p.trend) })));
 
   // eaten, less what the weight took, is what was burned: rounded so the lines add up on the page
@@ -116,7 +122,7 @@
   const now = $derived(shownPlan ? figures(shownPlan) : null);
   const was = $derived(current ? figures(current) : null);
   const moves = $derived(!!now && !!was && now.main !== was.main);
-  const label = $derived(set ? t.checkin.set : shown?.stored?.decision === 'accepted' ? t.checkin.tookIt : shown?.stored?.decision === 'kept' ? t.checkin.keptIt : moves ? (now?.rest != null ? t.checkin.onTraining : t.checkin.everyDay) : t.checkin.stays);
+  const label = $derived(shown?.stored?.decision === 'accepted' ? t.checkin.tookIt : shown?.stored?.decision === 'kept' ? t.checkin.keptIt : moves ? (now?.rest != null ? t.checkin.onTraining : t.checkin.everyDay) : t.checkin.stays);
 
   const why = $derived.by(() => {
     if (!s || !reason) return '';
@@ -192,7 +198,7 @@
 
 <Floating
   bind:open={() => !!cards.checkin && !!shown, (v) => { if (!v) close(); }}
-  title={at >= 0 && !set ? (shown?.stored && step === 'target' ? dayTitleShort(shown.date) : t.checkin.steps[step as Page]) : t.checkin.title}
+  title={set ? t.checkin.set : at >= 0 ? (shown?.stored && step === 'target' ? dayTitleShort(shown.date) : t.checkin.steps[step as Page]) : t.checkin.title}
   {step}
   testid="checkin-sheet"
   onback={trail.length && !set ? back : undefined}
@@ -219,14 +225,15 @@
   {:else if step === 'days'}
     {@render caption(t.checkin.fullDays)}
     <p class="text-display num"><Count value={s.completeDays} from={0} /><span class="text-callout text-ink-3 font-normal tracking-normal">{' '}{t.after.of(num(s.days))}</span></p>
-    <div class="mt-3 grid grid-cols-7 gap-y-1.5" data-testid="checkin-days">{#each window as d, i (d)}{@const day = d < (shown.acct.first ?? d) ? null : shown.acct.day(d)}<span class="rise" style="--i: {i * 0.7}">{#if day?.items}<DayPlate {day} photo={shown.photos.get(d)} />{:else}<i class="bg-line-strong mx-auto mt-5 block size-1 rounded-full"></i>{/if}</span>{/each}</div>
-    <p class="text-body mt-4" data-testid="checkin-ate">{s.meanIntake == null ? t.checkin.ateNone : t.checkin.ate(num(roundTarget(s.meanIntake)))}</p>
+    <div class="short:mt-1.5 short:gap-y-0.5 mt-3 grid grid-cols-7 gap-y-1.5" data-testid="checkin-days">{#each window as d, i (d)}{@const day = d < (shown.acct.first ?? d) ? null : shown.acct.day(d)}<span class="rise" style="--i: {i * 0.7}">{#if day?.items}<DayPlate {day} photo={shown.photos.get(d)} />{:else}<i class="bg-line-strong mx-auto mt-5 block size-1 rounded-full"></i>{/if}</span>{/each}</div>
+    <p class="text-body short:mt-2 mt-4" data-testid="checkin-ate">{s.meanIntake == null ? t.checkin.ateNone : t.checkin.ate(num(roundTarget(s.meanIntake)))}</p>
+    <div class="short:hidden"><PlateKey /></div>
     {#if s.tdeeObserved == null && s.ratePctPerWeek != null && s.meanIntake != null}<p class="text-callout text-ink-2 mt-1">{t.checkin.tooFew(num(V.minCompleteDays))}</p>{/if}
 
   {:else if step === 'weight' && s.ratePctPerWeek != null}
     {@render caption(t.checkin.weightWeek)}
-    <p class="text-display num" data-testid="checkin-rate"><Count value={weekly(s.ratePctPerWeek)} from={0} format={signed} /><span class="text-callout text-ink-3 font-normal tracking-normal">{' '}{unit}</span></p>
-    <p class="text-callout text-ink-2 num">{t.checkin.plan(`${signed(weekly(planned))} ${unit}`)}</p>
+    <p class="text-display num" data-testid="checkin-rate"><Count value={tenth((s.ratePctPerWeek / U.percent) * inUnit(trendKg))} from={0} format={signed} /><span class="text-callout text-ink-3 font-normal tracking-normal">{' '}{unit}</span></p>
+    {#if current}<p class="text-callout text-ink-2 num">{t.checkin.plan(`${signed(tenth(inUnit(pace(current))))} ${unit}`)}</p>{/if}
     <div class="mt-2"><TrendChart {points} span={V.rateWindowDays - 1} from={shortDate(window[0])} to={shortDate(shown.date)} label={t.progress.chart(shortDate(window[0]), shortDate(shown.date), num(inUnit(trendKg), 1))} /></div>
 
   {:else if step === 'burn' && sum && current}
@@ -234,19 +241,23 @@
     <div class="rise" style="--i: 6"><Row title={sum.kept > 0 ? t.checkin.kept : sum.kept < 0 ? t.checkin.gave : t.checkin.held} value={`${sum.kept > 0 ? '-' : sum.kept < 0 ? '+' : ''}${num(Math.abs(sum.kept))}`} unit={t.after.kcal} testid="checkin-stored" /></div>
     <div class="rise border-line mt-1 border-t pt-4" style="--i: 11">
       {@render caption(t.checkin.burned)}
-      <p class="text-hero num" data-testid="checkin-maintenance"><Count value={sum.burned} from={roundTarget(tdeeAvg(current))} /><span class="text-callout text-ink-3 font-normal tracking-normal">{' '}{t.after.kcal}</span></p>
+      <p class="text-hero short:text-display num" data-testid="checkin-maintenance"><Count value={sum.burned} from={roundTarget(tdeeAvg(current))} /><span class="text-callout text-ink-3 font-normal tracking-normal">{' '}{t.after.kcal}</span></p>
       <p class="text-callout text-ink-2 num mt-2">{sum.burned === roundTarget(tdeeAvg(current)) ? t.checkin.burnedSame : t.checkin.burnedWas(num(roundTarget(tdeeAvg(current))))}</p>
     </div>
 
   {:else if step === 'target' && now && was}
-    {@render caption(label)}
-    <p class="num flex flex-wrap items-baseline gap-x-2 {set || !moves ? 'text-hero' : 'text-display'}" data-testid="checkin-proposal">
+    {#if !set}{@render caption(label)}{/if}
+    <p class="num flex flex-wrap items-baseline gap-x-2 {set ? 'text-hero short:text-display' : moves ? 'text-display' : 'text-hero'}" data-testid="checkin-proposal">
       {#if moves && !set}<span class="text-ink-3">{num(was.main)}</span><span class="text-body text-ink-3 tracking-normal">{t.after.to}</span>{/if}
       <span bind:this={figure} class="inline-block origin-top-left"><Count value={now.main} from={shown.stored || set ? now.main : was.main} /></span>
+      {#if set}<!-- once the number has flown over its place --><span class="rise text-callout text-ink-3 font-normal tracking-normal" style="--i: 6">{now.rest != null ? t.after.kcalTraining : t.after.kcalDay}</span>{/if}
     </p>
-    {#if now.rest != null}<p class="text-callout text-ink-2 num mt-1" data-testid="checkin-rest">{moves && !set && was.rest != null ? t.checkin.restMove(num(was.rest), num(now.rest)) : t.plan.onRest(num(now.rest))}</p>{/if}
-    {#if set}
-      <p class="rise text-body text-done-ink mt-4 flex items-center gap-2 font-medium" style="--i: 6" data-testid="checkin-from">{t.checkin.from(dayTitleShort(addDays(shown.date, 1)))}</p>
+    {#if now.rest != null && !set}<p class="text-callout text-ink-2 num mt-1" data-testid="checkin-rest">{moves && was.rest != null ? t.checkin.restMove(num(was.rest), num(now.rest)) : t.plan.onRest(num(now.rest))}</p>{/if}
+    {#if set && shown.result.plan && profile && when}
+      {@const end = shown.result.plan.goal === 'maintain' ? trendKg : trendKg + (AHEAD / U.daysPerWeek) * pace(shown.result.plan)}
+      <p class="rise text-body text-done-ink num mt-1 font-medium" style="--i: 6" data-testid="checkin-from">{t.checkin.starts(num(dayOn(addDays(shown.date, 1))!.target))}</p>
+      <div class="rise mt-3" style="--i: 8"><Ahead {points} today={V.rateWindowDays - 1} span={V.rateWindowDays - 1 + AHEAD} end={inUnit(end)} goal={current?.goalWeightKg ? { value: inUnit(current.goalWeightKg), text: t.progress.goalAt(weightText(current.goalWeightKg, profile.units, 1)) } : undefined} from={shortDate(window[0])} to={shortDate(addDays(shown.date, AHEAD))} {unit} /></div>
+      <p class="rise text-callout text-ink-2 num mt-2" style="--i: 10" data-testid="checkin-after">{t.checkin.nextAfter(dayTitleShort(when.next))}</p>
     {:else}
       <p class="text-body mt-4" data-testid="checkin-sentence">{why}</p>
     {/if}

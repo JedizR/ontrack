@@ -20,7 +20,7 @@
   import { db } from '$data/store.svelte';
   import { planFor } from '$core/day';
   import { weekdayOf } from '$core/dates';
-  import { trainWeeks, weekLevels } from '$core/workout';
+  import { firstDay, trainWeeks, weekLevels } from '$core/workout';
   import { num } from '$core/format';
   import { analyseProgram, sessionKcal, MUSCLES, V, type Finding, type HybridPoint, type SourceId } from '$core/engine';
   import { LIBRARY } from '$core/tables/exercises';
@@ -139,7 +139,7 @@
           <Button size="sm" aria-haspopup="dialog" onclick={() => (changing = true)} data-testid="train-edit">{t.train.edit}</Button>
         </div>
       {/if}
-      <Board {program} {week} weightKg={plan.weightKg} onedit={edit} onadd={add} />
+      <Board {program} {week} first={firstDay({ plans, sessions, logs: [], today: view.today })} weightKg={plan.weightKg} onedit={edit} onadd={add} />
       {#if sessions.length}<p class="bg-canvas text-caption text-ink-3 relative pt-2 pl-15" data-glide="hint">{t.train.hold}</p>{/if}
     </div>
 

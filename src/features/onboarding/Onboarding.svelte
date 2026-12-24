@@ -165,7 +165,7 @@
   });
   const prog = $derived(progress(d, year));
   const at = $derived(prog ? (prog.n - (ready ? 0 : 1)) / prog.total : 0);
-  const kcal = $derived(soFar(d, year)?.value);
+  const burns = $derived(soFar(d, year));
 
   // ----- the line: what it is on this page, with this answer -----
   let stage = $state<HTMLElement | null>(null);
@@ -281,10 +281,10 @@
             <ArrowRight class="relative transition-colors duration-[var(--d-settle)] {ready ? 'text-on-action' : 'text-ink-3'}" size={26} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
-        {#if kcal}
+        {#if burns}
           <p class="justify-self-end text-right leading-tight" in:fade={{ duration: dur('--d-settle') }} data-testid="so-far">
-            <span aria-hidden="true"><span class="text-subhead num block" data-testid="so-far-value"><Count value={kcal} /></span><span class="text-caption text-ink-3 block">{t.after.kcal} {t.after.soFar}</span></span>
-            <span class="sr-only" aria-live="polite">{t.onboarding.soFarLabel(num(kcal))}</span>
+            <span aria-hidden="true"><span class="text-subhead num block" data-testid="so-far-value"><Count value={burns.value} /></span><span class="text-caption text-ink-3 block">{t.after.kcal} {t.after.burnt[burns.row]}</span></span>
+            <span class="sr-only" aria-live="polite">{t.onboarding.soFarLabel[burns.row](num(burns.value))}</span>
           </p>
         {:else if d.at === 'welcome'}<button type="button" class="press text-callout text-ink-2 min-h-14 justify-self-end text-right font-medium" onclick={() => (cards.signin = true)} data-testid="welcome-signin">{t.welcome.signin}</button>{/if}
       </div>

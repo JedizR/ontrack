@@ -21,6 +21,9 @@ export const scaled = ({ base, factor }: Line, whole = 1): MealItem => times(bas
 
 /** How much of the plate was eaten: a third, half, all, double. */
 export const PARTS = [['third', 1 / 3], ['half', 0.5], ['all', 1], ['double', 2]] as const;
+/** What a meal keeps after `by` of it: how much of the plate as it was read, for reading it again. "All" is always the meal as
+ *  it is now: foods are kept in whole numbers, so half and back would come out a kcal off. */
+export const partOf = (m: { part?: number }, by: number) => (by === 1 && !m.part ? {} : { part: Math.min(1000, Math.max(0.001, (m.part ?? 1) * by)) });
 
 /** Half, Same, One and a half, Double. */
 export const PORTIONS = [['half', 0.5], ['same', 1], ['more', 1.5], ['double', 2]] as const;

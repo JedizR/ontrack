@@ -59,7 +59,7 @@ test('a stranger has a saved plan in under 90 seconds', { tag: '@smoke' }, async
   await expect(page.getByTestId('tune-goalweight')).toContainText('Around March 2027'); // 6 kg at 0.3 kg a week
 
   await pace(page, 'Faster').click();
-  await expect(page.getByTestId('pace-faster')).toContainText('Being checked');
+  await expect(page.getByTestId('pace-faster')).toContainText('Its source is still being checked');
   await expect(kcal(page)).toHaveText('2,530'); // inside the 20 percent surplus cap
   await pace(page, 'Standard').click();
   await page.getByTestId('tune-even').click();
@@ -129,7 +129,7 @@ test('Other goals shows two more: a faster gain, and a gentle cut with no pace t
 
 // what the plan says for one body and goal after another: the number, the paces offered, and why one is missing
 const CASES: [name: string, d: Partial<Draft>, target: string, paces: string[], says: [id: string, text: string][]][] = [
-  ['gain weight leads with the faster pace (vector J)', { aim: 'weight' }, '2,530', ['Lean', 'Standard', 'Faster'], [['pace-faster', 'Being checked'], ['plan-rest', '2,290']]],
+  ['gain weight leads with the faster pace (vector J)', { aim: 'weight' }, '2,530', ['Lean', 'Standard', 'Faster'], [['pace-faster', 'still being checked'], ['plan-rest', '2,290']]],
   ['the in-between goal is a gentle cut (vector K)', { goal: 'lose', aim: 'recomp', sex: 'female', birthYear: 1996, heightCm: 165, weightKg: 70, neat: 'light', days: 3 }, '1,930', [], [['plan-recomp', 'gentle pace'], ['plan-macros', '140 g protein'], ['plan-expect', 'About 0.2 kg down']]],
   ['a cut below BMI 18.5 holds steady', { goal: 'lose', weightKg: 55 }, '', [], [['pace-why', 'below a BMI of 18.5'], ['plan-expect', 'holds steady']]],
   ['a cut between BMI 18.5 and 20 is gentle only', { goal: 'lose', weightKg: 60 }, '', [], [['pace-why', 'only the gentle pace']]],

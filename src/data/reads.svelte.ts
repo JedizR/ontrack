@@ -65,13 +65,13 @@ class Reads {
     this.#kept.delete(id);
     this.list = this.list.filter((r) => r.id !== id);
     void db.unkeep(id).catch(() => undefined);
-    return () => {
+    return Object.assign(() => {
       if (!k || !was || this.#kept.has(id)) return;
       this.#kept.set(id, k);
       this.#show(k, was.state);
       void db.keep(id, k).catch(() => undefined);
       if (waits(k.state) && !this.#busy.has(k)) void this.#read(k);
-    };
+    }, { of: 'meal' });
   }
   /** plates with no numbers yet, which signing out would lose */
   get waiting() { return this.list.filter((r) => waits(r.state)).length; }

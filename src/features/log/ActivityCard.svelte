@@ -4,6 +4,7 @@
   import Bike from '@lucide/svelte/icons/bike';
   import Floating from '$ui/Floating.svelte';
   import Button from '$ui/Button.svelte';
+  import Chip from '$ui/Chip.svelte';
   import Count from '$ui/Count.svelte';
   import Kinds from '$ui/Kinds.svelte';
   import Minutes from '$ui/Minutes.svelte';
@@ -26,13 +27,16 @@
   const TYPES: Record<Kind, Session['type']> = { walk: 'walk', run: 'cardio', ride: 'cardio', strength: 'strength', sport: 'sport', yoga: 'mobility' };
 
   let kind = $state<Kind>('walk');
+  let sport = $state('');   // which one, when it is said
   let minutes = $state(30);
   let intensity = $state<Session['intensity']>('moderate');
-  $effect(() => { if (cards.activity) { kind = 'walk'; minutes = 30; intensity = 'moderate'; } });
+  $effect(() => { if (cards.activity) { kind = 'walk'; sport = ''; minutes = 30; intensity = 'moderate'; } });
 
   const date = $derived(cards.activity);
   const plan = $derived(date ? planFor(db.live('plan'), date) : undefined);
-  const session = $derived<Session | null>(date ? { key: 'x', weekday: weekdayOf(date), name: t.activity.kinds[kind], type: TYPES[kind], minutes, intensity } : null);
+  const session = $derived<Session | null>(date ? { key: 'x', weekday: weekdayOf(date), name: (kind === 'sport' && sport.trim()) || t.activity.kinds[kind], type: TYPES[kind], minutes, intensity } : null);
+  /** the sports named before, the last one first */
+  const sports = $derived(date ? [...new Set([...db.live('slog')].sort((a, b) => b.updatedAt - a.updatedAt).flatMap((r) => (r.data.extra?.type === 'sport' && r.data.extra.name !== t.activity.kinds.sport ? [r.data.extra.name] : [])))].slice(0, 6) : []);
   const kcal = $derived(plan && session ? Math.round(sessionKcal(session, plan.weightKg)) : 0);
 
   function add() {
@@ -58,6 +62,12 @@
 <Floating bind:open={() => cards.activity !== null, (v) => { if (!v) cards.activity = null; }} title={t.activity.title} testid="activity-card" {footer}>
   <div class="short:gap-2.5 flex flex-col gap-5">
     <Kinds value={kind} options={(Object.keys(TYPES) as Kind[]).map((k) => ({ value: k, label: t.activity.kinds[k], icon: k === 'ride' ? Bike : SESSION_ICONS[TYPES[k]] }))} label={t.activity.kind} onpick={(k) => (kind = k)} testid="activity-kind" prefix="activity" />
+    {#if kind === 'sport'}
+      <div>
+        <input type="text" maxlength="60" enterkeyhint="done" autocomplete="off" aria-label={t.sport.name} placeholder={t.sport.hint} bind:value={sport} onkeydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} class="field" data-testid="activity-name" />
+        {#if sports.length}<div class="no-scrollbar -mx-6 mt-2 flex gap-2 overflow-x-auto px-6">{#each sports as s (s)}<Chip onclick={() => (sport = s)} testid="activity-named">{s}</Chip>{/each}</div>{/if}
+      </div>
+    {/if}
     <Minutes value={minutes} label={t.activity.minutes} unit={t.after.min} onpick={(m) => (minutes = m)} testid="activity-minutes" />
     <div data-testid="activity-effort"><Segmented bind:value={intensity} label={t.activity.effort} options={(['light', 'moderate', 'hard'] as const).map((i) => ({ value: i, label: t.train.intensities[i] }))} /></div>
   </div>

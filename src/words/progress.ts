@@ -2,15 +2,20 @@
 export const goalSheet = {
   title: 'Your goal',
   set: 'Set',
-  from: 'From tomorrow',
+  /** a new goal or pace starts the two weeks again */
+  fromNext: (day: string) => `From tomorrow. Next check-in ${day}`,
   now: 'From today',
+  current: 'Your target',
+  /** a change made earlier waits for tomorrow */
+  tomorrow: 'From tomorrow',
   evenLine: 'When off, training days get more',
   how: "How today's number is worked out",
-  same: 'Your target stays as it is.',
   use: 'Use the new target',
   save: 'Save changes',
   saved: 'Saved. Your targets change from tomorrow',
   savedOnly: 'Saved',
+  weightSaved: 'Goal weight saved',
+  weightCleared: 'Goal weight taken off',
   maintainOnly: 'Your plan keeps a maintenance target, from your answers at the start.',
   paceLine: (kg: string) => `About ${kg} a week`,
 };
@@ -39,17 +44,28 @@ export const progress = {
   kcalChart: 'Calories eaten, over and under your target',
   proteinChart: 'Protein eaten, over and under your target',
   targetLine: 'Target',
-  eaten: 'Eaten a day',
-  proteinAvg: 'Protein a day',
+  /** the average in the food card, over the range picked */
+  eaten: { 28: 'Eaten a day, over 1 month', 91: 'Eaten a day, over 3 months', 364: 'Eaten a day, over 1 year', 0: 'Eaten a day, since you started' } as Record<number, string>,
+  proteinAvg: { 28: 'Protein a day, over 1 month', 91: 'Protein a day, over 3 months', 364: 'Protein a day, over 1 year', 0: 'Protein a day, since you started' } as Record<number, string>,
   weekOf: (day: string) => `Week of ${day}`,
   vsTarget: (gap: number, n: string) => (gap > 0 ? `${n} over your target` : gap < 0 ? `${n} under your target` : 'On your target'),
+  /** an average against targets that differ from day to day */
+  onAverage: (gap: number, n: string) => (gap ? `On average ${n} ${gap > 0 ? 'over' : 'under'} each day's target` : "On average right on each day's target"),
+  /** one day against its own */
+  onDay: (gap: number, n: string, of: string) => (gap ? `${n} ${gap > 0 ? 'over' : 'under'} that day's ${of}` : `Right on that day's ${of}`),
+  /** the week's row, over its full days */
+  weekGap: (gap: number, n: string) => (gap ? `This week, ${n} ${gap > 0 ? 'over' : 'under'} target` : 'This week, on target'),
+  weekNone: 'No full day yet this week',
   intakeNone: 'Two foods in a day start your average',
-  inRange: (n: string, of: string) => `In range on ${n} of ${of} full days`,
+  /** what the dots of the food chart are, counted */
+  dots: { on: (n: string) => `${n} on track`, over: (n: string) => `${n} over`, under: (n: string) => `${n} under`, part: (n: string) => (n === '1' ? '1 part day' : `${n} part days`) },
+  /** what a day's plate says */
+  plates: { reached: 'Target reached', part: 'Part of it', over: 'Over it' },
   partDay: 'Not a full day',
   /** used by coach-facts */
   rate: (rate: string) => `${rate} percent a week`,
   burn: 'You burn',
-  burnFrom: { measured: 'From your last three weeks', checkin: 'From your last check-in', formula: 'Worked out from your answers' },
+  burnFrom: { measured: 'Measured again each day, over your last three weeks', checkin: 'From your last check-in', formula: 'Worked out from your answers' },
   balance: 'Balance',
   balanceLine: 'What you eat, less what you burn',
   protein: 'Your target',
@@ -62,7 +78,7 @@ export const progress = {
   strength: 'Strength',
   strengthLine: (n: string) => `The guideline is ${n} or more`,
   cardio: 'Cardio',
-  cardioLine: (from: string, to: string) => `The guideline is ${from} to ${to}`,
+  cardioLine: (from: string, to: string) => `The guideline is ${from} to ${to}. Hard minutes count twice`,
   trainingNone: 'Plan your week to see your workouts here',
   planWeek: 'Plan your week',
   kept: (n: number) => (n === 1 ? '1 day kept' : `${n} days kept`),
@@ -151,7 +167,10 @@ export const checkin = {
   use: (n: string) => `Use ${n} kcal`,
   keep: (n: string) => `Keep ${n} kcal`,
   set: 'Your new target',
-  from: (day: string) => `From tomorrow, ${day}`,
+  starts: (n: string) => `Starts tomorrow with ${n} kcal`,
+  /** where the line goes, drawn on from today */
+  ahead: (w: string, day: string) => `Around ${w} by ${day}`,
+  nextAfter: (day: string) => `Your next check-in is ${day}, after two weeks of the new target.`,
   tookIt: 'You took the new target',
   keptIt: 'You kept your target',
 };

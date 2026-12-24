@@ -1,7 +1,7 @@
 // Logging a meal, every way there is: one photo, words, a number, a food, again. The mock provider answers with a fixture
 // through the real /api/analyze handler. Basil pork is 712 kcal and hides oil, so a teaspoon (40) is added.
 import { expect, test, type Page } from '@playwright/test';
-import { MEALS, TODAY, open, rulerType, vision } from './helpers';
+import { dealPile, MEALS, TODAY, open, rulerType, vision } from './helpers';
 
 const hero = (page: Page) => page.getByTestId('hero-value');
 const meals = (page: Page) => page.getByTestId('meal');
@@ -25,7 +25,7 @@ test('one photo becomes a meal by itself, oil counted, and can be fixed in words
   await expect(hero(page)).toHaveText('752');
   await expect(meals(page).first().locator('img')).toBeVisible();
   // the first photo earns its badge, once: it waits behind the dock until it is looked at
-  await page.getByTestId('pile').click();
+  await dealPile(page);
   await page.getByTestId('say-badge').getByTestId('moment-done').click();
   await expect(page.getByTestId('say-badge')).toHaveCount(0);
   await page.keyboard.press('Escape'); // what lay under it waits
@@ -71,9 +71,11 @@ test('a photo that cannot be read says why and offers another way', async ({ pag
 });
 
 test('offline, the photo waits on the phone, survives a reload, and is read when the network is back', async ({ page, context }) => {
+  const camera = page.waitForResponse(/Camera\.svelte/);
   const s = await open(page);
   await vision(page, s, { fixture: 'pad-thai' });
-  await page.waitForTimeout(1500); // the camera's own code is on the phone before the network goes
+  await camera; // its code is on the phone before the network goes, and what that asks for in turn
+  await page.waitForTimeout(1500);
   await context.setOffline(true);
   await photo(page);
   await expect(page.getByTestId('read')).toHaveAttribute('data-state', 'offline');
@@ -163,7 +165,8 @@ test('a meal opens, changes, and goes; each comes back with Undo', { tag: '@smok
   await page.getByTestId('meal-item').first().click();
   await rulerType(page, 'item-grams', '150');
   await page.getByTestId('item-done').click();
-  await expect(page.getByTestId('meal-save')).toHaveText('Save 525 kcal');
+  await expect(page.getByTestId('meal-total')).toContainText('525');
+  await expect(page.getByTestId('meal-save')).toHaveText('Done'); // every way out keeps the change
   await page.getByTestId('meal-save').click();
   await expect(hero(page)).toHaveText('1,645');
   await page.getByTestId('toast-action').click();
@@ -174,6 +177,98 @@ test('a meal opens, changes, and goes; each comes back with Undo', { tag: '@smok
   await expect(meals(page)).toHaveCount(2);
   await page.getByTestId('toast-action').click();
   await expect(meals(page)).toHaveCount(3);
+
+  // two in a row have one Undo, for both
+  for (const name of ['Snack', 'Chicken rice bowl']) {
+    await meals(page).filter({ hasText: name }).getByRole('button').first().click();
+    await page.getByTestId('meal-delete').click();
+    await expect(page.getByTestId('meal-card')).toHaveCount(0);
+  }
+  await expect(meals(page)).toHaveCount(1);
+  await expect(page.getByTestId('toast').last()).toContainText('2 meals deleted');
+  await page.getByTestId('toast-action').last().click();
+  await expect(meals(page)).toHaveCount(3);
+  await expect(hero(page)).toHaveText('1,840');
+});
+
+test('another food keeps the grams, a changed plate is no longer the reader\'s word, and the pencil takes the whole name', async ({ page }) => {
+  const s = await open(page, '/', MEALS);
+  await meals(page).filter({ hasText: 'Chicken rice bowl' }).getByRole('button').first().click();
+  await page.getByTestId('meal-item').first().click();
+  await page.getByTestId('item-replace').click();
+  await page.getByTestId('write-field').fill('brown rice');
+  await page.getByTestId('results').getByRole('button', { name: /^Add/ }).first().click();
+  await expect(page.getByTestId('meal-item').first()).toContainText('300 g');
+  await page.getByTestId('meal-rename').click();
+  await page.keyboard.type('Rice bowl');
+  await expect(page.getByTestId('meal-title')).toHaveValue('Rice bowl');
+  await page.getByTestId('card-close').last().click();
+  await expect(page.getByTestId('meal-card')).toHaveCount(0);
+  await expect(meals(page).filter({ hasText: 'Rice bowl' })).toHaveCount(1);
+  await page.getByTestId('toast-action').last().click();
+  await expect(hero(page)).toHaveText('1,840');
+
+  await photo(page, 'basil-pork', s);
+  await meals(page).filter({ has: page.locator('img') }).getByRole('button').first().click();
+  await expect(page.getByTestId('meal-read')).toBeVisible();
+  await page.getByRole('radio', { name: 'Half' }).click(); // less of the same foods
+  await expect(page.getByTestId('meal-read')).toBeVisible();
+  await page.getByTestId('meal-item').first().click();
+  await rulerType(page, 'item-grams', '90');
+  await page.getByTestId('item-done').click();
+  await expect(page.getByTestId('meal-read')).toHaveCount(0);
+});
+
+test('a food taken off a meal comes back to that opening of it, and to no other', async ({ page }) => {
+  await open(page, '/', MEALS);
+  const snack = () => meals(page).filter({ hasText: 'Snack' }).getByRole('button').first().click(), items = page.getByTestId('meal-item');
+  await snack();
+  await items.first().click();
+  await page.getByTestId('item-remove').click();
+  await expect(items).toHaveCount(0);
+  await page.getByTestId('toast-action').last().click();
+  await expect(items).toHaveCount(1);
+  await items.first().click();
+  await page.getByTestId('item-remove').click();
+  await page.getByTestId('card-close').last().click(); // a meal with nothing on it is left as it was
+  await expect(page.getByTestId('meal-card')).toHaveCount(0);
+  await expect(page.getByTestId('toast-action')).toHaveCount(0);
+  await snack();
+  await expect(items).toHaveCount(1);
+  await expect(hero(page)).toHaveText('1,840');
+});
+
+test('typed words say what the button does with them, and a supplement by its name opens its card', async ({ page }) => {
+  await open(page);
+  await write(page, 'banana');
+  await expect(page.getByTestId('result').first()).toBeVisible();
+  await expect(page.getByTestId('write-read')).toHaveText('Add what you typed');
+  await page.getByTestId('write-field').fill('zzqx thing');
+  await expect(page.getByTestId('no-results')).toHaveText('Add it, and Ontrack works out the calories from your words.');
+  await expect(page.getByTestId('write-read')).toHaveText('Add this meal');
+  await page.getByTestId('write-field').fill('creatine');
+  await expect(page.getByTestId('write-supplement')).toContainText('Once a day');
+  await page.getByTestId('write-supplement').click();
+  await expect(page.getByTestId('write-card')).toHaveCount(0);
+  await expect(page.getByTestId('supplement-card').getByTestId('kind-creatine')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a sport keeps the name it is given, and offers it the next time', async ({ page }) => {
+  await open(page);
+  const sport = async () => {
+    await page.getByTestId('add').click();
+    await page.getByTestId('add-more').click();
+    await page.getByTestId('add-activity').click();
+    await page.getByTestId('activity-sport').click();
+  };
+  await sport();
+  await page.getByTestId('activity-name').fill('Badminton');
+  await page.getByTestId('activity-add').click();
+  await expect(page.getByTestId('activity-card')).toHaveCount(0);
+  await expect(page.getByText('Badminton', { exact: true }).first()).toBeVisible();
+  await sport();
+  await page.getByTestId('activity-named').click();
+  await expect(page.getByTestId('activity-name')).toHaveValue('Badminton');
 });
 
 test('how much of it was eaten, and on which day: the whole meal at once', async ({ page }) => {
@@ -181,14 +276,14 @@ test('how much of it was eaten, and on which day: the whole meal at once', async
   const bowl = meals(page).filter({ hasText: 'Chicken rice bowl' });
   await bowl.getByRole('button').first().click();
   await page.getByRole('radio', { name: 'Half' }).click();
-  await expect(page.getByTestId('meal-save')).toHaveText('Save 360 kcal');
+  await expect(page.getByTestId('meal-total')).toContainText('360');
   await page.getByTestId('card-close').click(); // closing keeps it too
   await expect(hero(page)).toHaveText('1,480');
-  // it remembers it was half, so all of it is the bowl again
+  // opened again, all of it is what it is now
   await bowl.getByRole('button').first().click();
-  await expect(page.getByRole('radio', { name: 'Half' })).toBeChecked();
-  await page.getByRole('radio', { name: 'All' }).click();
-  await expect(page.getByTestId('meal-save')).toHaveText('Save 720 kcal');
+  await expect(page.getByRole('radio', { name: 'All' })).toBeChecked();
+  await page.getByRole('radio', { name: 'Double' }).click();
+  await expect(page.getByTestId('meal-total')).toContainText('720');
   await page.getByTestId('meal-day').selectOption('2026-11-10');
   await page.getByTestId('meal-save').click();
   await expect(page.getByTestId('toast').last()).toContainText('Moved to yesterday');

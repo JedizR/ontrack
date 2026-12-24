@@ -157,6 +157,10 @@ describe('where the check-in stands', () => {
     const accepted = [plan('2026-10-28'), plan('2026-11-16', { source: 'checkin' })];
     expect(checkinWhen(accepted, SUN, '2026-11-15', ['2026-11-15'])).toEqual({ due: false, next: '2026-11-29', from: '2026-11-15' });
   });
+  test('a new pace not saved yet, seen from tomorrow: two weeks of it first, whatever was due today', () => {
+    const plans = [plan('2026-10-28'), { ...plan('2026-11-16', { ratePctPerWeek: 0.25, source: 'edit' }), updatedAt: Infinity }];
+    expect(checkinWhen(plans, SUN, '2026-11-16', []).next).toBe('2026-11-29');
+  });
   test('what it needs, counted in the three weeks it will read', () => {
     const need = (o: (typeof OUTCOMES)[number]) => account(records(seedRecords(o, TODAY)));
     expect(need('raise').checkinNeeds(TODAY, TODAY)).toEqual({ weighIns: 13, days: 12, enough: true });

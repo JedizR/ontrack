@@ -34,7 +34,7 @@
   function take() {
     if (phase.kind !== 'ready') return;
     haptic();
-    if (use(phase.program, t.aiProgram.used)) open = false;
+    if (use(phase.program)) open = false;
   }
 </script>
 

@@ -24,7 +24,8 @@ export const after = {
   ofGrams: (n: string) => `of ${n} g`,
   toGo: 'to go',
   kmh: 'km/h',
-  soFar: 'so far',
+  /** what a body burns, as onboarding comes to know more of it */
+  burnt: { bmr: 'at rest', movement: 'you burn', training: 'if you train' },
   kcalToday: 'kcal today',
   kcalTomorrow: 'kcal tomorrow',
   years: (n: string) => `${n} years`,

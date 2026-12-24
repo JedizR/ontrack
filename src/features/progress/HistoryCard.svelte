@@ -13,6 +13,7 @@
   import type { Account } from '$core/progress';
   import * as t from '$words';
   import DayPlate from './DayPlate.svelte';
+  import PlateKey from './PlateKey.svelte';
 
   let { open = $bindable(false), acct, photos }: { open?: boolean; acct: Account; /** a day's meal with a photo */ photos: Map<string, string> } = $props();
 
@@ -80,4 +81,5 @@
     {/each}
   </div>
   <p class="text-callout text-ink-2 num mt-4" data-testid="month-sum">{logged.length ? t.history.logged(num(logged.length)) : t.history.nothing}</p>
+  <PlateKey />
 </Floating>

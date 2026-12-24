@@ -12,7 +12,7 @@ const look: Look = async ({ page, shot }) => {
   if (await page.getByTestId('checkin-skip').isVisible()) { await shot('weigh first'); await tap('checkin-skip'); }
   await wait(); await shot('days');
   while (await page.getByTestId('checkin-next').isVisible()) { await tap('checkin-next'); await wait(400); await shot(); }
-  if (await page.getByTestId('checkin-use').isVisible()) { await tap('checkin-use'); await shot('used'); }
+  if (await page.getByTestId('checkin-use').isVisible()) { await tap('checkin-use'); await wait(300); await shot('the line on its way'); await wait(2000); await shot('used'); }
   await tap('checkin-done');
   await shot('after');
   await tap('checkin-strip'); await shot('before the next');

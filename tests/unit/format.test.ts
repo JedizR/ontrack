@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from 'vitest';
 import { num } from '$core/format';
-import { weightGap } from '$core/units';
+import { oddWeight, weightGap } from '$core/units';
 import { dayName } from '$ui/day-name';
 
 describe('num', () => {
@@ -22,4 +22,12 @@ test('one weigh-in against the last is said as both are shown', () => {
 test('a day by the name people use for it', () => {
   const now = '2026-11-11';
   expect(['2026-11-11', '2026-11-10', '2026-11-09', '2026-11-05', '2026-11-04', '2026-11-12'].map((d) => dayName(d, now))).toEqual(['Today', 'Yesterday', 'Monday', 'Thursday', 'Nov 4', 'Nov 12']);
+});
+
+test('a weight far from the last is asked about, and more is let pass after a long while', () => {
+  expect(oddWeight(62.9, 60, 1)).toBe(false);
+  expect(oddWeight(63.2, 60, 1)).toBe(true);
+  expect(oddWeight(90, 60, 1)).toBe(true);
+  expect(oddWeight(56.5, 60, 1)).toBe(true);
+  expect(oddWeight(64.5, 60, 28)).toBe(false);
 });

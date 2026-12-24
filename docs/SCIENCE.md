@@ -124,6 +124,8 @@ These bands are assumptions for feedback, not science. The 10 percent under the 
 
 **When the goal weight is reached** (OT): the kilograms left on the trend line, divided by the rate for decisions, one standard error of that rate faster and one slower. It is a range, never one day. None is shown when there are too few weigh-ins for a rate, when the slow end holds still or moves the other way, or when it is over 730 days ahead.
 
+**Where a new target takes you**: once a proposed target is accepted, the trend line is drawn on four weeks at the new plan's own pace after caps and floors (`kgPerWeek`, the number the goal card says), and level on maintain. It assumes the target is eaten and says "around".
+
 **A finding about eating** (OT): over the last four weeks, full days with a workout done against the others, and Saturdays and Sundays against weekdays. The clearer one is said, and only with at least 4 full days on each side, a difference of at least 100 kcal, and a difference of at least 2 standard errors. The number is rounded to 50.
 
 ## 11. Training analysis

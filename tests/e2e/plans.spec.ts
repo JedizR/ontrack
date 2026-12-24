@@ -11,7 +11,7 @@ async function addPhoto(page: Page) {
   await (await chooser).setFiles('tests/fixtures/meal.jpg');
 }
 
-test('a free account gets its daily AI logs, then the plans, then Pro through Checkout', async ({ page }) => {
+test('a free account gets its daily reads, then the plans, then Pro through Checkout', async ({ page }) => {
   await page.clock.setFixedTime(new Date(`${TODAY}T10:00:00+07:00`));
   const s = await seedAccount(page, { plan: 'free' });
   await page.goto('/');
@@ -25,7 +25,7 @@ test('a free account gets its daily AI logs, then the plans, then Pro through Ch
   await addPhoto(page);
   await expect(page.getByTestId('read')).toContainText('5 free');
   await page.getByTestId('read-pro').click();
-  await expect(page.getByTestId('paywall-hero')).toContainText("Today's free photo reads are used");
+  await expect(page.getByTestId('paywall-hero')).toContainText("Today's free reads are used");
   await expect(page.getByTestId('paywall-year')).toContainText('Save 45%');
   await page.getByTestId('paywall-month').click();
   await expect(page.getByTestId('paywall-fine')).toContainText('7 days free, then ฿149 a month.');

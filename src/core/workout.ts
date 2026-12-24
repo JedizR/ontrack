@@ -1,8 +1,9 @@
-// The training week as data: moving a day, what today's ticks become when the program changes, and the weeks behind and
-// ahead as they were planned and done. Pure.
+// The training week as data: moving a day, the day a changed program starts, and the weeks behind and ahead as they were
+// planned and done. Pure.
 import { V, type Muscle } from './engine';
 import { addDays, daysBetween, sundayOf, weekdayOf } from './dates';
 import { planFor } from './day';
+import { sessionTitle } from './session-title';
 import type { Plan, Session, SessionLog } from './records';
 
 /** Cardio after a lift is a session of its own on the same day, found by its lift's key. */
@@ -12,21 +13,11 @@ export const moveSession = (sessions: Session[], key: string, to: number) => ses
 /** A whole day's training on another day; what was there takes its place. */
 export const swapDays = (sessions: Session[], a: number, b: number) => sessions.map((s) => (s.weekday === a ? { ...s, weekday: b } : s.weekday === b ? { ...s, weekday: a } : s));
 
-/**
- * Today's ticks when the program changes from `was` to `next`: only the logs that have to be written again. A session done
- * today that the new week does not have today stays done, as today's own activity; one that is back is the program's again.
- */
-export function ticksAfter(logs: SessionLog[], was: Session[], next: Session[], date: string): SessionLog[] {
-  const on = (list: Session[], key: string) => list.find((s) => s.key === key && s.weekday === weekdayOf(date));
-  return logs.filter((l) => l.date === date && l.status === 'done').flatMap((l) => {
-    const old = on(was, l.sessionKey), back = !!on(next, l.sessionKey);
-    if (!l.extra) return old && !back ? [{ ...l, extra: old }] : [];
-    const { extra: _, ...plain } = l;
-    return back ? [plain] : [];
-  });
-}
-
 type Shown = Omit<Session, 'exercises'>;
+/** The day a program changed today starts: tomorrow when a session `planned` for today is done, so the day keeps the target it was trained and eaten to. */
+export const changesFrom = (planned: Shown[], logs: SessionLog[], today: string) =>
+  logs.some((l) => l.date === today && l.status === 'done' && !l.extra && planned.some((s) => s.key === l.sessionKey && s.weekday === weekdayOf(today))) ? addDays(today, 1) : today;
+
 export type TrainDay = {
   date: string;
   items: { session: Shown; status?: SessionLog['status']; extra?: true }[];
@@ -62,6 +53,17 @@ export function trainWeeks({ plans, sessions, logs, today }: Input, n: number): 
     };
   });
 }
+/**
+ * This week as the board lists it: each day as its own plan had it, and `own`, what the program has on that weekday, every
+ * week. `later`: that is something else than the day had, so it starts next week. `before` the `first` plan there was
+ * nothing to do; the day shows what it will have.
+ */
+export const boardDays = (week: TrainWeek, program: Session[], first: string) => week.days.map(({ date, items }) => {
+  const d = weekdayOf(date), own = program.filter((s) => s.weekday === d), before = date < first && !items.length && own.length > 0;
+  const look = (list: Shown[]) => list.map((s) => `${sessionTitle(s)} ${s.minutes}`).join();
+  return { d, date, own, before, items: before ? own.map((session): TrainDay['items'][number] => ({ session })) : items, later: !before && look(items.filter((i) => !i.extra).map((i) => i.session)) !== look(own) };
+});
+
 /** The first day there is anything to look back on. */
 export const firstDay = ({ plans, logs, today }: Input) => [...plans.map((p) => p.data.effectiveFrom), ...logs.map((l) => l.date)].sort()[0] ?? today;
 /** How many weeks that is, this one counted, at most `max`. */

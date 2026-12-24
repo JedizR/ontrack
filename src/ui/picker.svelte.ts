@@ -16,6 +16,8 @@ export interface PickerOptions {
   clearable?: boolean;
   /** a typed value outside min and max: the words that say the range, which may depend on the side it fell */
   range?: (typed: number) => string;
+  /** a value worth a second look: what is odd about it, and the words that keep it all the same */
+  odd?: (v: number) => { ask: string; yes: string } | null;
   /** what else the ruler shows (Ruler.svelte) */
   ruler?: { major?: number; band?: [number, number]; mark?: { at: number; name: string }; show?: (v: number) => string; say?: (v: number) => string; read?: (text: string) => number };
 }

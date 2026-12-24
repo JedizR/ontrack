@@ -1,5 +1,6 @@
 // The iPhone app: one web view over the whole screen, showing the pages `pnpm ios:build` copied in (docs/IOS.md).
 import Capacitor
+import ObjectiveC
 import SwiftUI
 import WebKit
 
@@ -51,6 +52,21 @@ private final class PagesController: CAPBridgeViewController {
         webView?.backgroundColor = UIColor(named: "Canvas")
         webView?.scrollView.backgroundColor = UIColor(named: "Canvas")
         webView?.scrollView.bounces = true
+        webView?.hideFormBar()
+    }
+}
+
+extension WKWebView {
+    /// iOS lays a bar with two arrows and a tick over the keyboard of every page. No app has it: the view that takes the
+    /// typing gets a class of its own that answers with none. A tap beside the field puts the keyboard away (src/ui/keyboard.ts).
+    fileprivate func hideFormBar() {
+        guard let view = scrollView.subviews.first(where: { String(describing: type(of: $0)).hasPrefix("WKContent") }), let was: AnyClass = object_getClass(view) else { return }
+        let bar = #selector(getter: UIResponder.inputAccessoryView)
+        guard let made = objc_allocateClassPair(was, "OntrackTyping", 0), let method = class_getInstanceMethod(was, bar) else { return }
+        let none: @convention(block) (AnyObject) -> UIView? = { _ in nil }
+        class_addMethod(made, bar, imp_implementationWithBlock(none), method_getTypeEncoding(method))
+        objc_registerClassPair(made)
+        object_setClass(view, made)
     }
 }
 

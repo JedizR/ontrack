@@ -5,12 +5,12 @@ export const paywall = {
   /** one line, by where the card was opened */
   heads: {
     onboarding: 'Log every meal with one photo',
-    limit: "Today's free photo reads are used",
+    limit: "Today's free reads are used",
     ask: "This month's free coach answers are used",
     adjust: "This month's free coach answers are used",
     settings: 'Log every meal with one photo',
   },
-  reads: 'Photo reads',
+  reads: 'Reads of a photo or of words',
   coach: 'Coach answers',
   unlimited: 'Unlimited',
   perDay: (n: string) => `${n} a day`,
@@ -33,7 +33,7 @@ export const paywall = {
   openSite: 'Open the website',
   unavailable: 'Checkout is not available right now. Try again later.',
   welcomeHead: 'Welcome to Pro',
-  welcomeLine: 'Photo reads have no daily limit now, and the coach is open.',
+  welcomeLine: 'Reads have no daily limit now, and the coach is open.',
   welcomeGo: 'Start logging',
   failed: 'The checkout did not finish, so nothing changed.',
 };

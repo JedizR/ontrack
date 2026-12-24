@@ -117,15 +117,18 @@
   const seen = $state([false, false, false]);
   $effect.pre(() => { seen[prefs.tab] = true; });
   const panes: HTMLElement[] = $state([]);
+  /** come back to, a place stands as it was left: what came in one by one the first time does not come in again */
+  const asLeft = (i: number) => { for (const a of panes[i]?.getAnimations({ subtree: true }) ?? []) if (a instanceof CSSAnimation && a.effect?.getTiming().iterations === 1) a.finish(); };
   async function go(i: Tab, d?: 1 | -1) {
     if (rest) await arrive();   // a swipe still on its way lands first
     if (i === prefs.tab) return void scrollTo({ top: 0, behavior: 'smooth' });
     if (i && !(await load(i === 1 ? 'train' : 'progress'))) return;
-    const dir = d ?? (i > prefs.tab ? 1 : -1);
+    const dir = d ?? (i > prefs.tab ? 1 : -1), before = !!panes[i];
     prefs.tab = i;
     view.date = view.today; // a past day is a view of Today; everywhere else the plus logs to today
     scrollTo({ top: 0 });
     await tick();
+    if (before) asLeft(i);
     panes[i]?.animate([{ transform: `translateX(${32 * dir}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: dur('--d-settle'), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
   }
   // under a finger the next place comes in beside this one, and the dock's dot goes along; there is nothing past the ends
@@ -146,7 +149,7 @@
     onDrag: (dx: number) => {
       if (rest) void arrive();
       const to = prefs.tab + (dx < 0 ? 1 : -1), there = to === 0 || (to === 1 && !!loaded.train) || (to === 2 && !!loaded.progress);
-      if (there && beside !== to) { beside = to as Tab; seen[to] = true; top = scrollY; }
+      if (there && beside !== to) { const before = !!panes[to]; [beside, top] = [to as Tab, scrollY]; seen[to] = true; if (before) void tick().then(() => asLeft(to)); }
       if (!there) beside = null;
       dragging = true;
       dragX = there ? Math.max(-width, Math.min(width, dx)) : dx * 0.18;

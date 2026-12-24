@@ -34,6 +34,10 @@ const look: Look = async ({ page, shot }) => {
   await page.locator('[data-testid=meals] button', { hasNot: page.locator('img') }).first().click();
   await wait();
   await shot('no photo');
+  await on('meal-rename').click();
+  await wait(300);
+  await shot('its name');
+  await page.keyboard.press('Enter');
   await on('meal-mark').click();
   await wait();
   await shot('its drawing');
@@ -62,11 +66,32 @@ const look: Look = async ({ page, shot }) => {
   await on('add-write').click();
   await wait();
   await shot('type or say');
+  await on('write-field').fill('a coffee thing');
+  await wait(600);
+  await shot('not in the list');
+  await on('write-field').fill('whey');
+  await wait(600);
+  await shot('a supplement');
   await on('write-field').fill('fried rice');
   await wait(600);
   await shot('found');
   await on('result').click();
   await wait();
   await shot('how much');
+  await on('card-back').click();
+  await wait(500);
+  await close();
+  for (const again of [false, true]) {
+    await on('add').click();
+    await wait(500);
+    await on('add-more').click();
+    await on('add-activity').click();
+    await on('activity-sport').click();
+    await wait();
+    if (again) { await shot('a sport'); break; }
+    await on('activity-name').fill('Badminton');
+    await on('activity-add').click();
+    await wait();
+  }
 };
 export default look;

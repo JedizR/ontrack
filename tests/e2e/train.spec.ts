@@ -1,9 +1,9 @@
 // Train (F7, F8), on the mock backend. "Today" is Wednesday 2026-11-11; the seeded program trains Monday, Wednesday,
 // Friday and Saturday, an hour of moderate strength each.
 import { expect, test, type Page } from '@playwright/test';
-import { open, swipeAt } from './helpers';
+import { open, SEED, swipeAt } from './helpers';
 
-const train = async (page: Page) => { await open(page); await page.getByTestId('tab-1').click(); };
+const train = async (page: Page, records?: typeof SEED) => { await open(page, '/', records); await page.getByTestId('tab-1').click(); };
 const day = (page: Page, d: number) => page.getByTestId(`train-day-${d}`);
 const sheet = (page: Page) => page.getByTestId('train-session-sheet');
 const undo = (page: Page, said: string | RegExp) => page.getByTestId('toast').filter({ hasText: said }).getByTestId('toast-action').click();
@@ -31,6 +31,7 @@ test('Done counts the week, a new session and its exercises change the week, del
   await expect(day(page, 3)).toContainText('Treadmill');
   await expect(page.getByTestId('train-done-3')).toHaveCount(0); // nothing to tick before the day comes
   await expect(page.getByTestId('train-grip-3')).toBeVisible();
+  await expect(page.getByTestId('train-done-0')).toHaveCount(0); // nor on Monday, before the account began
 
   // an exercise, picked and tuned inside the same card
   await day(page, 0).click();
@@ -41,6 +42,12 @@ test('Done counts the week, a new session and its exercises change the week, del
   await sheet(page).getByRole('button', { name: 'More Sets' }).click();
   await sheet(page).getByTestId('exercise-done').click();
   await expect(sheet(page).getByTestId('session-exercise')).toContainText('4 sets of 8 to 12 reps');
+  // swapped for another of the same muscle: its sets and reps stay
+  await sheet(page).getByTestId('session-exercise').click();
+  await sheet(page).getByTestId('exercise-swap').click();
+  await expect(page.getByTestId('exercise-picker').getByRole('button', { name: 'Back', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('exercise-option').filter({ hasText: 'Lat pulldown' }).click();
+  await expect(sheet(page).getByTestId('session-exercise')).toHaveText('Lat pulldown 4 sets of 8 to 12 reps');
   await sheet(page).getByTestId('session-save').click();
   await expect(page.getByTestId('train-board')).toContainText('4 x 8 to 12');
 
@@ -57,18 +64,32 @@ test('Done counts the week, a new session and its exercises change the week, del
   await expect(day(page, 0)).toHaveAttribute('data-state', 'planned');
 });
 
-test('another program shows its week before it is used, changes the target at once, and keeps what today has done', async ({ page }) => {
+test('another program shows its week before it is used; a day already trained keeps its own, and the change starts tomorrow', async ({ page }) => {
   await train(page);
+  const pick = async (id: string) => { await page.getByTestId('train-edit').click(); await page.getByTestId('train-change').click(); await page.getByTestId(id).click(); };
+  const target = async (kcal: string) => { await page.getByTestId('tab-0').click(); await expect(page.getByTestId('hero')).toContainText(`of ${kcal} kcal`); await page.getByTestId('tab-1').click(); };
   await page.getByTestId('train-session-done').click();
-  await page.getByTestId('train-edit').click();
-  await page.getByTestId('train-change').click();
-  await page.getByTestId('template-full-body-cardio-3').click();
+  await target('2,460');
+  await pick('template-full-body-cardio-3');
   await expect(page.getByTestId('template-cardio')).toHaveText('150 cardio minutes a week. 150 to 300 is the range');
   await expect(page.getByTestId('template-week').getByRole('listitem')).toHaveCount(7);
   await expect(page.getByTestId('template-week')).toContainText('Was Strength, 60 min');
   await page.getByTestId('template-confirm').click();
-  await expect(page.getByTestId('train-week-done')).toHaveText('1 session done'); // the old program's, ticked before the change
-  await page.getByTestId('train-session-done').last().click(); // which is the day's own now, and can go
+  await expect(page.getByTestId('toast')).toContainText('Program saved. It starts tomorrow');
+  await expect(day(page, 2)).toHaveAccessibleName('Wednesday, today, Strength, Done');
+  await expect(page.getByTestId('train-later')).toHaveText(['From next Wednesday: Full body B, 75 min', 'From next Wednesday: Cycling, 25 min']);
+  await expect(day(page, 4)).toContainText('Full body C, Cycling');
+  await target('2,460');
+
+  // not done after all: the next change counts from today
+  await page.getByTestId('train-session-done').click();
+  await expect(day(page, 2)).toHaveAttribute('data-state', 'planned');
+  await pick('template-before'); // back to the one before
+  await page.getByTestId('template-confirm').click();
+  await expect(page.getByTestId('train-week-done')).toHaveText('4 sessions a week');
+  await expect(page.getByTestId('train-later')).toHaveCount(0);
+  await pick('template-before'); // and the other way
+  await page.getByTestId('template-confirm').click();
   await expect(page.getByTestId('train-week-done')).toHaveText('6 sessions a week');
   await page.getByTestId('train-edit').click();
   await expect(page.getByTestId('train-sessions')).toHaveText('6 sessions');
@@ -88,15 +109,24 @@ test('another program shows its week before it is used, changes the target at on
 });
 
 test('a day moves to another with a tap, or held and carried there, and Undo brings it back', async ({ page }) => {
-  await train(page);
+  await train(page, [{ ...SEED[1], updatedAt: 2, data: { ...SEED[1].data, effectiveFrom: '2026-11-01' } as never }]);
   const states = () => Promise.all([0, 1, 2, 3, 4, 5, 6].map((d) => day(page, d).getAttribute('data-state')));
   const before = ['planned', 'rest', 'planned', 'rest', 'planned', 'planned', 'rest'];
   await expect.poll(states).toEqual(before);
   await page.getByTestId('train-move').click();
   await page.getByTestId('train-move-to').getByRole('radio', { name: 'Thursday' }).click();
   await expect.poll(states).toEqual(['planned', 'rest', 'rest', 'planned', 'planned', 'planned', 'rest']);
-  await undo(page, 'Strength moved to Thursday');
+  await undo(page, 'Strength moves to Thursday, every week');
   await expect.poll(states).toEqual(before);
+
+  // to a day already gone: this week rests on it as it did, and it opens to say from when
+  await page.getByTestId('train-move').click();
+  await page.getByTestId('train-move-to').getByRole('radio', { name: 'Tuesday' }).click();
+  await expect.poll(states).toEqual(['planned', 'rest', 'rest', 'rest', 'planned', 'planned', 'rest']);
+  await expect(page.getByTestId('train-later')).toHaveText('From next Tuesday: Strength, 60 min');
+  await undo(page, 'Strength moves to Tuesday, every week');
+  await expect.poll(states).toEqual(before);
+  await day(page, 2).click();
 
   // Friday, by its handle, to Thursday
   await day(page, 2).click(); // closed, so every row is one line
@@ -107,9 +137,20 @@ test('a day moves to another with a tap, or held and carried there, and Undo bri
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x, y - 52, { steps: 6 });
+  await page.waitForTimeout(300);
+  // the card under it goes out where it is put down, not back where it came from
+  const cards = page.evaluate(async () => {
+    const shown = (d: number) => Number(getComputedStyle(document.querySelector(`.what:has([data-testid="train-day-${d}"]) > .paper`)!).opacity), seen = { from: 0, to: 0 };
+    await new Promise((ok) => addEventListener('pointerup', ok, { once: true }));
+    for (let i = 0; i < 6; i++) { await new Promise(requestAnimationFrame); seen.from = Math.max(seen.from, shown(4)); seen.to = Math.max(seen.to, shown(3)); }
+    return seen;
+  });
   await page.mouse.up();
+  const { from, to } = await cards;
+  expect(from).toBe(0);
+  expect(to).toBeGreaterThan(0.5);
   await expect.poll(states).toEqual(['planned', 'rest', 'planned', 'planned', 'rest', 'planned', 'rest']);
-  await undo(page, 'Strength moved to Thursday');
+  await undo(page, 'Strength moves to Thursday, every week');
   await expect.poll(states).toEqual(before);
 
   // a finger that rested on the hills first has them: moving on, it neither scrolls the page nor turns it
@@ -140,9 +181,11 @@ test('a day moves to another with a tap, or held and carried there, and Undo bri
 });
 
 test('with no program the week is still useful: an activity counts, and two days are one tap away', async ({ page }) => {
-  await open(page);
-  await page.evaluate(() => (window as unknown as { ontrack: { actions: { changeProgram(p: object): void } } }).ontrack.actions.changeProgram({ name: '', sessions: [] }));
-  await page.getByTestId('tab-1').click();
+  await train(page);
+  await page.getByTestId('train-edit').click();
+  await page.getByTestId('train-change').click();
+  await page.getByTestId('template-none').click();
+  await page.getByTestId('template-confirm').click();
   await expect(page.getByTestId('train-week-done')).toHaveText('Your week is open');
   await expect(page.getByTestId('train-pick')).toBeVisible();
   await page.getByTestId('train-activity').click();

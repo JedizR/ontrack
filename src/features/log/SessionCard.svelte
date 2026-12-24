@@ -16,8 +16,9 @@
   import * as t from '$words';
 
   const extra = $derived(cards.session ? db.get('slog', ids.slog(cards.session.date, cards.session.key))?.extra : undefined);
-  const s = $derived(extra ?? (cards.session ? db.get('program', 'program')?.sessions.find((x) => x.key === cards.session!.key) : undefined));
   const plan = $derived(cards.session ? planFor(db.live('plan'), cards.session.date) : undefined);
+  // the day's own plan first: the program may have changed since
+  const s = $derived(extra ?? (cards.session ? [...(plan?.sessions ?? []), ...(db.get('program', 'program')?.sessions ?? [])].find((x) => x.key === cards.session!.key) : undefined));
   function mark(status: 'done' | 'skipped') {
     const s = cards.session;
     haptic(status === 'done' ? 'done' : 'tap');

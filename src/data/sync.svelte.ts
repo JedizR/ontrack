@@ -11,9 +11,9 @@ const DEBOUNCE_MS = 1500;
 const EVERY_MS = 5 * 60_000;
 const BACKOFF_MS = 2000;
 const BACKOFF_MAX_MS = 5 * 60_000;
-/** a deleted meal's thumbnail waits this long after the delete, well past the 5 s undo toast (which pauses while
- * touched), before it leaves storage */
-const DROP_AFTER_MS = 30_000;
+/** a deleted meal's thumbnail waits this long after the delete, well past the last Undo of a long run of deletes
+ * (each keeps the offer up 5 s more), before it leaves storage */
+const DROP_AFTER_MS = 5 * 60_000;
 const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 const refused = (e: unknown) => e instanceof BackendError && e.kind === 'bad_request';
 

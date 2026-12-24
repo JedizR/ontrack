@@ -49,8 +49,10 @@ export const train = {
   editSession: 'Edit',
   move: 'Move',
   moveTo: (name: string) => `Move ${name} to`,
-  moved: (name: string, day: string) => `${name} moved to ${day}`,
-  swapped: (a: string, b: string) => `${a} and ${b} swapped`,
+  moved: (name: string, day: string) => `${name} moves to ${day}, every week`,
+  swapped: (a: string, b: string) => `${a} and ${b} swap places, every week`,
+  /** what the program has on a day of this week that kept its own */
+  fromNext: (day: string, what?: string) => `From next ${day}${what ? `: ${what}` : ''}`,
   addOn: (day: string) => `Add to ${day}`,
   hold: 'Hold a day to carry it to another',
 
@@ -91,7 +93,7 @@ export const train = {
     longSession: (min: string) => `Your longest session is ${min} minutes, so count only the time spent training.`,
   },
   cardio: 'Cardio',
-  cardioLine: (min: string, from: string, to: string) => `${min} of ${from} to ${to} minutes a week`,
+  cardioLine: (min: string, from: string, to: string) => `${min} of ${from} to ${to} minutes a week. Hard minutes count twice`,
   hybrid: 'Lifting and cardio',
   hybridPoints: {
     liftFirst: (days: string) => `On ${days}, lift before your cardio, as strength gains more in that order.`,
@@ -116,6 +118,7 @@ export const train = {
   minWeek: (n: string) => `${n} min a week`,
   adds: (kcal: string) => `Adds ${kcal} kcal a day on average`,
   saved: 'Program saved',
+  savedLater: 'Program saved. It starts tomorrow',
   deleted: 'Session deleted',
   back: 'Back',
 
@@ -133,7 +136,13 @@ export const train = {
   cardioOf: (min: string, from: string, to: string) => `${min} cardio minutes a week. ${from} to ${to} is the range`,
   was: (what: string) => `Was ${what === 'Rest' ? 'rest' : what}`,
   use: 'Use this program',
-  useBody: 'It replaces your current program, from today.',
+  useBody: (later: boolean) => (later ? 'It replaces your current program from tomorrow. Today is done.' : 'It replaces your current program, from today.'),
+  /** the one it took the place of, and none at all */
+  before: 'Your program before',
+  none: 'No plan',
+  noneLine: 'You can still add activities',
+  noneBody: 'Every day gets the target of a rest day. Add a walk or a session when you do one, and the target follows.',
+  noneUse: 'Train without a plan',
 
   // the session card
   newSession: 'New session',
@@ -148,6 +157,8 @@ export const train = {
   repsTo: 'Reps to',
   addExercise: 'Add exercise',
   remove: 'Remove',
+  swap: 'Swap',
+  swapFor: (name: string) => `Swap ${name}`,
   machine: 'Machine',
   machines: { treadmill: 'Treadmill', bike: 'Bike', elliptical: 'Elliptical', rower: 'Rower', stairs: 'Stairs', outdoor: 'Outdoors' },
   speed: 'Speed',
@@ -190,7 +201,6 @@ export const aiProgram = {
   ask: 'Make my week',
   use: 'Use this program',
   again: 'Ask something else',
-  used: 'Program changed. Targets follow from today.',
 };
 
 // Ask the coach to change the program (askProgram in src/data/coach.ts): why there is no answer

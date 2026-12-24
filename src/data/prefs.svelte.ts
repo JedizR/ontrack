@@ -3,6 +3,7 @@
 import { setDayEnd, type DayEnd } from '$core/dates';
 import { thaiByLanguage } from '$core/tables/foods';
 import type { Draft } from '$core/draft';
+import type { Program } from '$core/records';
 export type Theme = 'system' | 'light' | 'dark';
 /** system follows the device text size, mapped onto one of the three levels */
 export type FontSize = 'system' | 'm' | 'l' | 'xl';
@@ -14,10 +15,10 @@ export const PREFS_KEY = 'ot-ui';
 /** F23: which reminder cards Today shows. `lunch`: the iPhone app's one
  *  notification, set by `lunch()` in native.ts */
 export type Remind = { checkin: boolean; easy: boolean; lunch: boolean };
-interface Saved { theme: Theme; fontSize: FontSize; tab: Tab; lastUser: string | null; lastEmail: string | null; draft: Draft | null; paywallDue: boolean; suggestOff: boolean; badges: ('photo' | number)[] | null; locationOk: boolean; remind: Remind; thai: boolean | null; liftAsked: boolean; guideHidden: boolean; dayEnds: DayEnd; away: Record<string, string>; threw: boolean }
+interface Saved { theme: Theme; fontSize: FontSize; tab: Tab; lastUser: string | null; lastEmail: string | null; draft: Draft | null; paywallDue: boolean; suggestOff: boolean; badges: ('photo' | number)[] | null; locationOk: boolean; remind: Remind; thai: boolean | null; liftAsked: boolean; guideHidden: boolean; dayEnds: DayEnd; away: Record<string, string>; threw: boolean; lastProgram: Program | null }
 const DEFAULTS: Saved = {
   theme: 'system', fontSize: 'system', tab: 0, lastUser: null, lastEmail: null, draft: null, paywallDue: false, suggestOff: false, badges: null, locationOk: false,
-  remind: { checkin: true, easy: true, lunch: false }, thai: null, liftAsked: false, guideHidden: false, dayEnds: 0, away: {}, threw: false,
+  remind: { checkin: true, easy: true, lunch: false }, thai: null, liftAsked: false, guideHidden: false, dayEnds: 0, away: {}, threw: false, lastProgram: null,
 };
 const load = (): Saved => {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') }; }
@@ -75,10 +76,13 @@ class Prefs {
   /** Train asked the lifting experience in context, once per phone and account */
   get liftAsked() { return this.#s.liftAsked; }
   set liftAsked(v: boolean) { this.#s.liftAsked = v; this.#save(); }
+  /** the program the one on Train took the place of, to go back to */
+  get lastProgram() { return this.#s.lastProgram; }
+  set lastProgram(v: Program | null) { this.#s.lastProgram = v; this.#save(); }
   /** The account's own answers leave with it: the next one on this phone starts clean. The look, the text size and the reminders stay. */
   forget() {
-    const { lastUser, lastEmail, paywallDue, suggestOff, liftAsked, guideHidden, badges, locationOk, away } = DEFAULTS;
-    Object.assign(this.#s, { lastUser, lastEmail, paywallDue, suggestOff, liftAsked, guideHidden, badges, locationOk, away });
+    const { lastUser, lastEmail, paywallDue, suggestOff, liftAsked, guideHidden, badges, locationOk, away, lastProgram } = DEFAULTS;
+    Object.assign(this.#s, { lastUser, lastEmail, paywallDue, suggestOff, liftAsked, guideHidden, badges, locationOk, away, lastProgram });
     this.#save();
     try { localStorage.removeItem('ot-snap'); } catch { /* private mode */ } // their Today, painted at the next start (src/ui/snap.ts)
   }

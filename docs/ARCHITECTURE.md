@@ -104,7 +104,7 @@ Settings that are not records live in `localStorage` ([`prefs.svelte.ts`](../src
 5. **Order** is push, then pull.
 6. **When:** 1.5 s after a change, at start, on return to the app or the network, every 5 minutes while visible. Failures back off from 2 s to 5 minutes.
 7. **Auth failure** stops sync and keeps the data. The app asks the user to sign in.
-8. **Deletes** are tombstones. A dropped thumbnail waits 30 s (past Undo) before it leaves storage.
+8. **Deletes** are tombstones. A dropped thumbnail waits 5 minutes (past the last Undo of a long run) before it leaves storage.
 9. **Sign out** pushes first, warns if it cannot, then deletes the local database.
 
 `updatedAt` always moves forward, past every stamp the store holds, even if the clock steps back.

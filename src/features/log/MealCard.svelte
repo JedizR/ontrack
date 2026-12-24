@@ -24,7 +24,7 @@
   import { dot } from '$ui/dot';
   import { collapse, haptic } from '$ui/haptics';
   import { toss } from '$ui/toss';
-  import { toast, undoToast } from '$ui/toast.svelte';
+  import { dismiss, toast, undoToast } from '$ui/toast.svelte';
   import { view } from '$ui/view.svelte';
   import { db } from '$data/store.svelte';
   import { prefs } from '$data/prefs.svelte';
@@ -36,13 +36,13 @@
   import { atTime, stampOn, timeOf } from '$core/dates';
   import { num } from '$core/format';
   import * as t from '$words';
-  import type { Meal } from '$core/records';
+  import type { Meal, MealItem } from '$core/records';
   import FoodStep from './FoodStep.svelte';
   import Mic from './Mic.svelte';
   import ShareToMap from './ShareToMap.svelte';
   import Thumb from './Thumb.svelte';
   import When from './When.svelte';
-  import { PARTS, lineOf, scaled, type Line } from './items';
+  import { PARTS, lineOf, partOf, scaled, type Line } from './items';
 
   let id = $state<string | null>(null);          // on the day already; none for a plate not logged yet
   let meal = $state.raw<Meal | null>(null);      // as it was when the card opened
@@ -50,6 +50,7 @@
   let title = $state(''), date = $state(''), time = $state(''), mark = $state<string>();
   let part = $state<string>('all');              // how much of it was eaten
   let lines = $state<Line[]>([]);
+  let said = ''; // the last offer to bring a food back
   let step = $state<'meal' | 'food' | 'wrong' | 'map' | 'mark'>('meal'), opened = $state(0);
   let note = $state(''), heard = $state(''), fixing = $state(false), problem = $state('');
   let lost = $state(false);                      // it had a photo, and there is none anywhere
@@ -61,7 +62,7 @@
     ({ title, mark } = { mark: undefined, ...m });
     date = m.date;
     time = timeOf(m.at);
-    part = PARTS.reduce((best, p) => (Math.abs(p[1] - (m.part ?? 1)) < Math.abs(best[1] - (m.part ?? 1)) ? p : best))[0];
+    part = 'all';
     const alts = (id && reads.extra.get(id)?.alts) || {};
     lines = m.items.map((i, n) => ({ ...lineOf(i), ...(alts[n] ? { alts: alts[n] } : {}) }));
     note = (id && reads.extra.get(id)?.note) || '';
@@ -90,13 +91,16 @@
     });
   });
 
-  const whole = $derived(PART[part] / (meal?.part ?? 1));
+  const whole = $derived(PART[part]);
   const items = $derived(lines.map((l) => scaled(l, whole)));
   const sum = $derived(totals(items)), kcal = $derived(Math.round(sum.kcal));
+  /** a food without how sure the reader was: once a person changed the foods, its word on them no longer counts */
+  const bare = ({ confidence: _c, ...i }: MealItem): MealItem => i;
+  const touched = $derived(!!meal && JSON.stringify(lines.map((l) => bare(scaled(l)))) !== JSON.stringify(meal.items.map(bare)));
   const edited = $derived.by((): Meal | null => {
     if (!meal) return null;
-    const { part: _p, mark: _m, ...m } = meal, moved = date !== meal.date || time !== timeOf(meal.at);
-    return { ...m, title: title.trim(), date, at: moved ? atTime(date, time) : meal.at, items, ...(part === 'all' ? {} : { part: PART[part] }), ...(mark ? { mark } : {}) };
+    const { mark: _m, ...m } = meal, moved = date !== meal.date || time !== timeOf(meal.at);
+    return { ...m, title: title.trim(), date, at: moved ? atTime(date, time) : meal.at, items: touched ? items.map(bare) : items, ...partOf(meal, whole), ...(mark ? { mark } : {}) };
   });
   const told = (m: Meal) => JSON.stringify([m.title, m.at, m.date, m.part ?? 1, m.mark, m.items]);
   const changed = $derived(!!edited && !!meal && items.length > 0 && told(edited) !== told(meal));
@@ -119,9 +123,10 @@
   function close() {
     const undo = save();
     if (undo) undoToast(date !== meal!.date ? t.meal.movedTo(dayName(date)) : t.toast.changesSaved, undo);
+    else dismiss(said); // nothing left to bring a food back to
     cards.meal = cards.plate = id = null;
   }
-  let plate = $state<HTMLElement>();
+  let plate = $state<HTMLElement>(), field = $state<HTMLTextAreaElement>();
   function log() {
     if (!edited || !items.length) return;
     if (prefs.tab !== 0) prefs.tab = 0;
@@ -185,12 +190,12 @@
   function food(at: number) { haptic('tick'); opened = at; go('food'); }
   function checked() { const l = lines[opened]; if (l?.base.confidence === 'low') l.base = { ...l.base, confidence: 'high' }; go('meal'); }
   function drop(at: number) {
-    const [l] = lines.splice(at, 1), of = id;
+    const list = lines, [l] = list.splice(at, 1);
     if (step === 'food') go('meal');
-    undoToast(t.meal.removed(l.base.name), () => { if (id === of) lines.splice(at, 0, l); });
+    said = undoToast(t.meal.removed(l.base.name), Object.assign(() => { if (lines === list) list.splice(at, 0, l); }, { of: 'food' })); // each opening has a list of its own
   }
-  /** another food, at the amount it is eaten now */
-  const pick = (at: number | null) => (cards.write = { pick: (i) => { const l = { ...lineOf(i), factor: 1 / whole }; if (at === null) lines.push(l); else { lines[at] = l; go('meal'); } } });
+  /** another food, at the amount of the one it stands in for */
+  const pick = (at: number | null) => (cards.write = { grams: at === null ? undefined : items[at]?.grams, pick: (i) => { const l = { ...lineOf(i), factor: 1 / whole }; if (at === null) lines.push(l); else { lines[at] = l; go('meal'); } } });
 
   const HEAD = $derived({ meal: name, food: items[opened]?.name ?? name, wrong: t.meal.wrong, map: t.social.onMap, mark: t.meal.mark });
 </script>
@@ -200,7 +205,7 @@
   {:else if step === 'wrong'}<Button variant="primary" size="lg" full type="submit" form="meal-fix" disabled={!note.trim() || fixing} data-testid="meal-fix-send"><span class={fixing ? 'animate-breathe' : ''}>{fixing ? t.review.fixing : t.review.fixSend}</span></Button>
   {:else if step !== 'meal'}<Button variant="primary" size="lg" full onclick={() => go('meal')} data-testid="step-done">{t.meal.done}</Button>
   {:else if !id}<Button variant="primary" size="lg" full disabled={!items.length} onclick={log} data-testid="plate-add">{t.search.add(num(kcal))}</Button>
-  {:else}<Button variant="primary" size="lg" full disabled={!items.length} onclick={() => { if (changed) haptic('done'); close(); }} data-testid="meal-save">{!changed ? t.meal.done : kcal === Math.round(totals(meal!.items).kcal) ? t.meal.save : t.meal.saveKcal(num(kcal))}</Button>{/if}
+  {:else}<Button variant="primary" size="lg" full disabled={!items.length} onclick={() => { if (changed) haptic('done'); close(); }} data-testid="meal-save">{t.meal.done}</Button>{/if}
 {/snippet}
 
 <Floating
@@ -238,18 +243,19 @@
       <div class="flex items-start gap-3">
         <div class="min-w-0 flex-1">
           <!-- the name is as tall as its words: the field lies on them -->
-          <label class="relative block">
-            <span class="text-heading invisible block pr-7 break-words whitespace-pre-wrap" aria-hidden="true">{title || items[0]?.name || ' '}</span>
-            <textarea rows="1" maxlength="120" enterkeyhint="done" aria-label={t.meal.name} placeholder={items[0]?.name ?? ''} class="peer text-heading placeholder:text-ink absolute inset-0 size-full resize-none overflow-hidden bg-transparent pr-7 break-words outline-none" value={title}
+          <div class="has-[textarea:focus]:bg-surface-2 has-[textarea:focus]:ring-ink relative -mx-2.5 -my-2.5 rounded-md has-[textarea:focus]:ring-2">
+            <span class="text-heading invisible block py-2.5 pr-9 pl-2.5 break-words whitespace-pre-wrap" aria-hidden="true">{title || items[0]?.name || ' '}</span>
+            <textarea rows="1" maxlength="120" enterkeyhint="done" aria-label={t.meal.name} placeholder={items[0]?.name ?? ''} class="peer text-heading placeholder:text-ink absolute inset-0 size-full resize-none overflow-hidden bg-transparent py-2.5 pr-9 pl-2.5 break-words outline-none" bind:this={field} value={title}
               oninput={(e) => (title = e.currentTarget.value.replace(/\n/g, ' '))} onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} data-testid="meal-title"></textarea>
-            <Pencil class="text-ink-3 pointer-events-none absolute top-1.5 right-0 transition-opacity duration-[var(--d-fade)] peer-focus:opacity-0" size={16} strokeWidth={2} aria-hidden="true" />
-          </label>
+            <!-- a tap in the name puts the caret there; the pencil takes the whole name, to write another over it -->
+            <button type="button" class="text-ink-3 absolute top-0.5 right-0 grid size-11 place-items-center transition-opacity duration-[var(--d-fade)] peer-focus:pointer-events-none peer-focus:opacity-0" aria-label={t.meal.rename} onclick={() => { field?.focus(); field?.select(); }} data-testid="meal-rename"><Pencil size={16} strokeWidth={2} /></button>
+          </div>
           <p class="text-display num mt-1.5" data-testid="meal-total"><Count value={kcal} from={before} /> <span class="text-subhead text-ink-3 font-normal">{t.after.kcal}</span></p>
         </div>
         {#if !pic}<button type="button" class="press size-16 flex-none rounded-full" aria-label={t.meal.mark} onclick={() => go('mark')} bind:this={plate} data-testid="meal-mark"><Plate><FoodMark {items} {title} {mark} size={28} /></Plate></button>{/if}
       </div>
       <p class="text-callout text-ink-2 mt-1"><Facts facts={[t.after.proteinN(num(sum.protein, 0)), t.after.carbsN(num(sum.carbs, 0)), t.after.fatN(num(sum.fat, 0))]} /></p>
-      {#if meal.ai}<p class="text-callout text-ink-2 mt-2" data-testid="meal-read">{meal.thumb ? t.meal.read.photo : t.meal.read.text} {sure}</p>{/if}
+      {#if meal.ai && !touched && meal.items.some((i) => i.confidence)}<p class="text-callout text-ink-2 mt-2" data-testid="meal-read">{meal.thumb ? t.meal.read.photo : t.meal.read.text} {sure}</p>{/if}
 
       <div class="-mx-2 mt-2"><Segmented bind:value={part} label={t.meal.howMuch} options={PARTS.map(([value]) => ({ value: value as string, label: t.meal.parts[value] }))} /></div>
 

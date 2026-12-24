@@ -157,7 +157,8 @@
       {/if}
     </div>
 
-    <div class="flex min-h-max flex-1 flex-col justify-center gap-8 pt-4 short:gap-3 short:pt-3">
+    <!-- they come once the window is mostly open: in a small one the shutter would be cut -->
+    <div class="flex min-h-max flex-1 flex-col justify-center gap-8 pt-4 short:gap-3 short:pt-3" in:fade|global={{ delay: 140, duration: dur('--d-settle') }}>
       <div class="grid grid-cols-[48px_1fr_48px] items-center px-[34px]">
         <div class="relative">{@render helper('again', t.add.again0, History, 'again-open')}<span class="text-caption text-ink-2 pointer-events-none absolute top-full left-1/2 mt-1 -translate-x-1/2 short:hidden" aria-hidden="true">{t.add.again0}</span></div>
         <button type="button" class="shutter relative grid size-20 place-items-center justify-self-center rounded-full disabled:opacity-40" aria-label={t.scan.shutter} disabled={!lens.live} onclick={shoot} data-testid="scanner-shutter">

@@ -1,7 +1,7 @@
 // The day: the target follows training, any day in the strip opens the same way, and one suggestion speaks at a time.
 // The seeded plan starts on TODAY, a Wednesday with a strength session: 2,460 kcal with it, 2,220 without.
 import { expect, test, type Page } from '@playwright/test';
-import { MEALS, TODAY, open, pickerSave, seedAccount } from './helpers';
+import { MEALS, TODAY, dealPile, open, pickerSave, rulerType, seedAccount, withPrefs } from './helpers';
 
 const hero = (page: Page) => page.getByTestId('hero');
 const title = (page: Page) => page.getByRole('heading', { level: 1 });
@@ -54,13 +54,13 @@ test('the first day asks for one photo; the guide follows the first meal and fin
 
 test('the guide counts what is done and leaves the day after', async ({ page }) => {
   await at(page, '2026-11-12T10:00:00', { records: [MEALS[0], { collection: 'slog', id: `slog:${TODAY}:s1`, updatedAt: 1, data: { date: TODAY, sessionKey: 's1', status: 'done' } }] });
-  await page.getByTestId('pile').click();
+  await dealPile(page);
   await expect(page.getByTestId('say-guide')).toContainText('2 of 3 done');
   await page.keyboard.press('Escape');
   await page.getByTestId('weigh-open').click();
   await pickerSave(page, '60.4');
   await expect(page.getByTestId('weigh')).toContainText('60.4 kg');
-  await page.getByTestId('pile').click();
+  await dealPile(page);
   await expect(page.getByTestId('say-guide')).toContainText('first check-in');
   await page.keyboard.press('Escape');
   await page.clock.setFixedTime(new Date('2026-11-13T10:00:00+07:00'));
@@ -69,9 +69,18 @@ test('the guide counts what is done and leaves the day after', async ({ page }) 
   await expect(page.getByTestId('pile')).toHaveCount(0);
 });
 
+test('opened on another place, the cards behind the dock can be taken all the same', async ({ page }) => {
+  await withPrefs(page, { tab: 1 });
+  await at(page, '2026-11-17T12:00:00', { records: MEALS });
+  await expect(title(page)).toHaveText('Train');
+  await page.getByTestId('tab-0').click();
+  await dealPile(page);
+  await expect(page.getByTestId('say-back')).toBeVisible();
+});
+
 test('after quiet days it says welcome back, and nothing was lost', async ({ page }) => {
   await at(page, '2026-11-17T12:00:00', { records: MEALS });
-  await page.getByTestId('pile').click();
+  await dealPile(page);
   await expect(page.getByTestId('say-back')).toContainText('Your 2 days are all still here');
   await page.getByTestId('back-add').click();
   await expect(page.getByTestId('add-card')).toBeVisible();
@@ -126,4 +135,58 @@ test('every dose taken is on the day, and each can be taken off', async ({ page 
   await page.getByTestId('tub').first().click();
   await expect(page.getByTestId('tub')).toHaveCount(1);
   await expect(page.getByTestId('tub')).toHaveAttribute('aria-pressed', 'true');   // the other dose is still there
+});
+
+test('a weigh-in follows what is typed, asks once about a number far from the last, and can be taken back', async ({ page }) => {
+  await open(page, '/', [...MEALS, { collection: 'weight', id: 'weight:2026-11-10', updatedAt: 1, data: { date: '2026-11-10', kg: 60 } }]);
+  await page.getByTestId('weigh-open').click();
+  const save = page.getByTestId('picker-save');
+  await page.getByTestId('picker-ruler').getByRole('textbox').fill('59.6');
+  await expect(save).toHaveText('Save 59.6 kg');
+  await rulerType(page, 'picker-ruler', '69.6');
+  await save.click();
+  await expect(page.getByTestId('picker-hint')).toHaveText('9.6 kg more than yesterday. Is that right?');
+  await save.evaluate((el: HTMLElement) => el.click()); // the second tap of a double one does not answer it
+  await expect(page.getByTestId('picker')).toBeVisible();
+  await expect(save).toHaveText('Yes, save 69.6 kg');
+  await rulerType(page, 'picker-ruler', '59.6'); // it was a slip: the question goes
+  await expect(save).toHaveText('Save 59.6 kg');
+  await save.click();
+  await expect(page.getByTestId('weigh')).toContainText('59.6 kg');
+  await page.getByTestId('toast-action').click(); // Undo: this morning's own is back
+  await expect(page.getByTestId('weigh')).toHaveText(/^\s*60 kg/);
+});
+
+test('swiping the days to another week opens the same weekday there, and coming back to Today is today', async ({ page }) => {
+  await open(page, '/', MEALS);
+  // moved by the page itself it changes nothing: only a finger or a wheel turns the week
+  await page.getByTestId('week-slide').evaluate((el) => el.scrollBy({ left: -el.clientWidth }));
+  await page.waitForTimeout(400);
+  await expect(title(page)).toHaveText('Today');
+  await page.getByTestId('week-slide').evaluate((el) => { el.dispatchEvent(new Event('touchstart')); el.scrollBy({ left: 1 }); el.scrollBy({ left: -1 }); });
+  await expect(title(page)).toHaveText('Wed, Nov 4');
+  await page.getByTestId('tab-1').click();
+  await expect(title(page)).toHaveText('Train');
+  await page.getByTestId('tab-0').click();
+  await expect(title(page)).toHaveText('Today');
+  await page.waitForTimeout(500); // the strip has come to rest on this week
+  await expect(title(page)).toHaveText('Today');
+});
+
+test('what is usual at this hour stays one tap away after the first meal, and a place come back to does not come in again', async ({ page }) => {
+  const at = '05:00:00.000Z', meal = (id: string, date: string, title: string, kcal: number) => ({ collection: 'meal' as const, id, updatedAt: 1, data: { date, at: `${date}T${at}`, title, method: 'search', items: [{ name: title, kcal, protein: 30, carbs: 50, fat: 10, source: 'db' }] } });
+  await page.clock.setFixedTime(new Date(`${TODAY}T12:10:00+07:00`));
+  await seedAccount(page, { records: [meal('a', '2026-11-09', 'Khao man gai', 600), meal('b', '2026-11-10', 'Pad thai', 650), meal('c', '2026-11-08', 'Pad thai', 500)] });
+  await page.goto('/');
+  const usual = page.getByTestId('usual').getByRole('button');
+  await expect(usual).toHaveCount(2); // two plates of the same name are one
+  await usual.filter({ hasText: 'Pad thai' }).click();
+  await expect(page.getByTestId('meal')).toHaveCount(1);
+  await expect(usual).toHaveText(['Khao man gai']);
+  await page.getByTestId('tab-1').click();
+  await expect(title(page)).toHaveText('Train');
+  await page.waitForTimeout(400);
+  await page.getByTestId('tab-0').click();
+  await expect(title(page)).toHaveText('Today');
+  expect(await page.getByTestId('tab-today').evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a instanceof CSSAnimation && a.playState === 'running').length)).toBe(0);
 });

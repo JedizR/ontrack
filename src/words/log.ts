@@ -40,16 +40,16 @@ export const review = {
   fixSend: 'Read it again',
   fixing: 'Reading it again',
   fixed: 'Read again',
-  fixLimit: "You have used today's AI logs. Tap a food to change it by hand.",
+  fixLimit: "You have used today's reads. Tap a food to change it by hand.",
   waiting: 'Waiting for a connection. It is read as soon as you are back.',
   typeIt: 'Type it',
   retry: 'Try again',
   notFood: 'We could not find food in that photo.',
   notFoodText: 'We could not find food in that description. Name the foods, like rice with chicken curry.',
-  limit: (n: string) => `You have used today's ${n} AI logs. Search and quick add still work.`,
-  /** the free plan's limit, and how many are left after one */
-  limitFree: (n: string) => `You have used today's ${n} free AI logs. Log this one by hand, or get Pro for no daily limit.`,
-  freeLeft: (n: string) => (n === '0' ? 'No free AI logs left today' : n === '1' ? '1 free AI log left today' : `${n} free AI logs left today`),
+  limit: (n: string) => `You have used today's ${n} reads. Search and quick add still work.`,
+  /** the free plan's limit, and how many are left after one: "reads", as the plans card offers them */
+  limitFree: (n: string) => `You have used today's ${n} free reads. Log this one by hand, or get Pro for no daily limit.`,
+  freeLeft: (n: string) => (n === '0' ? 'No free reads left today' : n === '1' ? '1 free read left today' : `${n} free reads left today`),
   getPro: 'Get Pro',
   /** the AI's other guesses for an item, one tap each */
   couldBe: (name: string) => `Not ${name}? It could be`,
@@ -95,6 +95,7 @@ const within = (day: string) => (/^(Today|Yesterday)$/.test(day) ? day.toLowerCa
 export const meal = {
   title: 'Meal',
   name: 'Name',
+  rename: 'Rename the meal',
   time: 'Time',
   /** when it was eaten: the day and the time, on one line */
   eaten: 'Eaten',
@@ -116,7 +117,6 @@ export const meal = {
   removed: (name: string) => `${name} removed`,
   done: 'Done',
   save: 'Save changes',
-  saveKcal: (kcal: string) => `Save ${kcal} kcal`,
   /** kept to log again in one tap, and let go */
   keep: 'Keep',
   kept: 'Kept',
@@ -185,7 +185,7 @@ export const scan = {
   failed: 'Open Food Facts did not answer. Try again, or type the numbers from the label.',
   reading: 'Reading the label',
   notLabel: 'We could not read a nutrition label in that photo. Take it straight on and close enough to read.',
-  limit: (n: string) => `You have used today's ${n} photo analyses. You can still type the numbers.`,
+  limit: (n: string) => `You have used today's ${n} reads. You can still type the numbers.`,
   readOffline: 'Reading a label needs a connection. You can still type the numbers.',
   readFailed: 'Could not read the label. Try again or type the numbers.',
   checkTitle: 'Check the label',
@@ -227,6 +227,19 @@ export const history = {
   logged: (n: string) => (n === '1' ? '1 day logged' : `${n} days logged`),
 };
 
+/** Several of one kind taken away while the first can still be undone: Undo brings back all of them. */
+export const several: Record<string, (n: string) => string> = {
+  meal: (n) => `${n} meals deleted`,
+  food: (n) => `${n} foods removed`,
+  saved: (n) => `${n} no longer kept`,
+  supplement: (n) => `${n} supplements removed`,
+  slog: (n) => `${n} taken off the day`,
+  dose: (n) => `${n} supplements taken off the day`,
+};
+
+/** which sport it was, when a person wants to say */
+export const sport = { name: 'Which sport', hint: 'Badminton, football (optional)' };
+
 /** Set up from the tub's label, logged by the scoop. Ontrack never suggests a supplement or an amount. */
 export const supplement = {
   setup: 'Add a supplement',
@@ -255,6 +268,8 @@ export const supplement = {
   removed: (name: string) => `${name} removed`,
   edit: 'Edit supplement',
   scoops: 'Scoops',
+  /** how it is logged, when the type card offers it by its name */
+  how: (daily: boolean) => (daily ? 'Once a day' : 'By the scoop'),
   amount: (n: string, milk: boolean) => `${n} ${n === '1' ? 'scoop' : 'scoops'}${milk ? ' with milk' : ''}`,
   mix: 'Mixed with',
   water: 'Water',
@@ -272,9 +287,11 @@ export const supplement = {
 /** the one field for words, numbers and barcodes */
 export const write = {
   read: 'Add this meal',
+  /** the same button while foods are listed over it, each with a plus of its own */
+  typed: 'Add what you typed',
   code: 'Find this product',
   codeLine: 'That looks like a barcode.',
-  none: 'Not in the food list. Add this meal, and it is worked out for you.',
+  none: 'Add it, and Ontrack works out the calories from your words.',
   hint: 'A sentence, a food, or just the calories.',
   /** beside the microphone while the field is empty */
   say: 'Say it',

@@ -10,11 +10,13 @@
   import { num } from '$core/format';
 
   let { title, sync = 'idle', signedIn = false, onaccount, onfriends, requests = 0 }: { title: string; sync?: SyncState; signedIn?: boolean; onaccount?: () => void; onfriends?: () => void; requests?: number } = $props();
+  let y = $state(0);
   const round = 'press active:bg-surface-2 relative grid size-11 flex-none place-items-center rounded-full';
 </script>
 
+<svelte:window bind:scrollY={y} />
 <header class="sticky top-0 z-30 pt-[env(safe-area-inset-top)]" data-testid="header">
-  <EdgeBlur edge="top" class="bottom-[-22px]!" />
+  <EdgeBlur edge="top" away={y < 4} class="bottom-[-22px]!" />
   <div class="relative flex h-[var(--header-h)] items-center gap-1 pr-2.5 pl-5">
     <h1 class="text-title min-w-0 flex-1 truncate">{#key title}<span class="block truncate" in:fly={{ y: 14, duration: dur('--d-settle') }}>{title}</span>{/key}</h1>
     <SyncMark state={sync} />

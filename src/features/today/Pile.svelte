@@ -48,17 +48,19 @@
 
   let y = 0;
   const lift = (e: TouchEvent) => { if (y - e.changedTouches[0].clientY > 16) open = true; };
-  // it comes up, says its line, and sinks to an edge: there, and not in the way of the list
-  let rests = $state(false);
-  $effect(() => { void things[0]?.id; rests = false; const at = setTimeout(() => (rests = true), 5200); return () => clearTimeout(at); });
+  // it comes up, says its line and settles lower, the line still in sight; once the list moves it is behind the dock
+  let rests = $state(false), up = $state(false), scrollY = $state(0);
+  $effect(() => { void things[0]?.id; rests = false; if (!up) return; const at = setTimeout(() => (rests = true), 4000); return () => clearTimeout(at); });
 </script>
+
+<svelte:window bind:scrollY />
 
 {#if things.length && !stack.open && prefs.tab === 0}
   <!-- on the body: inside the page it would move with it, from place to place -->
-  <button type="button" {@attach (el) => { document.body.append(el); }} class="fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),8px)+var(--dock-h)-28px)] z-20 mx-auto h-18 w-[min(72%,300px)] transition-[translate] duration-[var(--d-move)] ease-[var(--ease-out)] {rests ? 'translate-y-6.5' : ''}" aria-haspopup="dialog" aria-label="{t.pile.label(num(things.length))}. {things[0].title}" onclick={() => { haptic(); open = true; }} ontouchstart={(e) => (y = e.touches[0].clientY)} ontouchend={lift} in:fly={{ y: 90, delay: 900, duration: dur('--d-move'), easing: spring }} out:fly={{ y: 90, duration: dur('--d-leave') }} data-testid="pile">
+  <button type="button" {@attach (el) => { up = false; document.body.append(el); }} class="fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),8px)+var(--dock-h)-28px)] z-20 mx-auto h-18 w-[min(72%,300px)] transition-[translate] duration-[var(--d-move)] ease-[var(--ease-out)] {scrollY > 24 ? 'translate-y-36' : rests ? 'translate-y-3' : ''} {up ? '' : 'pointer-events-none'}" aria-haspopup="dialog" aria-label="{t.pile.label(num(things.length))}. {things[0].title}" onclick={() => { haptic(); open = true; }} ontouchstart={(e) => (y = e.touches[0].clientY)} ontouchend={lift} in:fly|global={{ y: 90, delay: 900, duration: dur('--d-move'), easing: spring }} out:fly={{ y: 90, duration: up ? dur('--d-leave') : 0 }} onintroend={() => (up = true)} data-testid="pile">
     {#if things.length > 2}<i class="edge" style="translate: -10px -11px; rotate: -4deg"></i>{/if}
     {#if things.length > 1}<i class="edge" style="translate: 9px -7px; rotate: 3deg"></i>{/if}
-    <span class="edge text-callout num flex justify-center px-5 pt-3 font-medium" style="rotate: -1.2deg">{#key things[0].id}<span class="truncate" in:fly={{ y: 12, duration: dur('--d-settle') }}>{things[0].title}</span>{/key}</span>
+    <span class="edge text-callout num flex justify-center px-5 pt-2.5 font-medium" style="rotate: -1.2deg">{#key things[0].id}<span class="truncate" in:fly={{ y: 12, duration: dur('--d-settle') }}>{things[0].title}</span>{/key}</span>
   </button>
 {/if}
 

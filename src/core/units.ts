@@ -28,6 +28,8 @@ export function weightGap(kg: number, than: number, u: Units) {
   const shown = (k: number) => Math.round((u === 'metric' ? k : kgToLb(k)) * 10), d = shown(kg) - shown(than);
   return d ? { less: d < 0, text: `${num(Math.abs(d) / 10, 1)} ${u === 'metric' ? t.after.kg : t.after.lb}` } : null;
 }
+/** So far from the last weigh-in that it was more likely mistyped: past a twentieth of it, and a hundredth more a week since. */
+export const oddWeight = (kg: number, than: number, days: number) => Math.abs(kg - than) > than * (0.05 + days / 700);
 /** A height in the user's units, "175 cm" or "5 ft 9 in". */
 export function heightText(cm: number, u: Units) {
   if (u === 'metric') return `${num(cm, 0)} ${t.after.cm}`;

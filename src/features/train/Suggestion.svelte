@@ -50,7 +50,7 @@
       <BoxHead eyebrow={t.suggest.title} title={tpl.name} line={adds ? t.suggest.gainLine : t.train.suits[tpl.id]} />
       <p class="text-callout num text-ink-2 mt-3">{t.train.adds(num(perDay(program.sessions, weightKg)))}</p>
       <div class="mt-2 flex flex-wrap gap-x-2">
-        <Button size="sm" onclick={() => use($state.snapshot(program), t.train.saved)} data-testid="suggest-use">{t.suggest.use}</Button>
+        <Button size="sm" onclick={() => use($state.snapshot(program))} data-testid="suggest-use">{t.suggest.use}</Button>
         <Button variant="plain" size="sm" onclick={() => (prefs.suggestOff = true)} data-testid="suggest-later">{t.suggest.later}</Button>
       </div>
     </Box>

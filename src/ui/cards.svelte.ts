@@ -6,7 +6,7 @@ export const cards = $state({
   add: false,
   /** say or type a meal, find a food, or type a number; `pick` hands one food back to an open meal instead of logging it,
    *  `over` is the plate that could not be read and that these words stand in for */
-  write: null as { listen?: boolean; over?: string; pick?: (item: MealItem) => void } | null,
+  write: null as { listen?: boolean; over?: string; pick?: (item: MealItem) => void; /** the grams of the food it stands in for */ grams?: number } | null,
   /** every meal so far, and the saved ones: one tap logs again */
   again: false,
   /** a barcode just read, or a label just photographed */

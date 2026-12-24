@@ -13,7 +13,7 @@ import { roundPosition, wrapBox, type Position } from './geo';
 import { eeeByWeekday, planFromBaseline, type CheckinResult } from '$core/engine';
 import { photoOf, planFor } from '$core/day';
 import { addDays, today } from '$core/dates';
-import { ticksAfter } from '$core/workout';
+import { changesFrom } from '$core/workout';
 import { foodKey, per100Of, type Food } from '$core/tables/foods';
 import { supplementItems } from '$core/supplements';
 import { productItem } from '$core/products';
@@ -33,10 +33,10 @@ function write<C extends Collection>(c: C, id: string, data: DataOf[C]) {
   recSchema.parse({ collection: c, id, updatedAt: 0, data: parsed }); // the id and size the database accepts
   return db.put(c, id, parsed);
 }
-/** Tombstones the record and returns how to bring it back. */
-function remove(c: Collection, id: string): () => void {
+/** Tombstones the record and returns how to bring it back; `of` says what kind it was, so the offers of several join. */
+function remove(c: Collection, id: string) {
   const prev = db.remove(c, id);
-  return () => { if (prev) db.restore(prev); };
+  return Object.assign(() => { if (prev) db.restore(prev); }, { of: c });
 }
 
 // ----- data -----
@@ -53,7 +53,12 @@ export function setGoalWeight(date: string, kg: number | null) {
     write('plan', id, kg ? { ...rest, goalWeightKg: kg } : rest);
   }
 }
-export const logWeight = (date: string, kg: number) => write('weight', ids.weight(date), { date, kg });
+/** One a day: a new one takes the old one's place. Returns the undo, which puts the old one back. */
+export function logWeight(date: string, kg: number) {
+  const id = ids.weight(date), was = db.get('weight', id);
+  write('weight', id, { date, kg });
+  return () => void (was ? write('weight', id, copy(was)) : remove('weight', id));
+}
 /** A new one wears the drawing a person last chose for that name. */
 export function saveMeal(m: Meal, id: string = uid()) {
   const mark = m.mark ?? (m.title && !db.get('meal', id) ? db.live('meal').filter((r) => r.data.mark && r.data.title === m.title).sort((a, b) => b.data.at.localeCompare(a.data.at))[0]?.data.mark : undefined);
@@ -67,7 +72,10 @@ function removeWithPhoto(c: 'meal' | 'saved', id: string) {
   if (pic) void db.dropThumb(pic);
   return undo;
 }
-export const deleteMeal = (id: string) => removeWithPhoto('meal', id);
+export function deleteMeal(id: string) {
+  const dose = db.get('meal', id)?.method === 'supplement';
+  return Object.assign(removeWithPhoto('meal', id), { of: dose ? 'dose' : 'meal' });
+}
 /** A photo for a meal that has none of its own. false when it cannot be read, or the meal is gone. */
 export async function addPhoto(id: string, file: Blob) {
   const p = await preparePhoto(file).catch(() => null);
@@ -207,13 +215,14 @@ export function shareProduct(code: string, p: Product) {
   return online((b) => b.products.add(code, { ...rest, source: 'label' })).then((r) => r.ok && r.value);
 }
 const kept = (p: Program) => p.sessions.map(({ exercises: _, ...s }) => s);
+/** The first day a changed program counts for: today, or tomorrow once a session of today's own plan is done. */
+export const programFrom = () => changesFrom(planFor(db.live('plan'), today())?.sessions ?? db.get('program', 'program')?.sessions ?? [], db.live('slog').map((r) => r.data), today());
 /**
  * A changed program, with a plan from today whose exercise energy follows it (the owner: the target moves at once);
- * every day before keeps its targets and sessions. A plan already waiting for a later day (a check-in accepted today, an
- * edit made before R2 under "from tomorrow") is written again on its own day with the new program, keeping its own
- * numbers, so the change is not lost when that day comes. Plans from before plans kept their sessions get the old
- * program's first. What was ticked today stays done: a session the new program does not have today becomes the day's own.
- * Returns the undo: the old program and today's ticks back, the new plans gone.
+ * every day before keeps its targets and sessions, and so does today when a session of its plan is already done. A plan
+ * already waiting for a later day (a check-in accepted today, an edit made before R2 under "from tomorrow") is written
+ * again on its own day with the new program, keeping its own numbers, so the change is not lost when that day comes.
+ * Plans from before plans kept their sessions get the old program's first. Returns the undo: the old program back, the new plans gone.
  */
 export function changeProgram(p: Program) {
   recSchema.parse({ collection: 'program', id: ids.program(), updatedAt: 0, data: SCHEMAS.program.parse(p) }); // before any write
@@ -223,8 +232,8 @@ export function changeProgram(p: Program) {
   const made: string[] = [];
   if (profile) {
     for (const r of [...plans].sort((a, b) => a.updatedAt - b.updatedAt)) if (!r.data.sessions) write('plan', r.id, { ...r.data, sessions: kept(was) });
-    // today, then each later day a plan already starts on: the plan in effect that day, with this program's energy
-    const from = today();
+    // its first day, then each later day a plan already starts on: the plan in effect that day, with this program's energy
+    const from = programFrom();
     const days = [from, ...new Set(plans.map((r) => r.data.effectiveFrom).filter((d) => d > from).sort())];
     for (const date of days) {
       const base = planFor(db.live('plan'), date);
@@ -245,15 +254,9 @@ export function changeProgram(p: Program) {
       made.push(savePlan({ ...numbers, effectiveFrom: date, ...(goalWeightKg ? { goalWeightKg } : {}), tdeeSource, source: 'edit', sessions: kept(p) }));
     }
   }
-  const slog = (l: SessionLog) => write('slog', ids.slog(l.date, l.sessionKey), l);
-  const ticks = copy(ticksAfter(db.live('slog').map((r) => r.data), was.sessions, p.sessions, today()));
-  const ticked = ticks.map((l) => copy(db.get('slog', ids.slog(l.date, l.sessionKey))!));
-  ticks.forEach(slog);
   saveProgram(p);
   return () => {
     saveProgram(was);
-    // one taken off the day since then stays off
-    ticked.filter((l) => db.get('slog', ids.slog(l.date, l.sessionKey))).forEach(slog);
     for (const id of made) remove('plan', id);
   };
 }

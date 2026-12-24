@@ -12,7 +12,7 @@ The values live in [`src/ui/tokens.css`](../src/ui/tokens.css), their classes in
 4. **Words are choices, the dot is the answer.** A choice has no box. It is words (or an icon, or a letter), and the dot travels to the one you pick while the others go quiet (`ink-3`). Before anything is picked they are all in ink. **A grey fill means a button, or a field to type in.**
 5. **One number, one ruler.** A number is set by one big figure over a line you drag, or typed by tapping the figure.
 6. **Everything opens out of what was touched, and goes back into it.** Nothing slides in from an edge. A `Floating` card springs out of the button, circle or row, leans a little on its way and stands in the middle of the screen; the page behind goes out of focus. A place (the camera, your settings, a friend) is a window in that button's own shape that grows to the whole screen. Closing runs the same way back, and what was touched gives a little when it is returned to. Under every card stands the dock's plus, turned into a cross.
-7. **A card can be thrown.** Any way the finger goes, the card goes, and past a point it is gone. What the app has to say (a check-in, a badge, a friend's request, the first week, one food idea) is a pile of cards behind the dock: it shows its edge, waits, never covers the day, and is cleared by throwing one after another.
+7. **A card can be thrown.** Any way the finger goes, the card goes, and past a point it is gone. What the app has to say (a check-in, a badge, a friend's request, the first week, one food idea) is a pile of cards behind the dock: it shows its one line at the top of the page, goes behind the dock when the page is scrolled, and is cleared by throwing one after another.
 8. **One thing to do.** Each screen has at most one ink button.
 9. **Say less.** If a line can go, it goes. A number needs a unit and a label, not a sentence.
 
@@ -71,7 +71,7 @@ Google Sans (variable, Latin and Thai, in `src/ui/fonts`). Sentence case everywh
 | `Meter`, `Bar` | the hero track; a thin bar. Green once inside its zone. The hero goes round again past its target, in violet |
 | `Facts` | two or more facts on a line, with hairlines. Never a comma, dot or slash |
 | `Count` | a number that counts to its value |
-| `toast`, `undoToast` | one short line at the top. Everything that deletes offers Undo |
+| `toast`, `undoToast` | one short line above the dock, or at the top while a card is open. Everything that deletes offers Undo; several in a row share one |
 | `Medal` | a badge; `back` puts words on its other side |
 | `TrendChart`, `DayChart` | a line over time with its scale and goal; days over and under a target. A finger along one reads it (`scrub.ts`), and the figure above changes, never a bubble |
 | `Skeleton`, `Disclosure`, `SwipeRow`, `CoachCard`, `SourceLabel` | loading, more on demand, swipe to delete, a line from the coach, where a number is from |
@@ -82,7 +82,7 @@ Icons are Lucide, stroke 1.9 to 2, 20 or 22 px. No emoji, anywhere.
 
 Things move because a finger or a number moved them. Coming uses `--spring` over `--d-move`; going is `--d-leave` and faster; a drag follows the finger one to one. `transform`, `translate`, `scale`, `opacity` and `clip-path` animate; a card's height and the drawn line (`src/features/onboarding/Line.svelte`) are the two exceptions, and both are measured. `rise` with `--i` staggers a screen's first arrival, once. Reduced motion keeps cross fades only. Nothing loops except a thing still working.
 
-**Blur has three jobs,** and no others: the edges of a page (`EdgeBlur`), what lies behind a card (the veil), and a picture turning into something else (the camera changing what it looks for, or waiting for its first frame behind the last thing it saw). It is never moved, only faded.
+**Blur has three jobs,** and no others: the edges of a page (`EdgeBlur`), what lies behind a card (the veil), and a picture turning into something else (the camera changing what it looks for, or waiting for its first frame behind the last thing it saw). It is never moved, only faded, and only there when something has gone under it: a page at rest is sharp.
 
 **Between the three places** a finger pulls the next one in beside this one, and the dot in the dock goes along. A name in the dock stands in the middle, and moves up as the dot comes under it. There is nothing past the ends.
 
@@ -103,6 +103,7 @@ Traps, each of which stopped something here from moving:
 - iOS drops a CSS `translate` transition while a scripted `scale` runs on the same element. Script both (`dot.ts`).
 - Whatever is slow to build (the camera, a long page) stalls the first frames after the tap. A place waits a moment while it still looks like the button (`late` in `stage.svelte.ts`).
 - A page mounted out of sight has no size: hide it with `visibility`, not `display`, or its strips and charts stand in the wrong place.
+- `display: none` and back starts every CSS animation inside again. A place come back to has them finished at once (`asLeft` in `App.svelte`).
 - `class=` after `{...spread}` replaces the class the spread gave.
 
 ## Words

@@ -56,6 +56,9 @@ export const weigh = {
   same: (day: string) => `The same as ${/^(Today|Yesterday)$/.test(day) ? day.toLowerCase() : day}`,
   saved: (w: string) => `${w} saved`,
   save: (w: string) => `Save ${w}`,
+  /** a value far from the one before it, asked about once */
+  odd: (gap: string) => `${gap}. Is that right?`,
+  sure: (w: string) => `Yes, save ${w}`,
 };
 
 export const week = {

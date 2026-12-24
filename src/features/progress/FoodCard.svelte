@@ -31,16 +31,22 @@
   const full = $derived(days.filter((d) => d.complete));
   const daily = $derived(days.length <= 5 * U.daysPerWeek);
 
-  const band = $derived(proteinBand(plan.proteinG));
-  const inBand = (g: number) => g >= band[0] && g <= band[1];
-  const eaten = (d: DayStats) => (kcal ? d.intake : d.protein);
+  const enough = (g: number, target: number) => g >= proteinBand(target)[0];
+  const eaten = (d: DayStats) => (kcal ? d.intake : d.protein), asked = (d: DayStats) => (kcal ? d.target : d.proteinG);
   const items = $derived(daily
-    ? days.map((d) => ({ value: d.items ? eaten(d) : null, target: kcal ? d.target : plan.proteinG, part: !d.complete, reached: kcal ? d.onTrack : inBand(d.protein), over: kcal && d.intake - d.target >= NEAR }))
-    : weeks.map((w) => { const v = kcal ? w.meanIntake : w.meanProtein, target = kcal ? w.meanTarget : plan.proteinG; return { value: v, target, reached: v != null && (kcal ? dayCounts(plan.goal, v, target, profile.sex) : inBand(v)), over: kcal && v != null && v - target >= NEAR }; }));
+    ? days.map((d) => ({ value: d.items ? eaten(d) : null, target: asked(d), part: !d.complete, reached: kcal ? d.onTrack : enough(d.protein, d.proteinG), over: kcal && d.intake - d.target >= NEAR }))
+    : weeks.map((w) => { const v = kcal ? w.meanIntake : w.meanProtein, done = w.days.filter((x) => x.complete), target = kcal ? w.meanTarget : (mean((done.length ? done : w.days).map(asked)) ?? plan.proteinG); return { value: v, target, reached: v != null && (kcal ? dayCounts(plan.goal, v, target, profile.sex) : enough(v, target)), over: kcal && v != null && v - target >= NEAR }; }));
 
   const avg = $derived.by(() => { const v = mean(full.map(eaten)); return v == null ? null : Math.round(v); });
-  const target = $derived(kcal ? Math.round(mean(full.map((d) => d.target)) ?? 0) : plan.proteinG);
-  const say = (v: number, of: number) => t.progress.vsTarget(Math.round(v - of), num(Math.abs(Math.round(v - of))));
+  const target = $derived(Math.round(mean(full.map(asked)) ?? (kcal ? 0 : plan.proteinG)));
+  const say = (words: (gap: number, n: string, of: string) => string, v: number, of: number) => words(Math.round(v - of), num(Math.abs(Math.round(v - of))), num(of));
+  // what the dots come to: how many were enough
+  const dots = $derived.by(() => {
+    const n = { on: 0, over: 0, under: 0, part: 0 };
+    for (const d of items) if (d.value != null) n['part' in d && d.part ? 'part' : d.over ? 'over' : d.reached ? 'on' : 'under']++;
+    return n;
+  });
+  const DOT = { on: 'bg-done size-2', over: 'bg-over size-2', under: 'bg-ink size-2', part: 'bg-ink-3 size-1' };
   const burn = $derived(acct.maintenance(today));
   const balance = $derived(avg == null || !burn ? null : roundTarget(avg - roundTarget(burn.kcal)));
 
@@ -49,9 +55,9 @@
   const day = $derived.by(() => { if (at != null || avg != null) return at; const i = items.map((x) => !!x.value).lastIndexOf(true); return i < 0 ? null : i; });
   const shown = $derived.by(() => {
     const one = day == null ? null : items[day];
-    if (!one) return { label: kcal ? t.progress.eaten : t.progress.proteinAvg, value: avg, line: avg == null ? t.progress.intakeNone : kcal ? say(avg, target) : t.progress.inRange(num(full.filter((d) => inBand(d.protein)).length), num(full.length)) };
+    if (!one) return { label: t.progress[kcal ? 'eaten' : 'proteinAvg'][range], value: avg, line: avg == null ? t.progress.intakeNone : say(t.progress.onAverage, avg, target) };
     const label = daily ? dayTitle(days[day!].date) : t.progress.weekOf(shortDate(weeks[day!].start));
-    return { label, value: one.value == null ? null : Math.round(one.value), line: one.value == null ? '' : 'part' in one && one.part ? t.progress.partDay : say(one.value, one.target) };
+    return { label, value: one.value == null ? null : Math.round(one.value), line: one.value == null ? '' : 'part' in one && one.part ? t.progress.partDay : say(daily ? t.progress.onDay : t.progress.onAverage, one.value, one.target) };
   });
 </script>
 
@@ -63,6 +69,7 @@
   <div class="mt-2">
     {#key `${what}${range}`}<DayChart {items} least={kcal ? target * (1 - V.onTrackBand.loseMin) : plan.proteinG * (1 - V.proteinOnTrack)} target={t.progress.targetLine} from={shortDate(daily ? from : weeks[0].start)} to={shortDate(today)} label={kcal ? t.progress.kcalChart : t.progress.proteinChart} onscrub={(i) => (at = i)} />{/key}
   </div>
+  <ul class="text-caption text-ink-2 num mt-2 flex flex-wrap gap-x-4 gap-y-1" data-testid="food-dots">{#each ['on', 'over', 'under', 'part'] as const as k (k)}{#if dots[k]}<li class="flex items-center gap-1.5"><i class="rounded-full {DOT[k]}" aria-hidden="true"></i>{t.progress.dots[k](num(dots[k]))}</li>{/if}{/each}</ul>
   <Range bind:value={range} options={ranges} />
   {#if avg == null}
     <Button full class="mt-3" onclick={() => { open = false; cards.add = true; }} data-testid="food-add">{t.shell.add}</Button>

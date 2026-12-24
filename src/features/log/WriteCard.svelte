@@ -22,6 +22,7 @@
   import { deleteMeal, forgetFood, saveMeal } from '$data/actions';
   import { itemFor, loadFoods, searchFoods, type Food } from '$core/tables/foods';
   import { servingsNear } from '$core/products';
+  import { KINDS } from '$core/supplements';
   import { FOOD_SOURCES } from '$core/tables/sources';
   import { recentFoods } from '$core/day';
   import { stampOn } from '$core/dates';
@@ -58,11 +59,17 @@
     const by = new Map(foods.map((f) => [f.id, f]));
     return recentFoods(db.live('meal').map((r) => r.data), 60).flatMap((r) => { const food = by.get(r.foodId); return food ? [{ food, grams: r.grams ?? food.portions[0].grams }] : []; });
   });
+  /** a supplement by its name: the first row opens its card, to log it or to set it up first */
+  const tub = $derived.by(() => {
+    const said = typed.toLowerCase(), names = t.supplement.kinds;
+    const kind = pick || said.length < 4 ? undefined : KINDS.find((k) => k !== 'other' && (names[k].toLowerCase().startsWith(said) || said.startsWith(names[k].toLowerCase())));
+    return kind && { kind, mine: db.live('supplement').find((s) => s.data.kind === kind) };
+  });
   /** this person's own numbers for a food, when they corrected it before */
   const own = (f: Food) => db.get('food', f.id)?.per100;
   const kcalFor = (f: Food, g: number) => `${num(Math.round(((own(f) ?? f.per100).kcal * g) / 100))} ${t.after.kcal}`;
-  /** as much of it as last time, else its usual serving */
-  const amountOf = (f: Food) => recent.find((r) => r.food.id === f.id)?.grams ?? f.portions[0].grams;
+  /** as much as the food it stands in for, or as last time, else its usual serving */
+  const amountOf = (f: Food) => cards.write?.grams ?? recent.find((r) => r.food.id === f.id)?.grams ?? f.portions[0].grams;
   const sizeOf = (f: Food, g: number) => f.portions.find((p) => p.grams === g)?.label ?? `${num(g)} ${t.after.g}`;
   const fine = $derived((picked?.food.portions[0].grams ?? 100) < 40);   // a spoon of it goes gram by gram
   const item = $derived(picked ? itemFor(picked.food, picked.grams, own(picked.food)) : null);
@@ -113,7 +120,7 @@
   {#if picked}<Button variant="primary" size="lg" full disabled={!item?.grams} onclick={() => add(picked?.food, item)} data-testid="search-add">{t.search.add(num(item?.kcal ?? 0))}</Button>
   {:else if code}<Button variant="primary" size="lg" full onclick={() => { cards.product = { code: code! }; close(); }} data-testid="write-code">{t.write.code}</Button>
   {:else if kcal}<Button variant="primary" size="lg" full disabled={!!wrong} onclick={addNumber} data-testid="quick-add">{t.search.add(num(kcal))}</Button>
-  {:else}<Button variant="primary" size="lg" full onclick={read} data-testid="write-read">{t.write.read}</Button>{/if}
+  {:else}<Button variant="primary" size="lg" full onclick={read} data-testid="write-read">{found.length || tub ? t.write.typed : t.write.read}</Button>{/if}
 {/snippet}
 
 {#snippet row(f: Food, g: number)}
@@ -161,12 +168,13 @@
       <div class="mt-4 flex flex-col gap-3" aria-busy="true" aria-label={t.loading}>{#each [0, 1, 2] as i (i)}<Skeleton class="h-11 rounded-md" />{/each}</div>
     {:else if typed}
       <div class="mt-2" data-testid="results">
+        {#if tub}<AddRow title={tub.mine?.data.name ?? t.supplement.kinds[tub.kind]} mark="shake" facts={[t.supplement.how(tub.kind === 'creatine')]} onopen={() => { cards.supplement = { id: tub.mine?.id ?? null, kind: tub.kind }; close(); }} testid="write-supplement" />{/if}
         {#each found as f (f.id)}{@render row(f, amountOf(f))}
-        {:else}<p class="text-callout text-ink-2 mt-3" data-testid="no-results">{pick ? t.search.none : t.write.none}</p>{/each}
+        {:else}{#if !tub}<p class="text-callout text-ink-2 mt-3" data-testid="no-results">{pick ? t.search.none : t.write.none}</p>{/if}{/each}
       </div>
     {:else if recent.length}
       <h3 class="text-callout text-ink-2 mt-4 mb-1 font-medium">{t.write.recent}</h3>
-      <div data-testid="recent-foods">{#each recent.slice(0, 8) as r (r.food.id)}{@render row(r.food, r.grams)}{/each}</div>
+      <div data-testid="recent-foods">{#each recent.slice(0, 8) as r (r.food.id)}{@render row(r.food, cards.write?.grams ?? r.grams)}{/each}</div>
     {:else if !pick}<p class="text-callout text-ink-2 mt-3">{t.write.hint}</p>{/if}
   {/if}
 </Floating>

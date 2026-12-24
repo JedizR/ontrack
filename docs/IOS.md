@@ -43,6 +43,7 @@ A free account's build stops opening after 7 days. Connect the iPhone and press 
 | Icon menu | Hold the icon: Take a photo, Type a meal, Weigh in |
 | Control | "Add a meal" in Control Center, on the Lock Screen, in Shortcuts. It opens the camera |
 | Lunch nudge | "Lunch soon", 20 minutes before your usual first meal of midday, after 3 days of meals. Off until you turn it on |
+| Keyboard | Without iOS's bar of arrows over it (`hideFormBar` in `App.swift`). A tap on nothing closes it |
 | Haptics | `tick` a value under the finger, `tap` a button, `soft` a card landing, `firm` a threshold, `done`, `no` |
 
 The widgets turn the day at the hour set in Settings, and know the next six days' targets and training, so they are right even when the app is not opened. Widgets keep their numbers in light, dark, clear and tinted.

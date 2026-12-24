@@ -170,8 +170,11 @@
       return [{ item, why: p.reason, adds: t.today.gapAdd(num(Math.round(item.protein))) }];
     });
   };
-  // what this person usually eats around now, offered while nothing is on the day
-  const usual = $derived(!view.past && !entries.length ? usualMeals(allMeals, view.time).slice(0, 3) : []);
+  // what this person usually eats: anything while the day is empty, then only what belongs to this hour and is not on it yet
+  const usual = $derived.by(() => {
+    const had = new Set(logged.map((r) => titleOf(r.data)));
+    return view.past ? [] : usualMeals(allMeals, view.time, entries.length > 0).filter(({ data: m }) => { const name = titleOf(m); return !had.has(name) && had.add(name); }).slice(0, 3);
+  });
 
   // ----- doing things -----
   /** logged again, or a food offered: what was tapped flies to its place on the day */
@@ -227,7 +230,8 @@
     // and whatever else was taken: a second dose, or a tub no longer in use
     ...taken.filter((r) => !tubs.some(({ id }) => logged.find((x) => x.data.items[0]?.supplementId === id)?.id === r.id)).map((r) => ({ key: r.id, icon: Pill, name: r.data.title.split(' ')[0], label: t.supplement.takenChip(r.data.title), what: r.data.title, done: true, ontick: () => remove({ id: r.id, at: r.data.at, meal: r.data }), onmore: () => open(r.id, r.data), testid: 'tub', more: 'taken' })),
     ...day.sessions.map(({ session: s, status, extra }) => ({ key: s.key, at: `session-${s.key}`, icon: SESSION_ICONS[s.type], name: sessionTitle(s), label: `${sessionTitle(s)}, ${t.today.done}`, what: t.today.more(sessionTitle(s)), done: status === 'done', off: status === 'skipped', ontick: () => mark(s, !!status, !!extra), onmore: () => { cards.session = { date: view.date, key: s.key, name: sessionTitle(s) }; }, testid: 'session-done', more: 'session-more' })),
-    ...(day.sessions.length || view.date > view.today ? [] : [{ key: 'move', icon: Footprints, dashed: true, name: t.today.activity, label: t.activity.title, ontick: () => { cards.activity = view.date; }, testid: 'rest-add' }]),
+    // a line is five circles, and the evening's last one has its place kept: on a fuller day an activity is under the plus
+    ...(view.date > view.today || tubs.length + day.sessions.length > 2 ? [] : [{ key: 'move', icon: Footprints, dashed: true, name: t.today.activity, label: t.activity.title, ontick: () => { cards.activity = view.date; }, testid: 'rest-add' }]),
     ...(closed || finishable ? [{ key: 'finish', icon: Moon, name: closed ? t.today.finishedShort : t.today.finishShort, label: closed ? t.today.finished : t.today.finish, done: closed, ontick: finish, testid: 'day-finish' }] : []),
   ]);
 

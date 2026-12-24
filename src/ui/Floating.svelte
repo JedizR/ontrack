@@ -48,7 +48,7 @@
   const id = Symbol();
   let card = $state<HTMLElement>();
   let scroller = $state<HTMLElement>();
-  let scrolled = $state(false);
+  let scrolled = $state(false), under = $state(false);   // the page, and the one over it
   let head = $state(0), body = $state(0), foot = $state(0);
   let settled = $state(false);   // the first height is where it opens; later ones move
   let over = $state(false);      // on a place, which the page's own table lies under
@@ -105,7 +105,7 @@
   const arrive = (node: HTMLElement) => (full ? enter(node, { from, late: dark ? 90 : 20 }) : deal(node, { from, next: settled && !!pile }));
   // one level in opens and closes as a place does, over the page it came from, which has stayed as it was
   let row: Origin | null = null, loose = $state.raw<Flung | null>(null);
-  const deeper = (node: HTMLElement) => { row = origin(); loose = null; node.style.translate = node.style.scale = node.style.borderRadius = node.style.transition = ''; return enter(node, { from: row, late: 20 }); };
+  const deeper = (node: HTMLElement) => { under = false; row = origin(); loose = null; node.style.translate = node.style.scale = node.style.borderRadius = node.style.transition = ''; return enter(node, { from: row, late: 20 }); };
   const shallower = (node: HTMLElement) => enter(node, { out: true, from: row, thrown: loose });
   const levelHand = throwable({ only: () => 'right', onthrow: (f) => { if (!onback) return false; loose = f; goBack(); } });
   const leave = (node: HTMLElement) => (full ? enter(node, { out: true, from, thrown }) : deal(node, { out: true, from, thrown }));
@@ -133,14 +133,14 @@
 
 <svelte:window onkeydown={(e) => { if (e.key === 'Escape' && open && above === 0 && !e.defaultPrevented && !('CloseWatcher' in window)) { e.preventDefault(); close(); } }} />
 
-{#snippet edges()}<EdgeBlur edge="top" class="bottom-auto! z-10 h-[calc(env(safe-area-inset-top)+var(--header-h)+22px)]" /><EdgeBlur edge="bottom" class="top-auto! z-10 h-[calc(max(env(safe-area-inset-bottom),8px)+var(--dock-h)+44px)]" />{/snippet}
+{#snippet edges(away: boolean)}<EdgeBlur edge="top" {away} class="bottom-auto! z-10 h-[calc(env(safe-area-inset-top)+var(--header-h)+22px)]" /><EdgeBlur edge="bottom" class="top-auto! z-10 h-[calc(max(env(safe-area-inset-bottom),8px)+var(--dock-h)+44px)]" />{/snippet}
 
 {#if open}
   <div class="host" class:full {@attach float} role="dialog" aria-modal="true" aria-label={level?.title ?? title} inert={above > 0} data-testid={testid ? `${testid}-host` : undefined}>
     {#if over}<div class="veil absolute inset-0" transition:fade|global={{ duration: dur('--d-settle') }}></div>{/if}
     {#if !full}
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-      <div class="absolute inset-0 touch-none" onclick={outside} data-testid="scrim"></div>
+      <div class="absolute inset-0 touch-none" onclick={outside} data-scrim data-testid="scrim"></div>
     {/if}
     <div class="seat" bind:clientHeight={room}>
       {#each { length: Math.min(pile?.more ?? 0, 2) } as _, i (i)}<i class="card bg-surface" data-pile={i + 1} style:height="{Math.ceil(body)}px" in:deal|global={{ from, late: 70 * (i + 1) }} out:deal|global={{ out: true, from }}></i>{/each}
@@ -161,7 +161,7 @@
         data-testid={testid}
       >
         {#if !bare}
-          {#if full}{@render edges()}{/if}
+          {#if full}{@render edges(!scrolled)}{/if}
           <div inert={!!level} class="flex flex-none items-center gap-2 {full ? HEAD : `border-b px-6 pt-5 pb-2 transition-colors duration-[var(--d-settle)] ${scrolled ? 'border-line' : 'border-transparent'}`}" bind:offsetHeight={head}>
             <h2 class="{full ? 'text-title' : 'text-heading'} line-clamp-3 min-w-0 flex-1 break-words">{title}</h2>
             {@render trailing?.()}
@@ -176,9 +176,9 @@
         {#if level}
           <div class="absolute inset-0 z-30 bg-[var(--scrim)]" in:fade={{ duration: dur('--d-settle') }} out:fade={{ duration: dur('--d-move') }}></div>
           <div class="bg-canvas shadow-float absolute inset-0 z-30 flex flex-col overflow-hidden outline-none" tabindex="-1" {@attach (el) => el.focus({ preventScroll: true })} in:deeper out:shallower {@attach levelHand} data-testid="level">
-            {@render edges()}
+            {@render edges(!under)}
             <div class="flex items-center {HEAD}"><h2 class="text-title line-clamp-3 min-w-0 flex-1 break-words">{level.title}</h2></div>
-            <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain" onfocusin={reveal}><div class="{BODY} {level.footer ? 'pb-6' : CLEAR}">{@render level.body()}</div></div>
+            <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain" onfocusin={reveal} onscroll={(e) => (under = e.currentTarget.scrollTop > 4)}><div class="{BODY} {level.footer ? 'pb-6' : CLEAR}">{@render level.body()}</div></div>
             {#if level.footer}<div class="flex-none px-5 {CLEAR}">{@render level.footer()}</div>{/if}
           </div>
         {/if}
@@ -189,7 +189,7 @@
       <!-- the dock's plus, come to the middle: always here, under every card and over every place -->
       <div class="under" style:visibility={above ? 'hidden' : undefined}>
         {#if pile && !prefs.threw}<p class="text-callout text-ink-2 absolute bottom-[calc(100%+12px)] left-1/2 -translate-x-1/2 whitespace-nowrap" in:fade|global={{ delay: 900, duration: dur('--d-settle') }} out:fade|global={{ duration: dur('--d-fade') }}>{t.sheet.throw}</p>{/if}
-        {#if onback}<button type="button" class="press bg-surface shadow-float absolute right-[calc(50%+42px)] bottom-1 grid size-13 place-items-center rounded-full" aria-label={backLabel} onclick={goBack} in:fly={{ x: 40, duration: dur('--d-settle') }} out:fly={{ x: 40, duration: dur('--d-fade') }} data-testid="card-back"><ChevronLeft size={24} strokeWidth={2} /></button>{/if}
+        {#if onback}<button type="button" class="press bg-surface shadow-float absolute right-[calc(50%+42px)] bottom-1 grid size-13 place-items-center rounded-full" aria-label={backLabel} onclick={goBack} in:fly={{ x: 40, duration: dur('--d-settle') }} out:fly|global={{ x: 40, duration: dur('--d-fade') }} data-testid="card-back"><ChevronLeft size={24} strokeWidth={2} /></button>{/if}
         <button type="button" class="press bg-surface shadow-float relative grid size-[var(--dock-h)] place-items-center rounded-full" aria-label={t.sheet.close} onclick={close} in:roll|global out:roll|global={{ out: true }} {@attach cross} data-testid="card-close">
           <Plus class="rotate-45" size={26} strokeWidth={2.25} />
           <span class="bg-action text-on-action absolute inset-0 grid place-items-center rounded-full opacity-0" in:ink|global out:ink|global={{ out: true }}><Plus class="rotate-45" size={26} strokeWidth={2.25} /></span>

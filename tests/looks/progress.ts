@@ -22,5 +22,6 @@ const look: Look = async ({ page, shot }) => {
   await tap('days-kept'); await page.getByTestId('badge').nth(2).locator('button').click(); await wait(); await shot('badges'); await close();
   await tap('ask-open'); await wait(1200); await shot('ask'); await close();
   await tap('progress-how'); await shot('how'); await close();
+  await tap('progress-goal-row'); await shot('goal'); await page.getByTestId('set-pace').getByRole('radio').first().click(); await wait(); await shot('another pace'); await tap('goal-save'); await wait(); await shot('and Progress');
 };
 export default look;

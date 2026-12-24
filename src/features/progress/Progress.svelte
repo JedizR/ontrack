@@ -24,8 +24,8 @@
   import { badges } from '$core/badges';
   import { accountOf } from '$core/progress';
   import { checkinWhen } from '$core/checkin-when';
-  import { effectiveRate, U, V } from '$core/engine';
-  import { dayPhotos, planFor } from '$core/day';
+  import { U, V } from '$core/engine';
+  import { dayPhotos, kgPerWeek, planFor } from '$core/day';
   import { addDays, dayTitle, daysBetween, monthShort, shortDate, sundayOf, yearOf } from '$core/dates';
   import { kgToLb, weightText } from '$core/units';
   import { num } from '$core/format';
@@ -41,6 +41,8 @@
   const plans = $derived(db.live('plan'));
   const today = $derived(view.today);
   const plan = $derived(planFor(plans, today));
+  /** the one from tomorrow, as the goal card has it: a goal or pace just changed is already the goal */
+  const chosen = $derived(planFor(plans, addDays(today, 1)));
   const program = $derived(db.get('program', 'program'));
   const meals = $derived(db.live('meal'));
   const photos = $derived(dayPhotos(meals));
@@ -79,18 +81,19 @@
     const rate = result?.stats.ratePctPerWeek, perWeek = (pct: number) => tenth((pct / U.percent) * inUnit(trendNow));
     if (rate == null && inView.length < 2) return t.progress.lastWeighed(shortDate(acct!.points.at(-1)!.date));
     if (rate == null) { const was = inView[0].trend, moved = tenth(inUnit(trendNow) - inUnit(was)); return t.progress.moved(moved, amount(moved), shortDate(inView[0].date)); }
-    const planned = plan && profile && plan.goal !== 'maintain' ? perWeek(effectiveRate(plan, profile.sex)) : 0;
-    return t.progress.weekly(perWeek(rate), amount(perWeek(rate)), result?.proposal.reason === 'on_track', planned ? amount(planned) : '', plan?.goal === 'lose');
+    const planned = chosen && profile && chosen.goal !== 'maintain' ? tenth(inUnit(kgPerWeek(chosen, profile.sex, profile.calorieMode))) : 0;
+    const same = plan?.goal === chosen?.goal && plan?.ratePctPerWeek === chosen?.ratePctPerWeek;
+    return t.progress.weekly(perWeek(rate), amount(perWeek(rate)), same && result?.proposal.reason === 'on_track', planned ? amount(planned) : '', chosen?.goal === 'lose');
   });
   let at = $state<number | null>(null);
   const read = $derived(at == null ? null : inView[at]);
 
   // ----- the goal: how far from the first weigh-in to the goal weight, and when, at the measured pace -----
-  const goalKg = $derived(plan?.goal === 'maintain' ? undefined : plan?.goalWeightKg);
+  const goalKg = $derived(chosen?.goal === 'maintain' ? undefined : chosen?.goalWeightKg);
   const goal = $derived.by(() => {
     const first = acct?.points[0]?.kg;
-    if (!goalKg || first == null || trendNow == null || !plan || !profile) return null;
-    const left = plan.goal === 'lose' ? trendNow - goalKg : goalKg - trendNow;
+    if (!goalKg || first == null || trendNow == null || !chosen || !profile) return null;
+    const left = chosen.goal === 'lose' ? trendNow - goalKg : goalKg - trendNow;
     const total = Math.abs(goalKg - first), by = left > 0 ? acct!.goalDate(today, goalKg) : null;
     // a month is close enough, until it is close
     const near = by && daysBetween(today, by.to) < 45, name = (d: string) => (near ? shortDate(d) : yearOf(d) - yearOf(today) > 1 || (yearOf(d) > yearOf(today) && d.slice(5) > today.slice(5)) ? `${monthShort(d)} ${yearOf(d)}` : monthShort(d));
@@ -99,10 +102,8 @@
 
   // ----- this week, and what is behind each row -----
   const week = $derived(acct?.weeks(today, 1)[0]);
-  const full = $derived(acct ? acct.weeks(today, Math.ceil((daysBetween(from, today) + 1) / U.daysPerWeek) + 1).flatMap((w) => w.days).filter((d) => d.date >= from && d.complete) : []);
-  const mean = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) / xs.length);
-  const ate = $derived(full.length ? mean(full.map((d) => d.intake)) : null);
-  const gap = $derived(ate == null ? 0 : ate - mean(full.map((d) => d.target)));
+  const ate = $derived(week?.meanIntake);
+  const gap = $derived(Math.round((ate ?? 0) - (week?.meanTarget ?? 0)));
   const found = $derived(acct?.finding(today));
 
   // ----- the week in words, for Ask: this one once a day of it is fully logged, else the last -----
@@ -170,7 +171,7 @@
       </div>
       <Range bind:value={() => range, (v) => (picked = v)} options={ranges} />
       <div class="mt-2">
-        <Row title={t.progress.goal} caption={goal ? goal.line : t.goal[plan.goal]} value={goalKg ? weightText(goalKg, profile.units) : undefined} chevron onclick={() => (cards.goal = true)} testid="progress-goal-row" />
+        <Row title={t.progress.goal} caption={goal ? goal.line : t.goal[(chosen ?? plan).goal]} value={goalKg ? weightText(goalKg, profile.units) : undefined} chevron onclick={() => (cards.goal = true)} testid="progress-goal-row" />
         {#if goal && goal.total >= 0.2}
           <div data-testid="progress-goal-track"><Bar value={goal.done} target={goal.total} zone={[goal.total, Infinity]} label={t.progress.goalTrack(num(Math.round((goal.done / goal.total) * U.percent)))} /></div>
           {#if goal.by}<p class="text-callout text-ink-2 num mt-2" data-testid="progress-goal-by">{goal.by}</p>{/if}
@@ -187,7 +188,7 @@
     </button>
 
     <div class="border-line border-t pt-2">
-      <Row title={t.progress.food} caption={ate == null ? t.progress.intakeNone : t.progress.vsTarget(gap, num(Math.abs(gap)))} value={ate == null ? undefined : num(ate)} unit={t.after.kcalDay} chevron onclick={() => (card = 'food')} testid="progress-food" />
+      <Row title={t.progress.food} caption={ate == null ? t.progress.weekNone : t.progress.weekGap(gap, num(Math.abs(gap)))} value={ate == null ? undefined : num(Math.round(ate))} unit={t.after.kcalDay} chevron onclick={() => (card = 'food')} testid="progress-food" />
       <Row title={t.progress.training} caption={week?.training.done ? t.progress.workouts(num(week.training.done)) : program?.sessions.length ? t.progress.workoutsNone : t.progress.trainingNone} chevron onclick={() => (card = 'training')} testid="progress-training" />
       <Row title={t.plan.how} chevron onclick={() => { view.date = today; cards.how = true; }} testid="progress-how" />
     </div>

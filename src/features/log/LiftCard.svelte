@@ -26,7 +26,7 @@
   import * as t from '$words';
   import type { Meal } from '$core/records';
   import Thumb from './Thumb.svelte';
-  import { PARTS } from './items';
+  import { PARTS, partOf } from './items';
 
   let meal = $state.raw<Meal | null>(null), as = $state.raw<Meal | null>(null) /* it was when lifted: every portion is one of that */, part = $state<string>('all'), plate = $state<HTMLElement>();
   $effect(() => {
@@ -35,7 +35,7 @@
       const m = id && db.get('meal', id);
       if (!m) return void (cards.lift = null);
       meal = as = $state.snapshot(m) as Meal;
-      part = PARTS.find(([, k]) => Math.abs(k - (m.part ?? 1)) < 0.01)?.[0] ?? '';
+      part = 'all';
     });
   });
   const pic = $derived(cards.lift && meal ? photoOf(cards.lift, meal) : undefined);
@@ -51,8 +51,8 @@
   }
   /** the number counts to what was eaten, then the card goes */
   function eat(to: string) {
-    const id = cards.lift!, was = as!, k = PARTS.find(([p]) => p === to)![1], by = k / (was.part ?? 1), { part: _p, ...rest } = was;
-    meal = by === 1 ? was : { ...rest, items: was.items.map((i) => times(i, by)), ...(k === 1 ? {} : { part: k }) };
+    const id = cards.lift!, was = as!, by = PARTS.find(([p]) => p === to)![1];
+    meal = by === 1 ? was : { ...was, items: was.items.map((i) => times(i, by)), ...partOf(was, by) };
     saveMeal(meal, id);
     undoToast(t.toast.changesSaved, () => { saveMeal(was, id); });
     setTimeout(() => { if (cards.lift === id) cards.lift = null; }, dur('--d-count') + 150);

@@ -178,10 +178,17 @@
   }
 
   // typing
-  let field = $state<HTMLInputElement>(), typing = $state<string>(), drop = false;
+  let field = $state<HTMLInputElement>(), typing = $state<string>(), drop = false, was = 0;
+  const parsed = (s: string) => (read ?? (decimals ? parse : parseWhole))(s);
+  /** as soon as what is typed can be the number, it is: the line goes there, and whoever asked says so */
+  function type(s: string) {
+    typing = s;
+    const v = parsed(s);
+    if (v >= min && v <= max) { const kept = snap(v, min, max, decimals ? 0.1 : 1); go(indexOf(kept, min, by), kept); }
+  }
   function typed() {
     if (!field) return;
-    const v = drop ? NaN : (read ?? (decimals ? parse : parseWhole))(field.value);
+    const v = drop ? was : parsed(field.value);
     drop = false;
     if (!Number.isNaN(v)) {
       const kept = snap(v, min, max, decimals ? 0.1 : 1);   // as typed, also between two ticks
@@ -200,9 +207,9 @@
   <label class="bg-surface-2 focus-within:ring-ink mx-auto flex w-fit cursor-text items-baseline justify-center gap-1.5 rounded-lg px-5 focus-within:ring-2 {big ? 'text-hero py-2 short:py-1' : 'text-display py-2'}">
     <!-- the field is as wide as what is in it -->
     <span class="relative"><span class="num invisible px-0.5 whitespace-pre" aria-hidden="true">{typing ?? text(value)}</span><input
-      bind:this={field} type="text" inputmode={show ? 'text' : decimals ? 'decimal' : 'numeric'} enterkeyhint="done" autocomplete="off" aria-label={label} value={text(value)}
+      bind:this={field} type="text" inputmode={show ? 'text' : decimals ? 'decimal' : 'numeric'} enterkeyhint="done" autocomplete="off" aria-label={label} value={typing ?? text(value)}
       class="num absolute inset-y-0 -inset-x-3 w-[calc(100%+24px)] bg-transparent text-center outline-none" style="font: inherit; letter-spacing: inherit" data-no-drag
-      onfocus={(e) => { halt(); e.currentTarget.select(); }} oninput={(e) => (typing = e.currentTarget.value)} onblur={typed}
+      onfocus={(e) => { halt(); was = value; e.currentTarget.select(); }} oninput={(e) => type(e.currentTarget.value)} onblur={typed}
       onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); drop = true; e.currentTarget.blur(); } }}
     /></span>
     {#if unit}<span class="text-subhead text-ink-3 font-normal" aria-hidden="true">{unit}</span>{/if}

@@ -196,6 +196,14 @@ export async function rulerType(page: Page, testid: string, value: string) {
   await field.press('Enter');
 }
 
+/** The cards behind the dock answer once they have come up, and only at the top of the page: Playwright scrolls it by
+ * itself whenever something is in the way of a click. */
+export async function dealPile(page: Page) {
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect(page.getByTestId('pile')).toHaveCSS('pointer-events', 'auto');
+  await page.getByTestId('pile').click();
+}
+
 /** The ruler's card: type a value and save it. */
 export async function pickerSave(page: Page, value: string) {
   await expect(page.getByTestId('picker')).toBeVisible();

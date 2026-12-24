@@ -1,6 +1,6 @@
-// The training week as data: moving days, ticks through a change of program, and the weeks as they were planned and done.
+// The training week as data: moving days, the day a changed program starts, and the weeks as they were planned and done.
 import { expect, test } from 'vitest';
-import { afterKey, daysIn, moveSession, pace, swapDays, ticksAfter, trainWeeks, weeksOf } from '$core/workout';
+import { afterKey, boardDays, changesFrom, daysIn, moveSession, pace, swapDays, trainWeeks, weeksOf } from '$core/workout';
 import type { Plan, Session, SessionLog } from '$core/records';
 import { dayAt, heightAt, ridge, xOf } from '$ui/ridge';
 
@@ -18,13 +18,31 @@ test('a session moves with the cardio linked to it, and a day swaps with the day
   expect(afterKey('k'.repeat(24))).toHaveLength(20); // the record schema's longest key
 });
 
-test("today's ticks through a change of program: kept as the day's own, back to the program's when it has them again", () => {
-  const wed = '2026-11-11', a = s('a', 2), b = s('b', 3), walk = s('w', 2, 30);
-  const logs = [done(wed, 'a'), done('2026-11-04', 'a'), done(wed, 'w', walk), { ...done(wed, 'b'), status: 'skipped' as const }];
-  expect(ticksAfter(logs, [a, b], [b], wed)).toEqual([done(wed, 'a', a)]);
-  expect(ticksAfter(logs, [a, b], swapDays([a, b], 2, 3), wed)).toEqual([done(wed, 'a', a)]); // moved off today
-  expect(ticksAfter(logs, [a, b], [a], wed)).toEqual([]);
-  expect(ticksAfter([done(wed, 'a', a)], [b], [a, b], wed)).toEqual([done(wed, 'a')]);
+test('a changed program starts today, and tomorrow once a session of today is done', () => {
+  const wed = '2026-11-11', plan = [s('a', 2), s('b', 3)];
+  expect(changesFrom(plan, [], wed)).toBe(wed);
+  expect(changesFrom(plan, [done(wed, 'a')], wed)).toBe('2026-11-12');
+  expect(changesFrom(plan, [{ ...done(wed, 'a'), status: 'skipped' }], wed)).toBe(wed);
+  expect(changesFrom(plan, [done('2026-11-04', 'a')], wed)).toBe(wed); // last week's
+  expect(changesFrom(plan, [done(wed, 'w', s('w', 2, 30))], wed)).toBe(wed); // a walk is no part of the plan
+});
+
+test("the board shows each day as its plan had it, and what the program has there from next week", () => {
+  const was = [s('mon', 0), s('wed', 2, 45), s('fri', 4)], now = [{ ...s('fri', 0), name: 'fri' }, s('wed', 2, 45), s('new', 1, 30), s('mon', 4)];
+  const rows = (first: string, logs: SessionLog[] = []) => boardDays(trainWeeks({ plans: [plan(first, was), plan('2026-11-11', now)], sessions: now, logs, today: '2026-11-11' }, 1)[0], now, first)
+    .map((r) => [r.d, r.items.map((i) => `${i.session.key}${i.status ? ' done' : ''}`).join(), r.later ? 'later' : r.before ? 'before' : '', r.own.map((x) => x.key).join()]);
+  expect(rows('2026-11-01', [done('2026-11-09', 'mon')])).toEqual([
+    [6, '', '', ''],
+    [0, 'mon done', 'later', 'fri'], // Monday was done to its own plan; Friday's comes next week
+    [1, '', 'later', 'new'], // it rested, and the program now trains
+    [2, 'wed', '', 'wed'],
+    [3, '', '', ''],
+    [4, 'mon', '', 'mon'],
+    [5, '', '', ''],
+  ]);
+  // begun on Tuesday: Monday had nothing to do, and a walk logged on it is all it has
+  expect(rows('2026-11-10')[1]).toEqual([0, 'fri', 'before', 'fri']);
+  expect(rows('2026-11-10', [done('2026-11-09', 'w', s('w', 0, 20))])[1]).toEqual([0, 'w done', 'later', 'fri']);
 });
 
 test('weeks run Sunday to Saturday, show the plan in force each day, and invent none before the first', () => {
