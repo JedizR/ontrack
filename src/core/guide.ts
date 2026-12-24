@@ -45,10 +45,11 @@ export type GuideInput = {
 
 const first = (dates: string[]) => dates.sort()[0];
 
-/** The guide for today, or null outside the plan's first week. */
+/** The guide for today, or null outside the plan's first week. Meals from a week or more before the plan are someone back again,
+ *  not new; one put on yesterday is not. */
 export function firstWeek(g: GuideInput): Guide | null {
   const age = daysBetween(g.start, g.today);
-  if (age < 0 || age >= GUIDE_DAYS) return null;
+  if (age < 0 || age >= GUIDE_DAYS || g.meals.some((d) => daysBetween(d, g.start) >= GUIDE_DAYS)) return null;
   const within = (d: string) => d >= g.start && d <= g.today;
   const mealOn = first(g.meals.filter(within));
   const weighOn = first(g.weights.filter((d) => within(d) && d > g.start));

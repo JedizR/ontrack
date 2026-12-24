@@ -26,7 +26,7 @@ const WIGGLE = [0, 0.2, -0.3, 0.1, 0.3, -0.2, -0.1];
 const DAYS = 21, FALL = 0.03;
 const weighIns = Array.from({ length: DAYS }, (_, day) => ({ day, kg: you.weightKg - FALL * day + WIGGLE[day % 7] }));
 const trend = smooth(weighIns.map((w) => w.kg));
-export const points = weighIns.map((w, i) => ({ day: w.day, value: w.kg, trend: trend[i], facts: [`${w.kg.toFixed(1)} kg`] }));
+export const points = weighIns.map((w, i) => ({ day: w.day, value: w.kg, trend: trend[i] }));
 const days = weighIns.map(({ day }) => ({ day, target: on(now, day % 7), intake: on(now, day % 7), items: 3, closed: true }));
 const result = checkin({ today: DAYS - 1, plan: now, profile: { sex: you.sex, heightCm: you.heightCm, experience: you.experience }, weighIns, days, trendKg: trend[DAYS - 1] });
 export const corrected = result.plan ? on(result.plan, MONDAY) : target.train;

@@ -30,7 +30,8 @@ test('a known barcode is logged at an amount; the user can correct it and go bac
   await expect(page.getByTestId('product-source')).toContainText('Values from Open Food Facts');
   await card(page).getByRole('button', { name: '100 g' }).click();
   await expect(kcal(page)).toContainText('473');
-  await type(page, 'product-grams', '120');
+  await type(page, 'product-grams', '112'); // between two ticks, it stays as typed
+  await expect(page.getByTestId('product-grams').getByRole('textbox')).toHaveValue('112');
   await card(page).getByRole('button', { name: '2 servings' }).click();
   await expect(kcal(page)).toContainText('520');
 
@@ -65,7 +66,7 @@ test('an unknown barcode is read from its label, saved, then found offline', asy
   await context.setOffline(true);
   await barcode(page, '8850999220017');
   await expect(kcal(page)).toContainText('240');
-  await card(page).getByTestId('card-close').click();
+  await page.getByTestId('card-close').last().click();
   await barcode(page, '8851717040016');
   await expect(page.getByTestId('product-failed')).toContainText('Finding a new product needs a connection.');
 });

@@ -20,28 +20,48 @@ export const train = {
   weekdays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
   weekdaysShort: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
 
-  // the week and the chosen day
+  // the weeks behind, as hills
+  weeks: {
+    none: 'Every session you mark done raises a hill here',
+    first: (n: string) => `Trained ${n} ${n === '1' ? 'day' : 'days'} this week`,
+    pace: (n: string) => `${n} ${n === '1' ? 'day' : 'days'} a week`,
+    up: (n: string, was: string) => `${n} ${n === '1' ? 'day' : 'days'} a week, up from ${was}`,
+    same: (n: string) => `${n} ${n === '1' ? 'day' : 'days'} a week, the same as before`,
+    down: (n: string, was: string) => `${n} ${n === '1' ? 'day' : 'days'} a week, ${was} before that`,
+    that: (n: string) => `${n} ${n === '1' ? 'day' : 'days'} that week`,
+    hint: 'Draw a finger across to read a day',
+    label: (n: string) => (n === '1' ? 'This week of training as a line of hills' : `The last ${n} weeks of training, one line each`),
+    row: (date: string, n: string, min: string) => `Week of ${date}, trained ${n} ${n === '1' ? 'day' : 'days'}, ${min} minutes`,
+  },
+
+  // the week
   week: 'Your week',
-  today: 'Today',
   dayToday: (day: string) => `${day}, today`,
-  dayState: (day: string, state: string) => `${day}, ${state}`,
-  states: { done: 'Done', planned: 'Planned', rest: 'Rest' },
-  ofDone: (n: string, of: string) => `${n} of ${of} done`,
   burned: (kcal: string) => `${kcal} kcal burned`,
   burns: (kcal: string) => `${kcal} kcal`,
   done: 'Done',
   skipped: 'Skipped',
   short: (sets: string, from: string, to: string) => `${sets} x ${from === to ? from : `${from} to ${to}`}`,
   rest: 'Rest',
-  restDay: 'Rest day.',
+  onlyToday: 'Only this day. The program does not change.',
   activity: 'Add an activity',
-  removed: 'Activity removed',
+  removed: 'Taken off the day',
+  editSession: 'Edit',
+  move: 'Move',
+  moveTo: (name: string) => `Move ${name} to`,
+  moved: (name: string, day: string) => `${name} moved to ${day}`,
+  swapped: (a: string, b: string) => `${a} and ${b} swapped`,
+  addOn: (day: string) => `Add to ${day}`,
+  hold: 'Hold a day to carry it to another',
 
   // no program yet
-  emptyTitle: 'Plan your training week',
-  emptyLine: 'Your calorie target follows it.',
+  emptyTitle: 'Your week is open',
+  emptyLine: 'A walk counts. Your target follows what you do.',
+  start: 'Start with a program',
+  two: 'Two days a week',
+  twoLine: 'Two full body sessions',
   pick: 'Choose a program',
-  build: 'Build my own',
+  pickLine: 'From two to six days a week',
 
   // what it trains
   trains: 'What it trains',
@@ -82,22 +102,25 @@ export const train = {
 
   // changing it
   edit: 'Change',
-  yours: 'Your week',
   changeDays: 'Change days',
-  change: 'Change program',
-  ownProgram: 'Your own program',
+  changeDaysLine: 'Move sessions to other days',
+  change: 'Another program',
+  changeLine: 'From two to six days a week',
+  ownProgram: 'Your program',
   addSession: 'Add a session',
+  addSessionLine: 'On one day, every week',
+  kcalDay: (kcal: string) => `${kcal} kcal a day`,
+  /** two sessions with one name, told apart by their days */
+  onDay: (day: string, name: string) => `${day} ${name[0].toLowerCase()}${name.slice(1)}`,
   sessionsN: (n: string) => `${n} ${n === '1' ? 'session' : 'sessions'}`,
   minWeek: (n: string) => `${n} min a week`,
   adds: (kcal: string) => `Adds ${kcal} kcal a day on average`,
-  fromTomorrow: 'Targets follow it from tomorrow.',
   saved: 'Program saved',
   deleted: 'Session deleted',
   back: 'Back',
 
   // programs
   templates: 'Programs',
-  perWeek: (n: string) => `${n} days a week`,
   suits: {
     'full-body-3': 'New to lifting, or short on days. Every muscle twice or more a week.',
     'upper-lower-4': 'A year or more of lifting and four free days.',
@@ -108,6 +131,7 @@ export const train = {
   } as Record<string, string>,
   balanceOf: (n: string, total: string, from: string, to: string) => `${n} of ${total} muscles at ${from} to ${to} sets a week`,
   cardioOf: (min: string, from: string, to: string) => `${min} cardio minutes a week. ${from} to ${to} is the range`,
+  was: (what: string) => `Was ${what === 'Rest' ? 'rest' : what}`,
   use: 'Use this program',
   useBody: 'It replaces your current program, from today.',
 

@@ -8,7 +8,7 @@
   import { haptic } from '$ui/haptics';
   import * as t from '$words';
 
-  let { ontext, onnote, start = false }: { ontext: (said: string) => void; /** what is happening, in words; empty when nothing is */ onnote: (line: string) => void; start?: boolean } = $props();
+  let { ontext, onnote, start = false, word }: { /** beside the drawing where a @container has the room */ word?: string; ontext: (said: string) => void; /** what is happening, in words; empty when nothing is */ onnote: (line: string) => void; start?: boolean } = $props();
 
   type Rec = { lang: string; interimResults: boolean; continuous: boolean; start(): void; stop(): void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
   const w = window as unknown as Record<string, new () => Rec>;
@@ -65,7 +65,7 @@
 </script>
 
 {#if canRecord() || Speech}
-  <button type="button" class="press relative grid size-11 flex-none place-items-center rounded-full {on ? 'bg-ink text-canvas' : 'bg-surface text-ink'}" aria-label={on ? t.describe.stop : t.describe.speak} aria-pressed={on} disabled={busy} onclick={toggle} data-testid="mic">
-    {#if on}<span class="bg-ink absolute inset-0 animate-ping rounded-full opacity-25" aria-hidden="true"></span><Square size={16} fill="currentColor" aria-hidden="true" />{:else}<Mic size={20} strokeWidth={2} class={busy ? 'animate-breathe' : ''} aria-hidden="true" />{/if}
+  <button type="button" class="press relative flex h-11 min-w-11 flex-none items-center justify-center gap-1.5 rounded-full {word && !on ? '@[18em]:px-3.5' : ''} {on ? 'bg-ink text-canvas' : 'bg-surface text-ink'}" aria-label={on ? t.describe.stop : t.describe.speak} aria-pressed={on} disabled={busy} onclick={toggle} data-testid="mic">
+    {#if on}<span class="bg-ink absolute inset-0 animate-ping rounded-full opacity-25" aria-hidden="true"></span><Square size={16} fill="currentColor" aria-hidden="true" />{:else}<Mic size={20} strokeWidth={2} class={busy ? 'animate-breathe' : ''} aria-hidden="true" />{#if word}<span class="text-callout hidden font-medium @[18em]:inline" aria-hidden="true">{word}</span>{/if}{/if}
   </button>
 {/if}

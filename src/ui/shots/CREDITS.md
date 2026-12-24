@@ -1,6 +1,6 @@
 # The plates
 
-Each is a crop of a free stock photo: the plate alone, squared, scaled down and saved as WebP. The page rounds the corners. Both licences allow commercial use and changes and ask for no attribution; it is given here anyway.
+Each is a crop of a free stock photo: the plate alone, squared, scaled down and saved as WebP. The landing page and the app's welcome round the corners. The `-soft` ones are the same pictures out of focus: rounded, blurred by 11 px of 400 with 10% room round them, 160 px wide, so nothing is blurred while it moves. Both licences allow commercial use and changes and ask for no attribution; it is given here anyway.
 
 | File | Photo | By | Licence |
 | --- | --- | --- | --- |

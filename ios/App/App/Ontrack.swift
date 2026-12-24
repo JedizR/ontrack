@@ -9,24 +9,25 @@ import WidgetKit
 final class OntrackPlugin: CAPPlugin, CAPBridgedPlugin, NotificationHandlerProtocol {
     let identifier = "OntrackPlugin"
     let jsName = "Ontrack"
-    let pluginMethods: [CAPPluginMethod] = ["haptic", "theme", "allow", "remind", "share"].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
+    let pluginMethods: [CAPPluginMethod] = ["theme", "allow", "remind", "share"].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
+        + [CAPPluginMethod(name: "haptic", returnType: CAPPluginReturnNone)]
 
     override func load() {
         bridge?.notificationRouter.localNotificationHandler = self
-        // ontrack://camera, from the widget
+        // ontrack://camera, write, weigh, train or progress: from a widget, the icon's menu, the control
         NotificationCenter.default.addObserver(forName: .capacitorOpenURL, object: nil, queue: .main) { [weak self] note in
-            if ((note.object as? [String: Any])?["url"] as? URL)?.host == "camera" { self?.openCamera() }
+            if let place = ((note.object as? [String: Any])?["url"] as? URL)?.host { self?.open(place) }
         }
+        DispatchQueue.main.async { self.touch.ready() }
     }
     /// Kept until the page listens, so it also works when the tap started the app.
-    private func openCamera() { notifyListeners("camera", data: [:], retainUntilConsumed: true) }
+    private func open(_ place: String) { notifyListeners("open", data: ["place": place], retainUntilConsumed: true) }
 
+    private let touch = Touch()
+    /// Nothing goes back to the page: it does not wait for a tap to be felt.
     @objc func haptic(_ call: CAPPluginCall) {
-        let done = call.getString("kind") == "done"
-        DispatchQueue.main.async {
-            if done { UINotificationFeedbackGenerator().notificationOccurred(.success) } else { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
-        }
-        call.resolve()
+        let kind = call.getString("kind") ?? "tap"
+        DispatchQueue.main.async { self.touch.play(kind) }
     }
 
     /// The app's own light or dark, for what iOS draws: the keyboard, sheets, the shade behind the clock.
@@ -56,12 +57,11 @@ final class OntrackPlugin: CAPPlugin, CAPBridgedPlugin, NotificationHandlerProto
         call.resolve()
     }
     func willPresent(notification: UNNotification) -> UNNotificationPresentationOptions { [] } // the app is already open
-    func didReceive(response: UNNotificationResponse) { openCamera() }
+    func didReceive(response: UNNotificationResponse) { open("camera") }
 
     // ----- the widget -----
     @objc func share(_ call: CAPPluginCall) {
-        let group = Bundle.main.object(forInfoDictionaryKey: "AppGroup") as? String
-        UserDefaults(suiteName: group)?.set(call.getString("json"), forKey: "day")
+        Shared.write(call.getString("json") ?? "")
         WidgetCenter.shared.reloadAllTimelines()
         call.resolve()
     }
@@ -74,5 +74,33 @@ final class OntrackPlugin: CAPPlugin, CAPBridgedPlugin, NotificationHandlerProto
               let page = URL(string: "https://ontrack-black.vercel.app\(url.path)") else { return nil }
         bridge?.viewController?.present(SFSafariViewController(url: page), animated: true)
         return true
+    }
+}
+
+/// What the thumb feels (haptic() in src/data/native.ts). The generators live as long as the app and are kept awake: one made
+/// for a single tap is gone before the motor has spun up, and nothing is felt. iOS keeps them silent when System Haptics
+/// is off in Settings.
+private final class Touch {
+    private let tick = UISelectionFeedbackGenerator(), note = UINotificationFeedbackGenerator()
+    private let tap = UIImpactFeedbackGenerator(style: .medium), soft = UIImpactFeedbackGenerator(style: .soft), firm = UIImpactFeedbackGenerator(style: .heavy)
+    private var last = 0.0
+
+    func ready() { for g in [tick, note, tap, soft, firm] { g.prepare() } }
+
+    func play(_ kind: String) {
+        if kind == "ready" { return ready() }
+        // ticks that waited while the page was busy would all play at once: only those a finger can tell apart do
+        let now = CACurrentMediaTime()
+        if kind == "tick" && now - last < 0.03 { return }
+        last = now
+        switch kind {
+        case "tick": tick.selectionChanged()
+        case "soft": soft.impactOccurred()
+        case "firm": firm.impactOccurred()
+        case "done": note.notificationOccurred(.success)
+        case "no": note.notificationOccurred(.warning)
+        default: tap.impactOccurred(intensity: 0.75)
+        }
+        ready()
     }
 }

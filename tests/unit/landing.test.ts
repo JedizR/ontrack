@@ -15,6 +15,7 @@ test("the plate's parts are the table's, and sum to its dish", () => {
   expect(egg.kcal).toBe(Math.round(of('egg-fried', egg.grams)));
   expect(oil.kcal).toBe(Math.round(of('oil-vegetable', oil.grams)));
   expect(Math.abs(plate - of('kra-pao-minced-pork-rice-egg', 398))).toBeLessThan(5);
+  expect(readFileSync('src/features/onboarding/Welcome.svelte', 'utf8'), 'the welcome shows the same plate').toContain(`PLATE = ${plate},`);
 });
 
 test('the plate brings the day into its zone, and three weeks of results raise the target', () => {

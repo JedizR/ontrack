@@ -3,7 +3,7 @@
   import { photoUrl } from './photos';
 
   let { name, path, local, size = 'md', class: cls = '' }: { name: string; path?: string | null; local?: string | null; size?: 'sm' | 'md' | 'row' | 'lg' | 'xl'; class?: string } = $props();
-  const SIZE = { sm: 'size-6 text-caption', md: 'size-10 text-callout', row: 'size-13 text-body', lg: 'size-18 text-heading', xl: 'size-24 text-title' };
+  const SIZE = { sm: 'size-6 text-caption', md: 'size-10 text-callout', row: 'size-12 text-body', lg: 'size-18 text-heading', xl: 'size-24 text-title' };
   const initial = $derived(name.trim().charAt(0).toUpperCase());
 </script>
 

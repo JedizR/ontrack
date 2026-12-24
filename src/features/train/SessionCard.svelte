@@ -1,13 +1,7 @@
 <!-- One session: kind, day, length, effort, then its exercises or its cardio setup. Picking and tuning an exercise are
      steps inside the card. Edits a copy; Save changes the program and the targets follow at once. -->
 <script lang="ts">
-  import { untrack, type Component } from 'svelte';
-  import Dumbbell from '@lucide/svelte/icons/dumbbell';
-  import Repeat from '@lucide/svelte/icons/repeat';
-  import HeartPulse from '@lucide/svelte/icons/heart-pulse';
-  import Volleyball from '@lucide/svelte/icons/volleyball';
-  import Flower from '@lucide/svelte/icons/flower-2';
-  import Footprints from '@lucide/svelte/icons/footprints';
+  import { untrack } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
   import Floating from '$ui/Floating.svelte';
   import Button from '$ui/Button.svelte';
@@ -19,11 +13,12 @@
   import { dot } from '$ui/dot';
   import Kinds from '$ui/Kinds.svelte';
   import Minutes from '$ui/Minutes.svelte';
-  import { toast, undoToast } from '$ui/toast.svelte';
-  import { changeProgram } from '$data/actions';
+  import { SESSION_ICONS } from '$ui/session-icons';
+  import { use } from './program';
   import { sessionKcal, type Intensity, type SessionType } from '$core/engine';
   import { LIBRARY } from '$core/tables/exercises';
   import { num } from '$core/format';
+  import { afterKey } from '$core/workout'; // cardio after lifting is a second session on the same day, linked by key
   import type { Program, Session } from '$core/records';
   import * as t from '$words';
   import DayPicker from '$ui/DayPicker.svelte';
@@ -38,30 +33,28 @@
   } = $props();
 
   type Setup = NonNullable<Session['setup']>;
-  const ICONS: Record<SessionType, Component<{ size?: number; strokeWidth?: number }>> = { strength: Dumbbell, circuit: Repeat, cardio: HeartPulse, sport: Volleyball, mobility: Flower, walk: Footprints };
-  const KINDS = (Object.keys(ICONS) as SessionType[]).map((value) => ({ value, label: t.train.types[value], icon: ICONS[value] }));
+  const KINDS = (Object.keys(SESSION_ICONS) as SessionType[]).map((value) => ({ value, label: t.train.types[value], icon: SESSION_ICONS[value] }));
   const MACHINES: Setup['machine'][] = ['treadmill', 'bike', 'elliptical', 'rower', 'stairs', 'outdoor'];
   const INTENSITIES = (['light', 'moderate', 'hard'] as Intensity[]).map((i) => ({ value: i, label: t.train.intensities[i] }));
   // the record schema's limits: 600 minutes a session, 20 exercises, 20 sets, 100 reps
   const MAX = { minutes: 600, exercises: 20, sets: 20, reps: 100 };
   const isCardio = (ty: SessionType) => ty === 'cardio' || ty === 'walk';
   const setupFor = (ty: SessionType): Setup => ({ machine: ty === 'walk' ? 'outdoor' : 'treadmill', speedKmh: 6, inclinePct: 0 });
-  // cardio after lifting is a second session on the same day, linked by key
-  const afterKey = (key: string) => `${key.slice(0, 18)}-c`;
 
   let s = $state<Session>();
   let isNew = $state(false);
   let step = $state<'edit' | 'pick' | number>('edit'); // a number: that exercise
   let after = $state({ on: false, minutes: 30, intensity: 'moderate' as Intensity, setup: setupFor('cardio') });
-  $effect.pre(() => {
-    if (!editing) return;
-    s = editing.session;
-    isNew = editing.isNew;
+  // only on another session: a sync, or another kind picked, while this is open changes nothing here
+  $effect.pre(() => { if (editing) untrack(load); });
+  function load() {
+    s = editing!.session;
+    isNew = editing!.isNew;
     step = 'edit';
     if (isCardio(s.type)) s.setup ??= setupFor(s.type);
-    const key = afterKey(editing.session.key), linked = untrack(() => program.sessions.find((x) => x.key === key)); // a sync while this is open changes nothing here
+    const key = afterKey(s.key), linked = program.sessions.find((x) => x.key === key);
     after = { on: !!linked, minutes: linked?.minutes ?? 30, intensity: linked?.intensity ?? 'moderate', setup: { ...(linked?.setup ?? { ...setupFor('cardio'), inclinePct: 5 }) } };
-  });
+  }
 
   const kcal = $derived(s ? Math.round(sessionKcal(s, weightKg) + (!isCardio(s.type) && after.on ? sessionKcal({ ...s, type: 'cardio', minutes: after.minutes, intensity: after.intensity }, weightKg) : 0)) : 0);
   const exercise = $derived(typeof step === 'number' ? s?.exercises?.[step] : undefined);
@@ -78,13 +71,7 @@
     step = s.exercises.length - 1;
   }
   function commit(sessions: Session[], message: string) {
-    try {
-      undoToast(message, changeProgram({ name: program.name, sessions }));
-    } catch {
-      toast(t.train.tooLarge); // only size can fail: the controls keep every other value inside the schema
-      return;
-    }
-    open = false;
+    if (use({ name: program.name, sessions }, message)) open = false;
   }
   function save() {
     if (!s) return;

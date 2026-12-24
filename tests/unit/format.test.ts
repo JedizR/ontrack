@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import { num } from '$core/format';
+import { weightGap } from '$core/units';
+import { dayName } from '$ui/day-name';
 
 describe('num', () => {
   it('groups thousands and shows decimals only when needed', () => {
@@ -8,4 +10,16 @@ describe('num', () => {
     expect(num(72.456)).toBe('72.46');
     expect(num(2459.6, 0)).toBe('2,460');
   });
+});
+
+test('one weigh-in against the last is said as both are shown', () => {
+  expect(weightGap(59.2, 59.6, 'metric')).toEqual({ less: true, text: '0.4 kg' });
+  expect(weightGap(60.1, 59.6, 'metric')).toEqual({ less: false, text: '0.5 kg' });
+  expect(weightGap(59.6, 59.64, 'metric')).toBeNull();       // both read 59.6
+  expect(weightGap(59.2, 59.6, 'imperial')).toEqual({ less: true, text: '0.9 lb' });
+});
+
+test('a day by the name people use for it', () => {
+  const now = '2026-11-11';
+  expect(['2026-11-11', '2026-11-10', '2026-11-09', '2026-11-05', '2026-11-04', '2026-11-12'].map((d) => dayName(d, now))).toEqual(['Today', 'Yesterday', 'Monday', 'Thursday', 'Nov 4', 'Nov 12']);
 });

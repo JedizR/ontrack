@@ -87,7 +87,7 @@ const look: Look = async ({ page, shot }) => {
   await page.getByTestId('map-locate').click();
   await wait();
   await shot('locate');
-  await page.getByTestId('map-back').click();
+  await page.getByTestId('card-close').last().click();
   await wait(600);
   await page.getByTestId('add-friend').click();
   await page.getByTestId('friend-search').fill('ka');

@@ -27,7 +27,7 @@
           el.appendChild(pr); var px = parseFloat(getComputedStyle(pr).fontSize) || 16; pr.remove();
           var b = apple ? 17 : 16; size = px <= b ? 'm' : px <= b + 3 ? 'l' : 'xl';
         }
-        el.style.setProperty('--fs', String({ m: 1, l: 1.15, xl: 1.3 }[size] || 1));
+        el.style.setProperty('--fs', String({ m: 1, l: 1.2, xl: 1.4 }[size] || 1));
         el.dataset.fs = size;
       } catch (e) { document.documentElement.dataset.theme = 'light'; }
     </script>
@@ -50,14 +50,16 @@
     <script>
       // Today as it was left, before any script has loaded (src/ui/snap.ts)
       try {
-        var s = JSON.parse(localStorage.getItem('ot-snap') || 'null'), now = new Date(), two = function (n) { return ('0' + n).slice(-2); };
+        var s = JSON.parse(localStorage.getItem('ot-snap') || 'null'), now = new Date(), ui = JSON.parse(localStorage.getItem('ot-ui') || '{}'), two = function (n) { return ('0' + n).slice(-2); };
+        if (now.getHours() < (ui.dayEnds || 0)) now.setDate(now.getDate() - 1); // a late day goes on (src/core/dates.ts)
         var link = document.querySelector('link[rel="stylesheet"]');
         if (s && link && s.css === link.getAttribute('href') && s.day === now.getFullYear() + '-' + two(now.getMonth() + 1) + '-' + two(now.getDate())) {
           var d = document.createElement('div');
           d.id = 'snap'; d.innerHTML = s.html;
           d.addEventListener('click', function (e) { var b = e.target.closest('[data-testid]'); if (b) d.dataset.tap = b.dataset.testid; });
-          document.getElementById('app').style.display = 'none';
+          document.getElementById('app').style.cssText = 'visibility: hidden; position: absolute; inset: 0 0 auto'; // out of sight, with the size it will have
           document.body.prepend(d);
+          d.querySelectorAll('[data-left]').forEach(function (e) { e.scrollLeft = e.dataset.left; });
         }
       } catch (e) { /* no storage: an ordinary start */ }
     </script>

@@ -8,7 +8,7 @@ import { validateProgram, PROGRAM_JSON_SCHEMA } from '../../server/coach/program
 import type { CoachInput, CoachProvider } from '../../server/coach/provider';
 import { coachRequest, MAX_BODY_BYTES, type CoachFacts, type CoachRequest, type ProgramRequest } from '$core/coach-api';
 import * as en from '$words';
-import { askFacts, checkinFacts, gapCandidates, gapFacts, weekFacts } from '$core/coach-facts';
+import { askFacts, gapCandidates, gapFacts, weekFacts } from '$core/coach-facts';
 import type { DayStats, WeekStats } from '$core/progress';
 import type { Food } from '$core/tables/foods';
 import { TEMPLATES } from '$core/tables/templates';
@@ -397,16 +397,6 @@ describe('the app side', () => {
       expect(a).toEqual({ source: 'template', text: { headline: en.coach.week.headline, lines: ['You averaged 2,310 kcal against a target of 2,400 kcal.', 'Protein was on track on 5 of 6 days.', 'You finished 3 of 4 sessions.'] } });
       expect(template(req({ kind: 'week', facts: {} })).text.lines).toEqual([en.coach.week.more]);
     });
-    test('the check-in is two sentences for each outcome', () => {
-      const facts = (outcome: string, more: CoachFacts = {}): CoachFacts => ({ rate: fact('+0.3 percent a week'), pace: fact('+0.5 percent a week'), outcome: fact(outcome), ...more });
-      const o = en.coach.values.outcome;
-      const lines = (f: CoachFacts) => template(req({ kind: 'checkin', facts: f })).text.lines;
-      expect(lines(facts(o.up, { change: fact('150 kcal a day') }))).toEqual(['Your weight trend is +0.3 percent a week against a pace of +0.5 percent a week.', 'That gap is why your target goes up by 150 kcal a day.']);
-      expect(lines(facts(o.down, { change: fact('150 kcal a day') }))[1]).toBe('That gap is why your target goes down by 150 kcal a day.');
-      expect(lines(facts(o.stays))[1]).toBe(en.coach.checkin.stays);
-      expect(lines({ outcome: fact(o.data) })).toEqual([en.coach.checkin.few, en.coach.checkin.more]);
-      expect(lines({ ...FACTS, outcome: fact(o.adherence) })).toEqual(['You averaged 2,310 kcal against a target of 2,400 kcal.', en.coach.checkin.first]);
-    });
     test('the gap picks the three with the most protein per kcal, with their own numbers as the reason', () => {
       expect(template(GAP)).toEqual({
         source: 'template', text: { lines: [] },
@@ -553,7 +543,7 @@ const WEEK: WeekStats = {
   start: '2026-11-10',
   days: [day('2026-11-10', { protein: 140 }), day('2026-11-11', { intake: 2400, protein: 90 }), day('2026-11-12', { intake: 0, protein: 0, complete: false })],
   meanIntake: 2350, meanTarget: 2400, meanProtein: 115, onTrack: 2,
-  training: { planned: 2, done: 1, skipped: 0, strength: 1, cardioMinutes: 0, cardioBand: 'below' },
+  training: { planned: 2, done: 1, strength: 1, cardioMinutes: 0 },
 };
 const values = (f: CoachFacts) => Object.fromEntries(Object.entries(f).map(([id, x]) => [id, x.value]));
 /** every built set of facts is one the endpoint accepts */
@@ -577,27 +567,6 @@ describe('weekFacts', () => {
   test('shows the trend in the user\'s units, with its sign', () => {
     expect(weekFacts({ ...input, units: 'imperial', trend: { now: 72, was: 72.5 } }).weight_change.value).toBe('-1.1 lb');
     expect(weekFacts({ ...input, trend: { now: 72, was: 72.01 } }).weight_change.value).toBe('0 kg');
-  });
-});
-
-describe('checkinFacts', () => {
-  const stats: Checkin['stats'] = { days: 21, weighIns: 9, completeDays: 18, ratePctPerWeek: 0.3, meanIntake: 2310, meanTarget: 2400, tdeeObserved: 2652 };
-  test('a raise: the trend against the pace, intake, maintenance and the change', () => {
-    const f = checkinFacts({ stats, proposal: { reason: 'raise', kcalChange: 150 }, goal: 'gain', targetRate: 0.5 });
-    expect(values(f)).toEqual({
-      goal: 'Gain weight', outcome: 'Target goes up', rate: '+0.3 percent a week', pace: '+0.5 percent a week', avg_kcal: '2,310 kcal', target_kcal: '2,400 kcal',
-      days_logged: '18 of 21', weigh_ins: '9', maintenance: '2,650 kcal', change: '150 kcal a day',
-    });
-    accepted(f, 'checkin');
-  });
-  test('a lower, a hold, too few weigh-ins and an adherence outcome', () => {
-    const of = (reason: 'lower' | 'on_track' | 'need_data' | 'adherence', kcalChange: number, s = stats) => checkinFacts({ stats: s, proposal: { reason, kcalChange }, goal: 'lose', targetRate: -0.5 });
-    expect(values(of('lower', -120))).toMatchObject({ outcome: 'Target goes down', change: '120 kcal a day', pace: '-0.5 percent a week' });
-    expect(values(of('on_track', 0))).toMatchObject({ outcome: 'Target stays' });
-    expect(of('on_track', 0).change).toBeUndefined();
-    const few = of('need_data', 0, { ...stats, ratePctPerWeek: null, tdeeObserved: null, meanIntake: null, weighIns: 2 });
-    expect(Object.keys(few)).toEqual(['goal', 'outcome', 'target_kcal', 'days_logged', 'weigh_ins']);
-    expect(values(of('adherence', 0)).outcome).toBe('Reaching the target comes first');
   });
 });
 

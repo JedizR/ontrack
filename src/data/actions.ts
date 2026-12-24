@@ -11,8 +11,9 @@ import { BackendError } from './backend';
 import type { Backend, Box, FailKind } from './backend/types';
 import { roundPosition, wrapBox, type Position } from './geo';
 import { eeeByWeekday, planFromBaseline, type CheckinResult } from '$core/engine';
-import { planFor } from '$core/day';
+import { photoOf, planFor } from '$core/day';
 import { addDays, today } from '$core/dates';
+import { ticksAfter } from '$core/workout';
 import { foodKey, per100Of, type Food } from '$core/tables/foods';
 import { supplementItems } from '$core/supplements';
 import { productItem } from '$core/products';
@@ -43,44 +44,63 @@ export const saveProfile = (p: Profile) => write('profile', ids.profile(), p);
 /** A new plan never replaces an old one: the plan for a date is the newest with effectiveFrom on or before it. */
 export const savePlan = (p: Plan) => write('plan', uid(), p).id;
 export const saveProgram = (p: Program) => write('program', ids.program(), p);
-/** the goal weight on the plan in effect on a day, in place; it moves no target. Null clears it. */
+/** The goal weight on the plan in effect on a day, in place, and on the day before's when it has the same goal: a plan may be
+ * waiting for tomorrow. It moves no target. Null clears it. */
 export function setGoalWeight(date: string, kg: number | null) {
-  const recs = db.live('plan');
-  const rec = recs.find((r) => r.data === planFor(recs, date));
-  if (!rec) return;
-  const { goalWeightKg: _was, ...rest } = rec.data;
-  write('plan', rec.id, kg ? { ...rest, goalWeightKg: kg } : rest);
+  const recs = db.live('plan'), plan = planFor(recs, date), before = planFor(recs, addDays(date, -1));
+  for (const { id, data } of recs.filter((r) => r.data === plan || (r.data === before && before.goal === plan?.goal))) {
+    const { goalWeightKg: _was, ...rest } = data;
+    write('plan', id, kg ? { ...rest, goalWeightKg: kg } : rest);
+  }
 }
 export const logWeight = (date: string, kg: number) => write('weight', ids.weight(date), { date, kg });
-export const saveMeal = (m: Meal, id: string = uid()) => write('meal', id, m).id;
-/** Deletes a meal; its thumbnail leaves storage once Undo has had its time (M9a, the sync round). Returns the undo. */
-export function deleteMeal(id: string) {
-  const had = db.get('meal', id)?.thumb;
-  const undo = remove('meal', id);
-  if (had) void db.dropThumb(id);
+/** A new one wears the drawing a person last chose for that name. */
+export function saveMeal(m: Meal, id: string = uid()) {
+  const mark = m.mark ?? (m.title && !db.get('meal', id) ? db.live('meal').filter((r) => r.data.mark && r.data.title === m.title).sort((a, b) => b.data.at.localeCompare(a.data.at))[0]?.data.mark : undefined);
+  return write('meal', id, mark ? { ...m, mark } : m).id;
+}
+/** Takes a record away; the photo it showed leaves storage once Undo has had its time, unless something else shows it (the
+ * sync round). Returns the undo. */
+function removeWithPhoto(c: 'meal' | 'saved', id: string) {
+  const m = db.get(c, id), pic = m && photoOf(id, m);
+  const undo = remove(c, id);
+  if (pic) void db.dropThumb(pic);
   return undo;
+}
+export const deleteMeal = (id: string) => removeWithPhoto('meal', id);
+/** A photo for a meal that has none of its own. false when it cannot be read, or the meal is gone. */
+export async function addPhoto(id: string, file: Blob) {
+  const p = await preparePhoto(file).catch(() => null);
+  if (!p || !db.get('meal', id)) return false;
+  await saveMealThumb(id, p.thumb);
+  const m = db.get('meal', id);
+  if (m) write('meal', id, { ...copy(m), thumb: true });
+  return !!m;
 }
 export const saveMealThumb = (mealId: string, jpeg: Blob) => db.saveThumb(mealId, jpeg);
 export const saveSaved = (s: Saved, id: string = uid()) => write('saved', id, s).id;
-export const deleteSaved = (id: string) => remove('saved', id);
+export const deleteSaved = (id: string) => removeWithPhoto('saved', id);
 export function useSaved(id: string, at: string) {
   const s = db.get('saved', id);
   if (s) write('saved', id, { ...s, uses: s.uses + 1, lastUsedAt: at });
 }
-/** A logged meal again, on a day: same title and items, a fresh time, no photo. Returns the new meal's id. */
-export function logAgain(m: Meal, date: string, at: string) {
-  return saveMeal({ date, at, title: m.title, method: m.method === 'photo' ? 'saved' : m.method, items: m.items });
+/** A logged meal again, on a day: the same title, items and photo, a fresh time. Returns the new meal's id. */
+export function logAgain(id: string, m: Meal, date: string, at: string) {
+  const pic = photoOf(id, m);
+  return saveMeal({ date, at, title: m.title, method: m.method === 'photo' ? 'saved' : m.method, items: m.items, ...(pic ? { pic } : {}), ...(m.part ? { part: m.part } : {}), ...(m.mark ? { mark: m.mark } : {}) });
 }
-/** A saved meal logged on a day; it counts a use. Returns how to take both back. */
+/** A meal put on its day; from a saved one, that counts a use. The undo takes both back. */
+export function logMeal(m: Meal, savedId?: string) {
+  const s = savedId ? db.get('saved', savedId) : undefined, was = s && copy(s);
+  const id = saveMeal(m);
+  if (was) useSaved(savedId!, m.at);
+  return { id, undo: () => { deleteMeal(id); if (was) saveSaved(was, savedId); } };
+}
+/** A saved meal logged on a day, as it is. */
 export function logSaved(id: string, date: string, at: string) {
   const s = db.get('saved', id);
-  if (!s) return null;
-  const was = JSON.parse(JSON.stringify(s)) as Saved; // a plain copy of the store's proxy, for undo
-  const mealId = saveMeal({ date, at, title: s.title, method: 'saved', items: s.items });
-  useSaved(id, at);
-  return () => { deleteMeal(mealId); saveSaved(was, id); };
+  return s ? logMeal({ date, at, title: s.title, method: 'saved', items: s.items, ...(s.pic ? { pic: s.pic } : {}), ...(s.mark ? { mark: s.mark } : {}) }, id) : null;
 }
-/** Keep a meal to log again from Saved. */
 /** Remembers the numbers the user corrected these items to, per 100 g, for the next time each food is logged (F15).
  * An item without grams, or with values no food has (over 1,000 kcal or 100 g of a macro in 100 g, a typo), is not
  * remembered. */
@@ -104,13 +124,17 @@ export function savedFor(m: Pick<Meal, 'items'>): string | null {
   const sig = (items: MealItem[]) => JSON.stringify(items.map((i) => [i.name, Math.round(i.kcal), i.grams ?? 0]));
   return db.live('saved').find((r) => sig(r.data.items) === sig(m.items))?.id ?? null;
 }
-export const saveAsMeal = (m: Meal, title: string) => saveSaved({ title, items: m.items, uses: 0, lastUsedAt: m.at });
+/** Keeps a meal to log again; over `savedId`, the kept one as it is now. `pic`: the meal whose photo it shows. */
+export function saveAsMeal(m: Meal, title: string, pic?: string, savedId?: string) {
+  const was = savedId ? db.get('saved', savedId) : undefined;
+  return saveSaved({ title, items: m.items, uses: was?.uses ?? 0, lastUsedAt: was?.lastUsedAt ?? m.at, ...(pic ? { pic } : {}), ...(m.mark ? { mark: m.mark } : {}) }, savedId);
+}
 /** A supplement set up from its label, or changes to one. Returns its id. */
 export const saveSupplement = (s: Supplement, id: string = uid()) => write('supplement', id, s).id;
 /** Removes a supplement; what was logged from it keeps its numbers. Returns the undo. */
 export const removeSupplement = (id: string) => remove('supplement', id);
 /**
- * A supplement logged on a day, or a logged one changed (`mealId`, keeping its day, at the time given). Its items come
+ * A supplement logged on a day, or a logged one changed (`mealId`), at the day and time given. Its items come
  * from the supplement's current label. A new entry's amount and mix become the next start; correcting an old entry
  * leaves the start alone. Returns the undo: the entry gone (or as it was) and the last amount and mix back.
  */
@@ -121,14 +145,10 @@ export function logSupplement(id: string, scoops: number, milk: { food: Food; gr
   const before = mealId ? db.get('meal', mealId) : undefined;
   const old = before && copy(before);
   const items = supplementItems(id, s, scoops, milk ? { ...milk, mine: db.get('food', milk.food.id)?.per100 } : undefined);
-  const newId = saveMeal({ ...(old ?? { date, method: 'supplement' as const }), at, title: s.name, items }, mealId);
+  const newId = saveMeal({ ...(old ?? { method: 'supplement' as const }), date, at, title: s.name, items }, mealId);
   const { lastMix: _, ...rest } = was;
   if (!mealId) saveSupplement({ ...rest, lastScoops: scoops, ...(milk ? { lastMix: { foodId: milk.food.id, grams: milk.grams } } : {}) }, id);
-  return () => {
-    if (old) return void saveMeal(old, newId);
-    deleteMeal(newId);
-    saveSupplement(was, id);
-  };
+  return { id: newId, undo: () => { if (old) return void saveMeal(old, newId); deleteMeal(newId); saveSupplement(was, id); } };
 }
 /** A product kept under its barcode: confirmed from its label, corrected, or logged from Open Food Facts. */
 export const saveProduct = (p: Product, code: string) => write('product', code, p).id;
@@ -141,10 +161,7 @@ export function logProduct(code: string, p: Product, grams: number, date: string
   const was = before && copy(before);
   const id = saveMeal({ date, at, title: p.name, method: 'barcode', items: [productItem(code, p, grams)] }); // checked first
   saveProduct({ ...copy(p), lastG: grams }, code);
-  return () => {
-    deleteMeal(id);
-    if (was) saveProduct(was, code);
-  };
+  return { id, undo: () => { deleteMeal(id); if (was) saveProduct(was, code); } };
 }
 /** What a barcode finds: the user's product, Open Food Facts' (`empty` when it has no nutrition), or nothing. */
 export type Found =
@@ -195,7 +212,8 @@ const kept = (p: Program) => p.sessions.map(({ exercises: _, ...s }) => s);
  * every day before keeps its targets and sessions. A plan already waiting for a later day (a check-in accepted today, an
  * edit made before R2 under "from tomorrow") is written again on its own day with the new program, keeping its own
  * numbers, so the change is not lost when that day comes. Plans from before plans kept their sessions get the old
- * program's first. Returns the undo: the old program back, the new plans gone.
+ * program's first. What was ticked today stays done: a session the new program does not have today becomes the day's own.
+ * Returns the undo: the old program and today's ticks back, the new plans gone.
  */
 export function changeProgram(p: Program) {
   recSchema.parse({ collection: 'program', id: ids.program(), updatedAt: 0, data: SCHEMAS.program.parse(p) }); // before any write
@@ -227,17 +245,23 @@ export function changeProgram(p: Program) {
       made.push(savePlan({ ...numbers, effectiveFrom: date, ...(goalWeightKg ? { goalWeightKg } : {}), tdeeSource, source: 'edit', sessions: kept(p) }));
     }
   }
+  const slog = (l: SessionLog) => write('slog', ids.slog(l.date, l.sessionKey), l);
+  const ticks = copy(ticksAfter(db.live('slog').map((r) => r.data), was.sessions, p.sessions, today()));
+  const ticked = ticks.map((l) => copy(db.get('slog', ids.slog(l.date, l.sessionKey))!));
+  ticks.forEach(slog);
   saveProgram(p);
   return () => {
     saveProgram(was);
+    // one taken off the day since then stays off
+    ticked.filter((l) => db.get('slog', ids.slog(l.date, l.sessionKey))).forEach(slog);
     for (const id of made) remove('plan', id);
   };
 }
 export const logSession = (l: SessionLog) => {
   const id = ids.slog(l.date, l.sessionKey);
-  // a plain Done keeps the sets already logged that day; Skipped clears them
-  const kept = l.status === 'done' && !l.workout ? db.get('slog', id)?.workout : undefined;
-  return write('slog', id, kept ? { ...l, workout: copy(kept) } : l);
+  // a plain Done keeps the sets already logged that day, and what the activity was; Skipped clears the sets
+  const { workout, extra } = db.get('slog', id) ?? {}, kept = l.status === 'done' && workout ? { workout } : {};
+  return write('slog', id, copy({ ...kept, ...(extra ? { extra } : {}), ...l }));
 };
 export const clearSessionLog = (date: string, key: string) => remove('slog', ids.slog(date, key));
 export const saveCheckin = (c: Checkin) => write('checkin', ids.checkin(c.date), c);

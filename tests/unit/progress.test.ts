@@ -2,9 +2,12 @@
 // docs/SCIENCE.md come out of the screens' own path. Also when a check-in is due.
 import { describe, expect, test } from 'vitest';
 import { OUTCOMES, seedRecords } from '../../dev/seed';
-import { account, checkinDueOn, trainingOf, type DayStats, type Records } from '$core/progress';
+import { checkinDueOn, checkinWhen } from '$core/checkin-when';
+import { account, trainingOf, type DayStats, type Records } from '$core/progress';
+import { badges } from '$core/badges';
 import { dayTarget, eeeByWeekday } from '$core/engine';
-import type { Plan, Rec } from '$core/records';
+import { addDays, sundayOf, weekdayOf } from '$core/dates';
+import type { Meal, Plan, Rec } from '$core/records';
 
 const TODAY = '2026-11-11';
 function records(recs: Rec[]): Records {
@@ -107,13 +110,17 @@ describe('due', () => {
 describe('the training card (F20)', () => {
   test('from the seeded marks: four sessions planned a week, all done but today\'s', () => {
     const weeks = account(records(seedRecords('on_track', TODAY))).weeks(TODAY, 4);
-    expect(weeks.slice(0, 3).map((w) => w.training)).toEqual(Array(3).fill({ planned: 4, done: 4, skipped: 0, strength: 4, cardioMinutes: 0, cardioBand: 'below' }));
-    expect(weeks[3].training).toMatchObject({ planned: 4, done: 3, strength: 3 }); // today's session is not marked yet
+    expect(weeks.map((w) => w.start)).toEqual(['2026-10-18', '2026-10-25', '2026-11-01', '2026-11-08']); // Sundays
+    expect(weeks.slice(0, 3).map((w) => w.training)).toEqual(Array(3).fill({ planned: 4, done: 4, strength: 4, cardioMinutes: 0 }));
+    expect(weeks[3].days.map((d) => d.date)).toEqual(['2026-11-08', '2026-11-09', '2026-11-10', TODAY]); // the days so far
+    expect(weeks[3].training).toMatchObject({ planned: 2, done: 1, strength: 1 }); // Monday's, and today's not marked yet
   });
   test('a week before the account began plans nothing', () => {
-    expect(account(records(seedRecords('on_track', TODAY))).weeks(TODAY, 5)[0].training).toMatchObject({ planned: 0, done: 0 });
+    const weeks = account(records(seedRecords('on_track', TODAY))).weeks(TODAY, 6);
+    expect(weeks[0].training).toMatchObject({ planned: 0, done: 0 });
+    expect(weeks[1].training).toMatchObject({ planned: 2, done: 2 }); // it began on that Thursday
   });
-  test('done and skipped marks, strength sessions, and cardio minutes against the WHO range', () => {
+  test('done and skipped marks, strength sessions, and cardio minutes, hard ones double', () => {
     const s = (key: string, type: 'strength' | 'cardio' | 'walk', minutes: number, intensity: 'light' | 'moderate' | 'hard' = 'moderate') =>
       ({ key, weekday: 0, name: key, type, minutes, intensity });
     const day = (sessions: DayStats['sessions']) => ({ sessions }) as DayStats;
@@ -122,8 +129,112 @@ describe('the training card (F20)', () => {
       day([{ session: s('lift2', 'strength', 60), status: 'skipped' }, { session: s('walk', 'walk', 45), status: 'done' }]), // 3.8 METs: once
       day([{ session: s('run', 'cardio', 30) }]), // not marked: not done
     ]);
-    expect(t).toEqual({ planned: 5, done: 3, skipped: 1, strength: 1, cardioMinutes: 125, cardioBand: 'below' });
-    expect(trainingOf([day([{ session: s('bike', 'cardio', 80), status: 'done' }])]).cardioBand).toBe('inRange');
-    expect(trainingOf([day([{ session: s('bike', 'cardio', 160), status: 'done' }])]).cardioBand).toBe('above');
+    expect(t).toEqual({ planned: 5, done: 3, strength: 1, cardioMinutes: 125 });
   });
+});
+
+describe('where the check-in stands', () => {
+  const plan = (effectiveFrom: string, d: Partial<Plan> = {}) => ({ updatedAt: 1, data: { effectiveFrom, source: 'onboarding', goal: 'gain', ratePctPerWeek: 0.5, baseline: 1900, ...d } as Plan });
+  const SUN = 6; // 2026-11-01, 08, 15 and 22 are Sundays
+  test('the first comes on the weekday after two weeks, and the wait runs from the plan', () => {
+    expect(checkinWhen([plan('2026-10-28')], SUN, '2026-11-04', [])).toEqual({ due: false, next: '2026-11-15', from: '2026-10-28' });
+  });
+  test('due on its day, and still there for the days after it', () => {
+    const plans = [plan('2026-10-28')];
+    expect(checkinWhen(plans, SUN, '2026-11-15', [])).toMatchObject({ due: true, next: '2026-11-15' });
+    expect(checkinWhen(plans, SUN, '2026-11-18', [])).toMatchObject({ due: true, next: '2026-11-18' });
+    expect(checkinWhen(plans, SUN, '2026-11-22', [])).toMatchObject({ due: true, next: '2026-11-22' });
+  });
+  test('once made, the next is a week on and the wait runs from it, late or not', () => {
+    const plans = [plan('2026-10-28')];
+    expect(checkinWhen(plans, SUN, '2026-11-15', ['2026-11-15'])).toEqual({ due: false, next: '2026-11-22', from: '2026-11-15' });
+    expect(checkinWhen(plans, SUN, '2026-11-20', ['2026-11-18'])).toEqual({ due: false, next: '2026-11-22', from: '2026-11-18' });
+  });
+  test('a new target restarts the two weeks: an unopened one goes, and an accepted one is not asked again', () => {
+    const plans = [plan('2026-10-28'), plan('2026-11-17', { goal: 'lose', source: 'edit' })];
+    expect(checkinWhen(plans, SUN, '2026-11-16', [])).toMatchObject({ due: true });
+    expect(checkinWhen(plans, SUN, '2026-11-18', [])).toEqual({ due: false, next: '2026-12-06', from: '2026-11-17' });
+    const accepted = [plan('2026-10-28'), plan('2026-11-16', { source: 'checkin' })];
+    expect(checkinWhen(accepted, SUN, '2026-11-15', ['2026-11-15'])).toEqual({ due: false, next: '2026-11-29', from: '2026-11-15' });
+  });
+  test('what it needs, counted in the three weeks it will read', () => {
+    const need = (o: (typeof OUTCOMES)[number]) => account(records(seedRecords(o, TODAY)));
+    expect(need('raise').checkinNeeds(TODAY, TODAY)).toEqual({ weighIns: 13, days: 12, enough: true });
+    expect(need('need_data').checkinNeeds(TODAY, TODAY)).toEqual({ weighIns: 6, days: 12, enough: false });
+    // a week on, the first of the three weeks has gone
+    expect(need('raise').checkinNeeds('2026-11-18', TODAY)).toMatchObject({ weighIns: 8, enough: true });
+  });
+});
+
+test('looking back starts with the earliest meal, and the check-in still counts from the plan', () => {
+  const recs = records(seedRecords('raise', TODAY));
+  const before: Meal = { ...recs.meals[0], date: '2026-09-02', at: '2026-09-02T05:00:00.000Z' };
+  const a = account({ ...recs, meals: [...recs.meals, before] });
+  expect([a.start, a.first]).toEqual(['2026-09-02', '2026-10-15']);
+  expect(a.day('2026-09-02')).toMatchObject({ items: 1 });
+  expect(a.checkinOn(TODAY)).toEqual(account(recs).checkinOn(TODAY));
+  expect(account(recs).start).toBe('2026-10-15');
+});
+
+test('one maintenance: measured when three weeks can, else the last check-in, else the formula', () => {
+  const recs = records(seedRecords('raise', TODAY)), few = records(seedRecords('need_data', TODAY));
+  expect(account(recs).maintenance(TODAY)).toEqual({ kcal: expect.closeTo(2223, 6), from: 'measured' });
+  expect(account(few).maintenance(TODAY)).toEqual({ kcal: expect.closeTo(2025.64, 1), from: 'formula' });
+  few.plans[0].data = { ...few.plans[0].data, tdeeSource: 'measured' };
+  expect(account(few).maintenance(TODAY)?.from).toBe('checkin');
+});
+
+describe('the day a goal weight is reached', () => {
+  const base = records(seedRecords('raise', TODAY));
+  /** a weigh-in a day for `n` days, `perDay` kg apart, off by `noise` one way and the other */
+  const at = (perDay: number, goal: number, { n = 21, noise = 0 } = {}) => account({ ...base, weights: Array.from({ length: n }, (_, i) => ({ date: addDays(TODAY, i + 1 - n), kg: 70 + perDay * i + (i % 2 ? noise : -noise) })) }).goalDate(TODAY, goal);
+  test('a steady rate gives one day', () => {
+    const now = account({ ...base, weights: Array.from({ length: 21 }, (_, i) => ({ date: addDays(TODAY, i - 20), kg: 70 - 0.05 * i })) }).trendOn(TODAY)!;
+    expect(at(-0.05, now - 4.99)).toEqual({ from: '2027-02-19', to: '2027-02-19' }); // 100 days
+  });
+  test('a noisy one gives a range around it, wider the noisier', () => {
+    const wide = (noise: number) => { const r = at(-0.05, 65, { noise })!; return (Date.parse(r.to) - Date.parse(r.from)) / 86400000; };
+    expect(wide(0.2)).toBeGreaterThan(3);
+    expect(wide(0.5)).toBeGreaterThan(wide(0.2));
+  });
+  test('none when the weight goes the other way, holds, is there, or could take years', () => {
+    expect(at(0.05, 65)).toBeNull();
+    expect(at(0, 65)).toBeNull();
+    expect(at(-0.01, 65, { noise: 0.6 })).toBeNull(); // the slow end is not a loss at all
+    expect(at(-0.004, 60)).toBeNull();
+  });
+  test('none from too few weigh-ins or too short a time', () => {
+    expect(at(-0.05, 65, { n: 7 })).toBeNull();
+    expect(at(-0.05, 65, { n: 13 })).toBeNull();
+    expect(at(-0.05, 65, { n: 14 })).not.toBeNull();
+  });
+});
+
+describe('one finding', () => {
+  const base = records(seedRecords('raise', TODAY));
+  /** four weeks eaten to `kcal(date)` */
+  const eating = (kcal: (date: string) => number) => {
+    const half = (date: string) => ({ name: 'x', kcal: kcal(date) / 2, protein: 0, carbs: 0, fat: 0, source: 'manual' as const });
+    const meals = Array.from({ length: 28 }, (_, i) => addDays(TODAY, -i)).map((date): Meal => ({ date, at: `${date}T05:00:00.000Z`, title: '', method: 'quick', items: [half(date), half(date)] }));
+    return account({ ...base, meals }).finding(TODAY);
+  };
+  const wobble = (date: string) => (Number(date.slice(8)) % 5) * 40;
+  test('less on training days, more at weekends: the clearer one is said', () => {
+    expect(eating((d) => 2300 + wobble(d) - ([0, 2, 4, 5].includes(weekdayOf(d)) ? 200 : 0))).toEqual({ on: 'training', kcal: expect.any(Number) });
+    expect(eating((d) => 2300 + wobble(d) + (weekdayOf(d) >= 5 ? 400 : 0))).toEqual({ on: 'weekend', kcal: 400 });
+  });
+  test('nothing when the days are alike, the difference is small, or could be chance', () => {
+    expect(eating((d) => 2300 + wobble(d))).toBeNull();
+    expect(eating((d) => 2300 + (weekdayOf(d) >= 5 ? 60 : 0))).toBeNull();
+    expect(eating((d) => 1600 + (Number(d.slice(8)) * 7919 % 1500) + (weekdayOf(d) >= 5 ? 120 : 0))).toBeNull();
+  });
+  test('nothing from a few days', () => expect(account(base).finding(sundayOf(TODAY))).toBeNull());
+});
+
+test('a badge knows the day it was earned: the third day kept, whatever is between them', () => {
+  const kept = badges(['2026-11-02', '2026-10-30', '2026-11-02', '2026-11-09'].map((date) => ({ date, method: 'quick' as const })));
+  expect(kept.days).toBe(3);
+  expect(kept.all.find((b) => b.id === 3)).toMatchObject({ earned: true, on: '2026-11-09' });
+  expect(kept.all.find((b) => b.id === 'photo')).toMatchObject({ earned: false, on: undefined });
+  expect(kept.next).toBe(7);
 });

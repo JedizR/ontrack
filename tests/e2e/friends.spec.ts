@@ -20,7 +20,7 @@ async function phone(browser: Browser, s: string, email: string, options = {}) {
   return page;
 }
 const toast = (page: Page, text: string) => expect(page.getByTestId('toast').filter({ hasText: text })).toBeVisible();
-const close = (page: Page, card: string) => page.getByTestId(card).getByTestId('card-close').click();
+const close = (page: Page, card: string) => page.getByTestId(`${card}-host`).getByTestId('card-close').click();
 /** the tab comes back: the app asks for news */
 const wake = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 
@@ -49,7 +49,7 @@ test('two friends: ask, accept, fill the table, look, stop sharing, remove', { t
   await wake(rin);
   await expect(rin.getByTestId('friends-badge')).toBeVisible();
   await openFriends(rin);
-  await expect(rin.getByTestId('request')).toContainText('@nan_eats wants to be friends');
+  await expect(rin.getByTestId('request')).toContainText(/@nan_eats\s*Wants to be friends/);
   await rin.getByTestId('request-accept').click();
   await toast(rin, 'You and Nan are friends');
   await expect(rin.getByTestId('request')).toHaveCount(0);
@@ -99,7 +99,7 @@ test('two friends: ask, accept, fill the table, look, stop sharing, remove', { t
   await expect(nan.getByTestId('friend')).toHaveCount(0);
 });
 
-test("the first visit, from a friend's link: a name and a handle, then the friend is there to add", async ({ page }) => {
+test("the first visit, from a friend's link: a name and a username, then the friend is there to add", async ({ page }) => {
   const s = await open(page);
   await person(page, s!, 'rin@example.com', { handle: 'rin', name: 'Rin' });
   await page.goto('/?friend=rin');
@@ -113,7 +113,7 @@ test("the first visit, from a friend's link: a name and a handle, then the frien
   await expect(page.getByTestId('profile-save')).toBeDisabled();
   await page.getByTestId('profile-name').fill('Nan');
   await handle.fill('Rin');
-  await expect(note).toHaveText('That handle is taken. Try another.');
+  await expect(note).toHaveText('That username is taken. Try another.');
   await handle.fill('nan eats');
   await expect(note).toHaveText('Use letters, numbers and underscores only.');
   await handle.fill('@Nan_Eats');
@@ -149,12 +149,12 @@ test('the board: off until you turn it on, dates only, and it follows your days'
   await expect(page.getByRole('listitem', { name: 'Rin, 2 days logged' })).toBeVisible();
   await expect.poll(seen).toEqual([]);
 
-  // the first meal of a day adds it, the last one gone takes it away; two each is one group
+  // the first meal of a day adds it, the last one gone takes it away
   const app = (f: string) => page.evaluate(`(() => { const { actions } = window.ontrack; ${f} })()`);
   const meal = (id: string, date: string) => `actions.saveMeal({ date: '${date}', at: '${date}T03:00:00.000Z', title: 'Rice', method: 'quick', items: [{ name: 'Rice', kcal: 200, protein: 4, carbs: 45, fat: 0, source: 'manual' }] }, '${id}');`;
   await app(meal('a', TODAY) + meal('b', TODAY) + meal('c', '2026-11-09') + meal('d', '2026-11-01'));
   await expect.poll(seen).toEqual(['2026-11-09', TODAY]);
-  await expect(page.getByTestId('board-group')).toHaveCount(1);
+  await expect(page.getByRole('listitem', { name: 'You, 2 days logged' })).toBeVisible();
   await app("actions.deleteMeal('a'); actions.deleteMeal('c');");
   await expect.poll(seen).toEqual([TODAY]);
 
@@ -202,7 +202,7 @@ test('the map: pins group and page; no photo, no place, no connection and no Web
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByTestId('map-message')).toContainText('Location is off for Ontrack.');
 
-  await page.getByTestId('map-back').click();
+  await page.getByTestId('food-map-host').getByTestId('card-close').click();
   await expect(page.getByTestId('food-map')).toHaveCount(0);
   await page.context().setOffline(true);
   await page.getByTestId('open-map').click();

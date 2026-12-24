@@ -11,9 +11,9 @@ export const social = {
 
   // the first visit
   setup: 'Eat together',
-  setupLine: 'Pick a name and a handle, and add the people you eat with. They see only what you share.',
+  setupLine: 'Pick a name and a username, and add the people you eat with. They see only what you share.',
   setupAction: 'Pick a name',
-  invited: (h: string) => `Pick a name and a handle, then add @${h}. They see only what you share.`,
+  invited: (h: string) => `Pick a name and a username, then add @${h}. They see only what you share.`,
 
   // today's table
   table: "Today's table",
@@ -32,7 +32,6 @@ export const social = {
 
   // this week
   week: 'This week',
-  days: (n: string) => (n === '1' ? 'Day' : 'Days'),
   weekRow: (name: string, n: string) => `${name}, ${n} ${n === '1' ? 'day' : 'days'} logged`,
   showDays: 'Show my days to friends',
   showDaysLine: 'Friends who show theirs see which days you logged. Never what you ate or weigh.',
@@ -57,12 +56,12 @@ export const social = {
 
   // people
   people: 'People',
-  wants: (handle: string) => `@${handle} wants to be friends`,
+  wants: 'Wants to be friends',
   accept: 'Accept',
   decline: (name: string) => `Decline ${name}'s request`,
   sent: 'Request sent',
   withdraw: 'Withdraw',
-  noFriends: 'No friends here yet. Add one by handle or send your link.',
+  noFriends: 'No friends here yet. Find one by username or send your link.',
   offline: 'Friends need a connection. What you share goes out when you are back online.',
   failed: 'Could not reach your friends.',
   gone: 'That profile is gone',
@@ -74,12 +73,13 @@ export const social = {
   // adding someone
   add: 'Add',
   addFriend: 'Add a friend',
-  search: "Your friend's handle",
+  search: "Your friend's username",
   requested: 'Requested',
   isFriend: 'Friends',
-  noMatch: (typed: string) => `No one has a handle starting with ${typed}.`,
+  noMatch: (typed: string) => `No username starts with ${typed}. Send them your link instead.`,
   sentTo: (name: string) => `Request sent to ${name}`,
   sendLink: 'Send my link',
+  linkLine: 'Or send your link: it opens Ontrack with your name ready to add.',
   linkText: (handle: string) => `Add me on Ontrack, I am @${handle}`,
   linkCopied: 'Link copied',
 
@@ -90,16 +90,16 @@ export const social = {
   removePhoto: 'Remove',
   name: 'Name',
   nameHint: 'Your first name',
-  handleLabel: 'Handle',
+  handleLabel: 'Username',
   handleHint: 'nan_eats',
   handleRule: '3 to 20 letters, numbers or underscores.',
   available: 'Available',
-  taken: 'That handle is taken. Try another.',
+  taken: 'That username is taken. Try another.',
   badHandle: 'Use letters, numbers and underscores only.',
-  handleOffline: 'Choosing a handle needs a connection.',
+  handleOffline: 'Choosing a username needs a connection.',
   showProgram: 'Show my program to friends',
   showProgramLine: 'Your training days and sessions. Never your weight or targets.',
-  findable: 'Anyone on Ontrack can find your handle, name and photo. Only friends see what you share.',
+  findable: 'Anyone on Ontrack can find your username, name and photo. Only friends see what you share.',
   save: 'Save',
   saved: 'Profile saved',
   badPhoto: 'That picture could not be read. Try another.',

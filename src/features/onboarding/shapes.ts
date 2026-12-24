@@ -1,7 +1,7 @@
 // What the line does for each question. Every shape is the same number of points, so any one can become any other; the
 // dot is a share of the way along. A box is where the page leaves room for it.
 export type Box = { x: number; y: number; w: number; h: number };
-export type Shape = { points: Float64Array; at: number; thick: number; dot: number; /** comes round to where it began: reached by bending */ round?: boolean };
+export type Shape = { points: Float64Array; at: number; thick: number; dot: number; /** comes round to where it began: a line opens into it */ round?: boolean; /** round: how much of it is in ink, when that is not up to the dot */ ink?: number };
 
 export const N = 281;
 const THIN = 4, DOT = 8;
@@ -71,34 +71,19 @@ export function ring({ x, y, w, h }: Box, at: number): Shape {
   return { points, at, thick: S, dot: S / 2 + 1.5, round: true };
 }
 
-/** The way each piece points, how long it is, and the middle of the whole: a line as something that can be bent. */
-function pieces(p: Float64Array) {
-  const turn = new Float64Array(N - 1), long = new Float64Array(N - 1);
-  for (let i = 0, was = 0; i < N - 1; i++) {
-    const dx = p[i * 2 + 2] - p[i * 2], dy = p[i * 2 + 3] - p[i * 2 + 1], a = Math.atan2(dy, dx);
-    long[i] = Math.hypot(dx, dy);
-    turn[i] = was = long[i] ? a + 2 * Math.PI * Math.round((was - a) / (2 * Math.PI)) : was;   // the full turn of a ring, not back to 0
+/** The ring lying shut on a line: its two halves are the same line, one over the other, in the ring's own order. From there every
+    point goes straight to its place, so a line opens into the ring as an eye does: as wide as it was all the way, and never across
+    itself or the words over it. The other way round, the ring shuts into the next line. */
+export function shut(line: Float64Array, ring: Float64Array) {
+  const out = new Float64Array(N * 2);
+  let l = Infinity, r = -Infinity;
+  for (let i = 0; i < N * 2; i += 2) { l = Math.min(l, ring[i]); r = Math.max(r, ring[i]); }
+  for (let i = 0; i < N * 2; i += 2) {
+    const u = ((ring[i] - l) / (r - l)) * (N - 1), j = Math.min(N - 2, Math.floor(u)) * 2, f = u - j / 2;
+    out[i] = line[j] + (line[j + 2] - line[j]) * f;
+    out[i + 1] = line[j + 1] + (line[j + 3] - line[j + 1]) * f;
   }
-  return { turn, long, middle: middle(p) };
+  return out;
 }
-function middle(p: Float64Array): [number, number] {
-  let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
-  for (let i = 0; i < N * 2; i += 2) { l = Math.min(l, p[i]); r = Math.max(r, p[i]); t = Math.min(t, p[i + 1]); b = Math.max(b, p[i + 1]); }
-  return [(l + r) / 2, (t + b) / 2];
-}
-/** From one shape to another by turning every piece of it, as wire is bent: it never crosses itself, and draws in on the way to
-    stay clear of the words. Writes into `out`. */
-export function bend(from: Float64Array, to: Float64Array) {
-  const a = pieces(from), b = pieces(to), mix = (x: number, y: number, k: number) => x + (y - x) * k;
-  return (out: Float64Array, k: number) => {
-    const drawn = 1 - 0.3 * Math.sin(Math.PI * k);
-    out[0] = out[1] = 0;
-    for (let i = 0; i < N - 1; i++) {
-      const t = mix(a.turn[i], b.turn[i], k), l = mix(a.long[i], b.long[i], k) * drawn;
-      out[i * 2 + 2] = out[i * 2] + Math.cos(t) * l;
-      out[i * 2 + 3] = out[i * 2 + 1] + Math.sin(t) * l;
-    }
-    const [x, y] = middle(out), dx = mix(a.middle[0], b.middle[0], k) - x, dy = mix(a.middle[1], b.middle[1], k) - y;
-    for (let i = 0; i < N * 2; i += 2) { out[i] += dx; out[i + 1] += dy; }
-  };
-}
+/** where on the shut ring the line's dot is, on the upper half: from its left end (3/4 round) over the top (0) to its right end (1/4) */
+export const lid = (at: number) => (at < 0.5 ? 0.75 + at / 2 : (at - 0.5) / 2);

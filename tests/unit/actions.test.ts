@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto';
 import { beforeAll, expect, test, vi } from 'vitest';
 import { db } from '$data/store.svelte';
-import { changeProgram, deleteMeal, findPeople, logReviewed, findProduct, forgetFood, listFriends, logAgain, logProduct, logSaved, logSupplement, logWeight, rememberFoods, removeSupplement, saveMeal, savePlan, saveProduct, saveProfile, saveProgram, saveSaved, saveSocial, saveSupplement, shareMeal, shareProduct, unshareMeal } from '$data/actions';
+import { addPhoto, changeProgram, clearSessionLog, deleteMeal, deleteSaved, findPeople, logReviewed, findProduct, forgetFood, listFriends, logAgain, logMeal, logProduct, logSaved, logSupplement, logWeight, rememberFoods, removeSupplement, saveMeal, savePlan, saveProduct, saveProfile, saveProgram, saveAsMeal, saveSaved, saveSocial, saveSupplement, shareMeal, shareProduct, unshareMeal } from '$data/actions';
 import { session } from '$data/session.svelte';
 import { createMockServer, MOCK_CODE } from '../../dev/mock-backend';
 import { createMockBackend } from '$data/backend/mock';
@@ -14,13 +14,14 @@ import foods from '$core/tables/foods.json';
 import { KINDS, MILKS, PRESET_FOOD, perScoopOf, scoopOf, supplementItems } from '$core/supplements';
 import { dayView, mealSource, planFor } from '$core/day';
 import type { MealItem, Plan, Product, Session, Supplement } from '$core/records';
-import { logSession } from '$data/actions';
+import { logSession, setGoalWeight } from '$data/actions';
 import { ids } from '$core/records';
 
 beforeAll(() => db.open('actions-test'));
 // a profile photo is redrawn on a canvas, which node has not: stand in with a marked JPEG, and refuse an empty file
 vi.mock('$data/photo', async (actual) => ({
   ...(await actual<typeof import('$data/photo')>()),
+  preparePhoto: async (b: Blob) => (b.size ? { photo: b, thumb: new Blob([new Uint8Array([255, 216, 255, 1])], { type: 'image/jpeg' }) } : Promise.reject(new Error('not an image'))),
   avatarPhoto: async (b: Blob) => (b.size ? new Blob([new Uint8Array([255, 216, 255, 0])], { type: 'image/jpeg' }) : Promise.reject(new Error('not an image'))),
 }));
 
@@ -46,17 +47,51 @@ test('a delete is a tombstone with an undo that brings the record back, newer', 
 
 test('a meal logs again with a fresh day and time; a saved meal counts a use, and its undo takes both back', () => {
   const items = [{ name: 'Oats', grams: 80, kcal: 303, protein: 10.5, carbs: 54, fat: 5.5, source: 'db' as const }];
-  const again = logAgain({ date: '2026-11-10', at: '2026-11-10T01:00:00.000Z', title: 'Oats', method: 'photo', items, thumb: true }, '2026-11-12', '2026-11-12T02:00:00.000Z');
-  expect(db.get('meal', again)).toEqual({ date: '2026-11-12', at: '2026-11-12T02:00:00.000Z', title: 'Oats', method: 'saved', items });
+  const again = logAgain('photographed', { date: '2026-11-10', at: '2026-11-10T01:00:00.000Z', title: 'Oats', method: 'photo', items, thumb: true }, '2026-11-12', '2026-11-12T02:00:00.000Z');
+  // it shows the photo of the first one, and one made from it leads to that same photo
+  expect(db.get('meal', again)).toEqual({ date: '2026-11-12', at: '2026-11-12T02:00:00.000Z', title: 'Oats', method: 'saved', items, pic: 'photographed' });
+  expect(db.get('meal', logAgain(again, db.get('meal', again)!, '2026-11-13', '2026-11-13T02:00:00.000Z'))?.pic).toBe('photographed');
 
   const sid = saveSaved({ title: 'Breakfast', items, uses: 2, lastUsedAt: '2026-11-01T01:00:00.000Z' });
-  const undo = logSaved(sid, '2026-11-12', '2026-11-12T03:00:00.000Z')!;
-  const meal = Object.values(db.data.meal).find((r) => r.data.at === '2026-11-12T03:00:00.000Z')!;
+  const { id: made, undo } = logSaved(sid, '2026-11-12', '2026-11-12T03:00:00.000Z')!;
+  const meal = db.data.meal[made];
   expect(meal.data.method).toBe('saved');
   expect(db.get('saved', sid)?.uses).toBe(3);
   undo();
   expect(db.get('meal', meal.id)).toBeUndefined();
   expect(db.get('saved', sid)).toEqual({ title: 'Breakfast', items, uses: 2, lastUsedAt: '2026-11-01T01:00:00.000Z' });
+});
+
+test('a photo stays for as long as something shows it: the meal it was taken for can go first', async () => {
+  const items = [{ name: 'Toast', kcal: 160, protein: 5, carbs: 30, fat: 2, source: 'db' as const }];
+  const first = saveMeal({ date: '2026-11-10', at: '2026-11-10T01:00:00.000Z', title: 'Toast', method: 'quick', items });
+  expect(await addPhoto(first, new Blob([]))).toBe(false);
+  expect(db.get('meal', first)?.thumb).toBeUndefined();
+  expect(await addPhoto(first, new Blob(['x']))).toBe(true);
+  expect(db.get('meal', first)?.thumb).toBe(true);
+  const copy = logAgain(first, db.get('meal', first)!, '2026-11-12', '2026-11-12T01:00:00.000Z');
+  const kept = saveAsMeal(db.get('meal', copy)!, 'Toast', first);
+  // each one that goes asks for the photo to go; a sync round lets it, once nothing shows it
+  deleteMeal(first);
+  expect(db.thumbUsed(first), 'two still show it').toBe(true);
+  deleteMeal(copy);
+  expect(db.thumbUsed(first), 'the kept one still shows it').toBe(true);
+  deleteSaved(kept);
+  expect(db.thumbUsed(first)).toBe(false);
+  expect(db.dropQueue().map((d) => d.id)).toContain(first);
+});
+
+test('a drawing picked for a name is worn by the next meal of that name, not by one already logged', () => {
+  const meal = (at: string, mark?: string) => ({ date: at.slice(0, 10), at, title: 'Mum\'s special', method: 'quick' as const, items: [], ...(mark ? { mark } : {}) });
+  const old = saveMeal(meal('2026-11-08T05:00:00.000Z'));
+  saveMeal(meal('2026-11-09T05:00:00.000Z', 'soup'));
+  expect(db.get('meal', saveMeal(meal('2026-11-10T05:00:00.000Z')))?.mark).toBe('soup');
+  saveMeal({ ...db.get('meal', old)!, title: 'Mum\'s special' }, old);
+  expect(db.get('meal', old)?.mark).toBeUndefined();
+  const { id, undo } = logMeal(meal('2026-11-11T05:00:00.000Z', 'wok'));
+  expect(db.get('meal', id)?.mark).toBe('wok');
+  undo();
+  expect(db.get('meal', id)).toBeUndefined();
 });
 
 test('a program change starts a plan today (R2: the target moves at once); the days before keep theirs, and undo takes it back', () => {
@@ -83,6 +118,35 @@ test('a program change starts a plan today (R2: the target moves at once); the d
   undo();
   expect(db.get('program', 'program')).toEqual({ name: '', sessions });
   expect(planFor(db.live('plan'), '2026-11-12')?.source).toBe('onboarding');
+  vi.useRealTimers();
+});
+
+test('what was ticked today stays done when the program changes, and undo gives the program its tick back', () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 10, 25, 10)); // a Wednesday
+  const date = '2026-11-25', strength: Session = { key: 'wed', weekday: 2, name: 'Lower A', type: 'strength', minutes: 60, intensity: 'moderate' };
+  saveProgram({ name: 'Mine', sessions: [strength] });
+  const { exercises: _, ...planned } = strength, kept = savePlan({ ...JSON.parse(JSON.stringify(planFor(db.live('plan'), date))), effectiveFrom: '2026-11-18', sessions: [planned] });
+  logSession({ date, sessionKey: 'wed', status: 'done' });
+  logSession({ date: '2026-11-18', sessionKey: 'wed', status: 'done' });
+  const log = () => db.get('slog', ids.slog(date, 'wed'));
+  const day = () => dayView({ plan: planFor(db.live('plan'), date)!, sex: 'male', mode: 'matched', date, sessions: db.get('program', 'program')!.sessions, logs: db.live('slog').map((r) => r.data), meals: [] }).sessions;
+
+  const undo = changeProgram({ name: 'Other', sessions: [{ ...strength, key: 'mon', weekday: 0 }] });
+  expect(log()).toEqual({ date, sessionKey: 'wed', status: 'done', extra: strength });
+  expect(day()).toMatchObject([{ session: { name: 'Lower A' }, status: 'done' }]);
+  expect(db.get('slog', ids.slog('2026-11-18', 'wed'))?.extra).toBeUndefined(); // a day before today is its own plan's
+  undo();
+  expect(log()).toEqual({ date, sessionKey: 'wed', status: 'done' });
+  expect(day()).toMatchObject([{ session: { key: 'wed' }, status: 'done' }]);
+
+  // taken off the day before the undo: it does not come back
+  const again = changeProgram({ name: 'Other', sessions: [] });
+  clearSessionLog(date, 'wed');
+  again();
+  expect(log()).toBeUndefined();
+  clearSessionLog('2026-11-18', 'wed');
+  db.remove('plan', kept);
   vi.useRealTimers();
 });
 
@@ -137,19 +201,20 @@ test('supplements: two scoops with milk become the day\'s items; the last amount
   expect(supplementItems('c', { ...whey, scoopG: 0 }, 1)[0]).not.toHaveProperty('grams');
 
   const id = saveSupplement(whey);
-  const undo = logSupplement(id, 2, { food: milk, grams: 300 }, '2026-11-12', '2026-11-12T00:30:00.000Z')!;
+  const { undo } = logSupplement(id, 2, { food: milk, grams: 300 }, '2026-11-12', '2026-11-12T00:30:00.000Z')!;
   const entry = db.live('meal').find((r) => r.data.method === 'supplement')!;
   expect(entry.data).toMatchObject({ date: '2026-11-12', title: 'Whey', items: [{ kcal: 240, protein: 48, scoops: 2, supplementId: id }, { foodId: 'milk-whole', grams: 300, kcal: 183 }] });
   expect(db.get('supplement', id)).toMatchObject({ lastScoops: 2, lastMix: { foodId: 'milk-whole', grams: 300 } });
 
-  // corrected later: the same day at the time given, water now, from the current label; the next start stays the
+  // corrected later: moved to the day and time given, water now, from the current label; the next start stays the
   // last logged
   saveSupplement({ ...db.get('supplement', id)!, perScoop: { ...whey.perScoop, kcal: 130 } }, id);
-  const back = logSupplement(id, 1, null, '2026-11-20', '2026-11-12T01:15:00.000Z', entry.id)!;
-  expect(db.get('meal', entry.id)).toMatchObject({ date: '2026-11-12', at: '2026-11-12T01:15:00.000Z', items: [{ kcal: 130, scoops: 1 }] });
+  const { undo: back } = logSupplement(id, 1, null, '2026-11-11', '2026-11-11T01:15:00.000Z', entry.id)!;
+  expect(db.get('meal', entry.id)).toMatchObject({ date: '2026-11-11', at: '2026-11-11T01:15:00.000Z', items: [{ kcal: 130, scoops: 1 }] });
   expect(db.get('meal', entry.id)!.items).toHaveLength(1);
   expect(db.get('supplement', id)).toMatchObject({ lastScoops: 2, lastMix: { foodId: 'milk-whole', grams: 300 } });
   back();
+  expect(db.get('meal', entry.id)).toMatchObject({ date: '2026-11-12' });
   expect(db.get('meal', entry.id)!.items).toHaveLength(2);
   saveSupplement({ ...db.get('supplement', id)!, perScoop: whey.perScoop }, id);
 
@@ -179,7 +244,7 @@ test('products: the saved one first, then Open Food Facts; logging keeps it with
     expect((await findProduct('0000000000000')).kind).toBe('failed');
     if (found.kind !== 'found') return;
 
-    const undo = logProduct('8850987101021', found.product, 110, '2026-11-12', '2026-11-12T12:00:00+07:00');
+    const { undo } = logProduct('8850987101021', found.product, 110, '2026-11-12', '2026-11-12T12:00:00+07:00');
     expect(db.get('product', '8850987101021')).toMatchObject({ lastG: 110, source: 'off' });
     const meal = db.live('meal').find((r) => r.data.method === 'barcode')!;
     expect(meal.data.items).toEqual([{ name: found.product.name, grams: 110, kcal: 520, protein: 10, carbs: 68, fat: 22, source: 'off', barcode: '8850987101021' }]);
@@ -363,6 +428,30 @@ test('a plain Done keeps the sets logged that day, and Skipped clears them', () 
   expect(db.get('slog', id)?.workout).toEqual(workout);
   logSession({ ...day, status: 'skipped' });
   expect(db.get('slog', id)?.workout).toBeUndefined();
+});
+
+test('an activity marked done again stays the activity it was', () => {
+  const day = { date: '2026-11-11', sessionKey: 'xwalk' }, extra: Session = { key: 'xwalk', weekday: 2, name: 'Walk', type: 'walk', minutes: 30, intensity: 'light' };
+  logSession({ ...day, status: 'done', extra });
+  logSession({ ...day, status: 'done' });
+  expect(db.get('slog', ids.slog(day.date, day.sessionKey))?.extra).toEqual(extra);
+  clearSessionLog(day.date, day.sessionKey)();
+  expect(db.get('slog', ids.slog(day.date, day.sessionKey))?.extra).toEqual(extra);
+  clearSessionLog(day.date, day.sessionKey);
+});
+
+test('a goal weight is kept through a plan that waits for tomorrow, and stays off a plan with another goal', () => {
+  const today = planFor(db.live('plan'), '2026-12-01')!, made = [savePlan({ ...today, goal: 'gain', effectiveFrom: '2026-12-01' })];
+  made.push(savePlan({ ...today, goal: 'gain', effectiveFrom: '2026-12-02', source: 'checkin' }));
+  const at = (d: string) => planFor(db.live('plan'), d)?.goalWeightKg;
+  setGoalWeight('2026-12-02', 70);
+  expect([at('2026-12-01'), at('2026-12-02')]).toEqual([70, 70]);
+  setGoalWeight('2026-12-02', null);
+  expect([at('2026-12-01'), at('2026-12-02')]).toEqual([undefined, undefined]);
+  made.push(savePlan({ ...today, goal: 'lose', effectiveFrom: '2026-12-03' }));
+  setGoalWeight('2026-12-03', 55);
+  expect([at('2026-12-02'), at('2026-12-03')]).toEqual([undefined, 55]);
+  made.forEach((id) => db.remove('plan', id));
 });
 
 test("a program change also reaches a plan already waiting for a later day, keeping that plan's own numbers", () => {

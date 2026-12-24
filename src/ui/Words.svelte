@@ -17,7 +17,7 @@
   {#each options as o, i (o.title)}
     <button type="button" role={many ? 'checkbox' : 'radio'} aria-checked={o.on} class="word relative py-2.5 text-left transition-colors duration-[var(--d-settle)] active:opacity-60 {small ? 'text-subhead min-h-12' : 'text-heading min-h-14 short:min-h-12 short:py-2'} {o.on || !picked ? 'text-ink' : 'text-ink-3'}" style="--i: {i}" onclick={() => { haptic(); o.pick(); }} data-testid={o.id}>
       <span class="relative block">
-        {#if many}<i class="border-edge absolute top-[0.5lh] left-0 grid size-6 -translate-y-1/2 place-items-center rounded-full border-[1.75px]" aria-hidden="true"><i class="mark bg-ink text-canvas grid size-6 flex-none place-items-center rounded-full" class:on={o.on}><Check size={14} strokeWidth={3} /></i></i>
+        {#if many}<i class="border-edge absolute top-[0.5lh] left-0 grid size-6 -translate-y-1/2 place-items-center rounded-full border-[1.75px]" aria-hidden="true"><i class="mark bg-ink text-canvas absolute -inset-[1.75px] grid place-items-center rounded-full" class:on={o.on}><Check size={14} strokeWidth={3} /></i></i>
         {:else}<i class="absolute top-0 left-0 h-[1lh] w-3" data-dot aria-hidden="true"></i>{/if}
         <span class="block text-balance transition-[translate] duration-[var(--d-move)] ease-[var(--spring)]" style:translate={many ? '40px' : o.on ? '26px' : '0'} style:margin-right={many ? '40px' : '26px'}>{o.title}</span>
         {#if o.line}<span class="text-callout mt-0.5 block font-normal tracking-normal transition-[translate] duration-[var(--d-move)] ease-[var(--spring)] {o.on || !picked ? 'text-ink-2' : ''}" style:translate={many ? '40px' : o.on ? '26px' : '0'} style:margin-right={many ? '40px' : '26px'}>{o.line}</span>{/if}

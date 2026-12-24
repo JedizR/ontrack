@@ -1,4 +1,4 @@
-/** The science in Settings (M9a): groups and keys in src/lib/data/science.ts, citations in src/lib/data/sources.ts */
+/** The science in Settings : groups and keys in src/core/tables/science.ts */
 export const science = {
   title: 'The science',
   intro: 'Every number Ontrack uses, where it comes from and how sure it is.',
@@ -94,6 +94,8 @@ export const science = {
     tdeeClamp: 'Largest maintenance change at a check-in',
     moveClamp: 'Largest target change at a check-in',
     adherence: 'How close intake must be to the target',
+    goalDate: 'When a goal weight is dated, and how far ahead',
+    finding: 'When a difference between days is worth saying',
     setPrimary: 'A set for a muscle it mainly trains',
     setSecondary: 'A set for a muscle it also trains',
     setsBuilding: 'Weekly sets per muscle, building',

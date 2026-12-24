@@ -1,7 +1,10 @@
 // A plan turned into the numbers a screen shows: the day's target and the lines that sum to it.
-import { calorieBand, calorieStatus, dayCounts, dayMacros, dayTarget, floorFor, rawTarget, sessionKcal, tdeeAvg, weeklyEee, U, V, type CalorieMode, type PlanNumbers, type Sex } from './engine';
+import { baseline, calorieBand, calorieStatus, dayCounts, dayMacros, dayTarget, floorFor, rawTarget, sessionKcal, tdeeAvg, weeklyEee, U, V, type CalorieMode, type Neat, type PlanNumbers, type Sex } from './engine';
 import { daysBetween, timeOf, weekdayOf } from './dates';
 import type { Meal, MealItem, Plan, Session, SessionLog } from './records';
+
+/** kcal off the target that nobody needs told: the day is simply on track. */
+export const NEAR = 50;
 
 type Week = Pick<PlanNumbers, 'baseline' | 'eeeByWeekday' | 'delta'>;
 
@@ -20,15 +23,17 @@ export const targetWith = (p: Week, sex: Sex, eee: number) =>
 /**
  * "How this was calculated": resting energy, daily movement, training, the goal adjustment and any lift to the floor,
  * as whole numbers that add up exactly to the rounded target. Rounding lands on daily movement, itself an estimate.
+ * `results` is what the check-ins moved: a measured plan's baseline against the formula's, for the movement in `neat`.
  */
-export function targetParts(p: Week & Pick<PlanNumbers, 'bmr'>, sex: Sex, eee: number) {
+export function targetParts(p: Week & Pick<PlanNumbers, 'bmr'> & Partial<Pick<Plan, 'tdeeSource'>>, sex: Sex, eee: number, neat?: Neat) {
   const total = targetWith(p, sex, eee);
   const r = (x: number) => Math.round(x) || 0; // never -0
   const bmr = r(p.bmr);
   const training = r(eee);
   const goal = r(p.delta);
   const floorLift = r(Math.max(0, floorFor(sex) - (p.baseline + eee + p.delta)));
-  return { bmr, movement: total - bmr - training - goal - floorLift, training, goal, floorLift, total };
+  const results = neat && p.tdeeSource === 'measured' ? r(p.baseline - baseline(p.bmr, neat)) : 0;
+  return { bmr, movement: total - bmr - training - goal - floorLift - results, results, training, goal, floorLift, total };
 }
 
 /**
@@ -57,6 +62,15 @@ export function totals(items: MealItem[]): Totals {
   return t;
 }
 
+const r1 = (n: number) => Math.round(n * 10) / 10;
+/** A food at this many times its amount: whole kcal and grams, macros to one decimal. */
+export function times(i: MealItem, k: number): MealItem {
+  if (k === 1) return i;
+  const out: MealItem = { ...i, kcal: Math.round(i.kcal * k), protein: r1(i.protein * k), carbs: r1(i.carbs * k), fat: r1(i.fat * k) };
+  if (i.grams !== undefined) out.grams = Math.round(i.grams * k);
+  return out;
+}
+
 /** Where a meal's numbers came from: any estimate makes it an estimate, then a supplement's typical values, the user's
  * own (Yours), a label, Open Food Facts; typed numbers only, a quick add; otherwise the table. */
 export function mealSource(items: MealItem[]): 'database' | 'estimate' | 'manual' | 'yours' | 'off' | 'label' | 'typical' {
@@ -76,9 +90,10 @@ export function dayView({ plan, sex, mode, date, sessions, logs, meals }: DayInp
   const today = (plan.sessions ?? sessions).filter((s) => s.weekday === weekday);
   const status = (key: string) => logs.find((l) => l.date === date && l.sessionKey === key)?.status;
   const skipped = today.length > 0 && today.every((s) => status(s.key) === 'skipped');
-  // an activity added on the day adds its own energy, in either mode, to that day only
+  // an activity added on the day adds its own energy, in either mode, to that day only; one the plan has on another day is
+  // already in an even week
   const extras = logs.filter((l) => l.date === date && l.extra).map((l) => l.extra!);
-  const added = extras.reduce((a, s) => a + sessionKcal(s, plan.weightKg), 0);
+  const added = extras.filter((x) => mode !== 'even' || !(plan.sessions ?? sessions).some((s) => s.key === x.key)).reduce((a, s) => a + sessionKcal(s, plan.weightKg), 0);
   const eee = (mode === 'even' ? evenEee(plan) : skipped ? 0 : plan.eeeByWeekday[weekday]) + added;
   const target = targetWith(plan, sex, eee);
   const eaten = totals(meals.flatMap((m) => m.items));
@@ -92,8 +107,19 @@ export function dayView({ plan, sex, mode, date, sessions, logs, meals }: DayInp
     /** the day counts toward consistency (in the band, or past it in the goal's direction) */
     counts: dayCounts(plan.goal, eaten.kcal, target, sex),
     training: (today.length > 0 && !skipped) || extras.length > 0,
-    sessions: [...today.map((s) => ({ session: s, status: status(s.key) })), ...extras.map((s) => ({ session: s, status: 'done' as const, extra: true }))],
+    sessions: [...today.map((s) => ({ session: s, status: status(s.key) })), ...extras.map((s) => ({ session: s, status: 'done' as const, extra: true }))] as { session: Session; status?: SessionLog['status']; /** the day's own, not the program's */ extra?: true }[],
   };
+}
+
+/** The meal whose photo stands for each day: of those with one, the largest. */
+export function dayPhotos(meals: { id: string; data: Meal }[]): Map<string, string> {
+  const best = new Map<string, { id: string; kcal: number }>();
+  for (const { id, data: m } of meals) {
+    if (!m.thumb) continue;
+    const { kcal } = totals(m.items);
+    if (kcal >= (best.get(m.date)?.kcal ?? 0)) best.set(m.date, { id, kcal });
+  }
+  return new Map([...best].map(([date, b]) => [date, b.id]));
 }
 
 const sameMeal = (m: Meal) => `${m.title}|${Math.round(totals(m.items).kcal)}`;
@@ -111,18 +137,21 @@ export function recentMeals<T extends { data: Meal }>(meals: T[], n = 5): T[] {
   return out;
 }
 
+/** The meal whose photo to show for this one: its own, or the one it repeats. */
+export const photoOf = (id: string, m: Pick<Meal, 'thumb' | 'pic'>) => (m.thumb ? id : m.pic);
 /** A meal's name, or its first food's. */
 export const titleOf = (m: Pick<Meal, 'title' | 'items'>) => m.title || m.items[0]?.name || '';
 const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
-/** What to offer again now: meals eaten around this time of day first, the most repeated first, then the newest. */
-export function usualMeals<T extends { data: Meal }>(meals: T[], time: string): T[] {
-  const now = minutes(time), near = new Map<string, number>();
+/** What to offer again now: meals eaten around this time of day first, the most repeated first, then the newest. `only`: no
+ *  others. */
+export function usualMeals<T extends { data: Meal }>(meals: T[], time: string, only = false): T[] {
+  const now = minutes(time) % 1440, near = new Map<string, number>();
   const own = meals.filter((m) => m.data.method !== 'supplement' && m.data.items.length);
   for (const m of own) {
     const gap = Math.abs(minutes(timeOf(m.data.at)) - now);
     if (Math.min(gap, 1440 - gap) <= 90) near.set(sameMeal(m.data), (near.get(sameMeal(m.data)) ?? 0) + 1);
   }
-  return recentMeals(own, 40).sort((a, b) => (near.get(sameMeal(b.data)) ?? 0) - (near.get(sameMeal(a.data)) ?? 0));
+  return recentMeals(only ? own.filter((m) => near.has(sameMeal(m.data))) : own, 40).sort((a, b) => (near.get(sameMeal(b.data)) ?? 0) - (near.get(sameMeal(a.data)) ?? 0));
 }
 
 /** Foods logged before, newest first, each once, with the grams used last time. */

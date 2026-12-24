@@ -6,7 +6,7 @@
   let here = $state(false); // only a tap here celebrates, never a day already done
 </script>
 
-<button type="button" class="press relative grid size-11 flex-none place-items-center disabled:pointer-events-none" aria-pressed={done} aria-label={label} {disabled} onclick={() => { here = !done; if (!done) haptic(); onclick(); }} data-testid={testid}>
+<button type="button" class="press relative grid size-11 flex-none place-items-center disabled:pointer-events-none" aria-pressed={done} aria-label={label} {disabled} onclick={() => { here = !done; if (!done) haptic('done'); onclick(); }} data-testid={testid}>
   <svg viewBox="0 0 28 28" class="size-7 overflow-visible" fill="none" aria-hidden="true">
     <circle cx="14" cy="14" r="13" stroke="var(--edge)" stroke-width="1.75" />
     <circle cx="14" cy="14" r="14" fill="var(--done)" class="fill" class:done />

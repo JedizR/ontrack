@@ -5,16 +5,18 @@
   import Floating from '$ui/Floating.svelte';
   import Button from '$ui/Button.svelte';
   import Chip from '$ui/Chip.svelte';
-  import Count from '$ui/Count.svelte';
   import { dot } from '$ui/dot';
-  import Facts from '$ui/Facts.svelte';
+  import Ruler from '$ui/Ruler.svelte';
   import Skeleton from '$ui/Skeleton.svelte';
   import SourceLabel from '$ui/SourceLabel.svelte';
   import Stepper from '$ui/Stepper.svelte';
   import { cards } from '$ui/cards.svelte';
   import { view } from '$ui/view.svelte';
   import { haptic } from '$ui/haptics';
+  import { toss } from '$ui/toss';
   import { toast, undoToast } from '$ui/toast.svelte';
+  import { prefs } from '$data/prefs.svelte';
+  import { reads } from '$data/reads.svelte';
   import { deleteMeal, findProduct, logProduct, readLabel, saveMeal, saveProduct, shareProduct, type Found, type LabelResult } from '$data/actions';
   import { OFF_SOURCE } from '$core/tables/sources';
   import { MAX_AMOUNT, ZERO, labelProblem, per100From, portionsOf, scaleTo, servingsNear, startOf, type LabelMacros, type Macros } from '$core/products';
@@ -24,6 +26,7 @@
   import type { LabelRead } from '$core/analysis';
   import type { Product } from '$core/records';
   import Capture from './Capture.svelte';
+  import Sum from './Sum.svelte';
 
   type Step = 'finding' | 'product' | 'new' | 'failed' | 'shoot' | 'reading' | 'label';
   const NUTRIENTS = [['kcal', 10], ['protein', 0.5], ['carbs', 0.5], ['fat', 0.5]] as const;
@@ -144,18 +147,19 @@
     saveProduct(product, code);
   }
 
+  let plate = $state<HTMLElement>();
   function add() {
     if (!product || !grams) return;
     haptic();
+    if (prefs.tab !== 0) prefs.tab = 0;
     const p = $state.snapshot(product) as Product;
-    let undo: () => void;
-    if (code) undo = logProduct(code, p, grams, view.date, stampOn(view.date));
-    else {
-      const id = saveMeal({ date: view.date, at: stampOn(view.date), title: p.name, method: 'barcode', items: [{ name: p.name, grams, ...scaleTo(p.per100, grams), source: p.source }] });
-      undo = () => { deleteMeal(id); };
-    }
+    const at = stampOn(view.date);
+    const id = code ? '' : saveMeal({ date: view.date, at, title: p.name, method: 'barcode', items: [{ name: p.name, grams, ...scaleTo(p.per100, grams), source: p.source }] });
+    const made = code ? logProduct(code, p, grams, view.date, at) : { id, undo: () => { deleteMeal(id); } };
+    reads.fresh = made.id;
+    void toss(plate, () => document.querySelector(`[data-pic="${made.id}"]`));
     cards.product = null;
-    undoToast(t.add.logged(p.name), undo);
+    undoToast(t.add.logged(p.name), made.undo);
   }
 
   const readWords = $derived(
@@ -187,13 +191,10 @@
       <Skeleton class="h-11 rounded-md" />
     </div>
   {:else if step === 'product' && product}
-    <div class="flex flex-col gap-4" data-testid="product">
-      <div>
-        {#if product.brand}<p class="text-callout text-ink-2" data-testid="product-brand">{product.brand}</p>{/if}
-        <p class="text-display num" aria-live="polite"><span aria-hidden="true" data-testid="product-kcal"><Count value={item.kcal} /></span><span class="sr-only">{num(item.kcal)}</span> <span class="text-subhead text-ink-3">{t.after.kcal}</span></p>
-        <p class="text-callout text-ink-2 mt-1"><Facts facts={[t.after.proteinN(num(item.protein, 1)), t.after.carbsN(num(item.carbs, 1)), t.after.fatN(num(item.fat, 1))]} /></p>
-      </div>
-      <div class="no-scrollbar -mx-5 flex overflow-x-auto px-2" role="group" {@attach dot()} aria-label={t.search.portion}>
+    <div class="flex flex-col gap-5" data-testid="product">
+      <Sum sum={item} items={[{ ...item, name: product.name, source: product.source }]} over={product.brand} testid="product" bind:plate />
+      <Ruler bind:value={grams} step={5} min={0} max={MAX_AMOUNT} unit={u} label={unitName} testid="product-grams" />
+      <div class="no-scrollbar -mx-6 -mt-3 flex overflow-x-auto px-3" role="group" {@attach dot()} aria-label={t.search.portion}>
         {#each portions as p (p.key)}
           <!-- off every chip, the serving one follows the amount to the nearest half serving; a tap snaps to it -->
           {@const n = p.key === 'serving' && !portions.some((o) => o.grams === grams) ? servingsNear(grams, p.grams) : 1}
@@ -201,7 +202,6 @@
           <Chip selected={grams === g} onclick={() => (grams = g)}>{p.key === 'hundred' ? t.scan.portions.hundred(u) : p.key === 'serving' ? t.scan.portions.serving(num(n, 1)) : t.scan.portions.pack}</Chip>
         {/each}
       </div>
-      <div class="flex flex-wrap items-center justify-between gap-2"><span class="text-body">{t.scan.amount}</span><Stepper bind:value={grams} step={10} min={1} max={MAX_AMOUNT} unit={u} label={unitName} testid="product-grams" /></div>
       <div>
         <p class="text-caption text-ink-3" data-testid="product-source">
           {#if product.source === 'off'}{t.search.from(OFF_SOURCE.name)} <a href={OFF_SOURCE.terms} target="_blank" rel="noopener" class="relative underline after:absolute after:-inset-x-2 after:-inset-y-4">{t.search.terms}</a>{:else}<SourceLabel source={product.source} />{/if}

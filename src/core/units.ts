@@ -23,6 +23,11 @@ export function cmToFtIn(cm: number) {
 /** A weight in the user's units, "72.5 kg" or "159.8 lb". */
 export const weightText = (kg: number, u: Units, decimals = 1) =>
   u === 'metric' ? `${num(kg, decimals)} ${t.after.kg}` : `${num(kgToLb(kg), decimals)} ${t.after.lb}`;
+/** How far a weight is from another as the two are shown, "0.4 kg"; null when they read the same. */
+export function weightGap(kg: number, than: number, u: Units) {
+  const shown = (k: number) => Math.round((u === 'metric' ? k : kgToLb(k)) * 10), d = shown(kg) - shown(than);
+  return d ? { less: d < 0, text: `${num(Math.abs(d) / 10, 1)} ${u === 'metric' ? t.after.kg : t.after.lb}` } : null;
+}
 /** A height in the user's units, "175 cm" or "5 ft 9 in". */
 export function heightText(cm: number, u: Units) {
   if (u === 'metric') return `${num(cm, 0)} ${t.after.cm}`;

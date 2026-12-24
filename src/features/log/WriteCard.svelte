@@ -5,16 +5,14 @@
   import Floating from '$ui/Floating.svelte';
   import Button from '$ui/Button.svelte';
   import Chip from '$ui/Chip.svelte';
-  import Count from '$ui/Count.svelte';
   import { dot } from '$ui/dot';
-  import Facts from '$ui/Facts.svelte';
-  import Row from '$ui/Row.svelte';
+  import Ruler from '$ui/Ruler.svelte';
   import Skeleton from '$ui/Skeleton.svelte';
   import SourceLabel from '$ui/SourceLabel.svelte';
-  import Stepper from '$ui/Stepper.svelte';
   import { cards } from '$ui/cards.svelte';
   import { view } from '$ui/view.svelte';
   import { haptic } from '$ui/haptics';
+  import { toss } from '$ui/toss';
   import { undoToast } from '$ui/toast.svelte';
   import { parse } from '$ui/ruler';
   import { db } from '$data/store.svelte';
@@ -31,7 +29,9 @@
   import { MAX_TEXT } from '$core/analysis';
   import * as t from '$words';
   import type { MealItem } from '$core/records';
+  import AddRow, { plateOf } from './AddRow.svelte';
   import Mic from './Mic.svelte';
+  import Sum from './Sum.svelte';
 
   const MAX_KCAL = 10000, MAX_GRAMS = 5000;
   let q = $state(''), note = $state('');
@@ -56,28 +56,37 @@
   const recent = $derived.by(() => {
     if (!foods) return [];
     const by = new Map(foods.map((f) => [f.id, f]));
-    return recentFoods(db.live('meal').map((r) => r.data)).flatMap((r) => { const food = by.get(r.foodId); return food ? [{ food, grams: r.grams ?? food.portions[0].grams }] : []; });
+    return recentFoods(db.live('meal').map((r) => r.data), 60).flatMap((r) => { const food = by.get(r.foodId); return food ? [{ food, grams: r.grams ?? food.portions[0].grams }] : []; });
   });
   /** this person's own numbers for a food, when they corrected it before */
   const own = (f: Food) => db.get('food', f.id)?.per100;
-  const kcalFor = (f: Food, g: number) => num(Math.round(((own(f) ?? f.per100).kcal * g) / 100));
+  const kcalFor = (f: Food, g: number) => `${num(Math.round(((own(f) ?? f.per100).kcal * g) / 100))} ${t.after.kcal}`;
+  /** as much of it as last time, else its usual serving */
+  const amountOf = (f: Food) => recent.find((r) => r.food.id === f.id)?.grams ?? f.portions[0].grams;
+  const sizeOf = (f: Food, g: number) => f.portions.find((p) => p.grams === g)?.label ?? `${num(g)} ${t.after.g}`;
+  const fine = $derived((picked?.food.portions[0].grams ?? 100) < 40);   // a spoon of it goes gram by gram
   const item = $derived(picked ? itemFor(picked.food, picked.grams, own(picked.food)) : null);
   const cite = $derived(picked ? FOOD_SOURCES[picked.food.source.set] : null);
   const link = $derived(picked?.food.source.url ? { href: picked.food.source.url, text: t.search.page } : cite?.terms ? { href: cite.terms, text: t.search.terms } : null);
 
+  let plate = $state<HTMLElement>();
   const close = () => (cards.write = null);
-  function log(title: string, method: 'search' | 'quick', items: MealItem[]) {
+  function log(title: string, method: 'search' | 'quick', items: MealItem[], from: Element | null | undefined = plate) {
     haptic();
-    const id = saveMeal({ date: view.date, at: stampOn(view.date), title, method, items });
+    if (prefs.tab !== 0) prefs.tab = 0;
+    // in place of a plate that could not be read: at its hour, and Undo brings it back
+    const over = cards.write?.over, read = reads.list.find((r) => r.id === over);
+    const id = saveMeal({ date: read?.date ?? view.date, at: read?.at ?? stampOn(view.date), title, method, items });
     reads.fresh = id;
-    if (cards.write?.over) reads.drop(cards.write.over);
+    void toss(from, () => document.querySelector(`[data-pic="${id}"]`));
+    const back = over && reads.drop(over);
     close();
-    undoToast(t.add.logged(title), () => { deleteMeal(id); });
+    undoToast(t.add.logged(title), () => { deleteMeal(id); if (back) back(); });
   }
-  function add() {
-    if (!picked || !item) return;
+  function add(food: Food | undefined, item: MealItem | null, from?: Element | null) {
+    if (!food || !item) return;
     if (pick) { haptic(); pick(item); return close(); }
-    log(picked.food.name, 'search', [item]);
+    log(food.name, 'search', [item], from);
   }
   function addNumber() {
     if (!kcal || wrong) return;
@@ -101,20 +110,22 @@
 </script>
 
 {#snippet footer()}
-  {#if picked}<Button variant="primary" size="lg" full disabled={!item?.grams} onclick={add} data-testid="search-add">{t.search.add(num(item?.kcal ?? 0))}</Button>
+  {#if picked}<Button variant="primary" size="lg" full disabled={!item?.grams} onclick={() => add(picked?.food, item)} data-testid="search-add">{t.search.add(num(item?.kcal ?? 0))}</Button>
   {:else if code}<Button variant="primary" size="lg" full onclick={() => { cards.product = { code: code! }; close(); }} data-testid="write-code">{t.write.code}</Button>
   {:else if kcal}<Button variant="primary" size="lg" full disabled={!!wrong} onclick={addNumber} data-testid="quick-add">{t.search.add(num(kcal))}</Button>
-  {:else if !pick}<Button variant="primary" size="lg" full disabled={!typed} onclick={read} data-testid="write-read">{t.write.read}</Button>{/if}
+  {:else}<Button variant="primary" size="lg" full onclick={read} data-testid="write-read">{t.write.read}</Button>{/if}
 {/snippet}
 
-<Floating bind:open={() => cards.write !== null, (v) => { if (!v) close(); }} title={picked ? picked.food.name : pick ? t.search.title : t.add.prompt} step={picked?.food.id} testid="write-card" footer={picked || !pick ? footer : undefined} onback={picked ? () => (picked = null) : undefined} backLabel={t.search.back}>
+{#snippet row(f: Food, g: number)}
+  <AddRow title={f.name} facts={[sizeOf(f, g), kcalFor(f, g)]} onopen={() => (picked = { food: f, grams: g })} onadd={(e) => add(f, itemFor(f, g, own(f)), plateOf(e))} testid="result" />
+{/snippet}
+
+<Floating bind:open={() => cards.write !== null, (v) => { if (!v) close(); }} title={picked ? picked.food.name : pick ? t.search.title : t.add.prompt} step={picked?.food.id} testid="write-card" footer={picked || (typed && !pick) ? footer : undefined} onback={picked ? () => (picked = null) : undefined} backLabel={t.search.back}>
   {#if picked && item}
     <div class="flex flex-col gap-5" data-testid="portion">
-      <div>
-        <p class="text-display num" aria-live="polite"><span aria-hidden="true" data-testid="portion-kcal"><Count value={item.kcal} /></span><span class="sr-only">{num(item.kcal)}</span> <span class="text-subhead text-ink-3">{t.after.kcal}</span></p>
-        <p class="text-callout text-ink-2 mt-1.5"><Facts facts={[t.after.proteinN(num(item.protein, 1)), t.after.carbsN(num(item.carbs, 1)), t.after.fatN(num(item.fat, 1))]} /></p>
-      </div>
-      <div class="no-scrollbar -mx-5 flex overflow-x-auto px-2" role="group" {@attach dot()} aria-label={t.search.portion}>
+      <Sum sum={item} items={[item]} testid="portion" bind:plate />
+      <Ruler bind:value={picked.grams} step={fine ? 1 : 5} min={fine ? 1 : 5} max={MAX_GRAMS} unit={t.after.g} label={t.after.grams} testid="portion-grams" />
+      <div class="no-scrollbar -mx-6 -mt-3 flex overflow-x-auto px-3" role="group" {@attach dot()} aria-label={t.search.portion}>
         {#each picked.food.portions as p, i (p.label)}
           <!-- the first portion is the serving: off every chip, it follows the amount to the nearest half -->
           {@const n = i === 0 && p.label.startsWith('1 ') && !picked.food.portions.some((o) => o.grams === picked?.grams) ? servingsNear(picked.grams, p.grams) : 1}
@@ -122,16 +133,15 @@
           <Chip selected={picked.grams === g} onclick={() => { if (picked) picked.grams = g; }}>{n === 1 ? p.label : t.search.times(num(n, 1), p.label)}</Chip>
         {/each}
       </div>
-      <div class="flex items-center justify-between gap-3"><span class="text-body">{t.search.grams}</span><Stepper bind:value={picked.grams} step={10} min={1} max={MAX_GRAMS} unit={t.after.g} label={t.after.grams} testid="portion-grams" /></div>
       <p class="text-caption text-ink-3" data-testid="portion-source">
         {#if item.source === 'yours'}<SourceLabel source="yours" /> <button type="button" class="text-ink-2 min-h-11 underline" onclick={() => picked && forgetFood(picked.food.id)} data-testid="portion-default">{t.meal.useDefault}</button>
         {:else if cite}{t.search.from(cite.name)} {#if link}<a href={link.href} target="_blank" rel="noopener" class="relative underline after:absolute after:-inset-x-2 after:-inset-y-4">{link.text}</a>{/if}{/if}
       </p>
     </div>
   {:else}
-    <div class="bg-surface-2 focus-within:ring-ink flex items-end rounded-md p-1.5 focus-within:ring-2">
+    <div class="bg-surface-2 focus-within:ring-ink @container flex items-end rounded-md p-1.5 focus-within:ring-2">
       <textarea rows="1" maxlength={MAX_TEXT} enterkeyhint={pick ? 'search' : 'go'} autocomplete="off" spellcheck="false" aria-label={pick ? t.search.field : t.add.prompt} placeholder={pick ? t.search.field : thaiFirst() ? t.describe.hintThai : t.describe.hint} bind:value={q} onkeydown={enter} {@attach (el) => { if (!cards.write?.listen) el.focus({ preventScroll: true }); }} class="placeholder:text-ink-3 field-sizing-content max-h-36 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2.5 py-2.5 outline-none" data-focus={cards.write?.listen ? undefined : ''} data-testid="write-field"></textarea>
-      <Mic start={cards.write?.listen} ontext={(s) => (q = `${typed ? `${typed} ` : ''}${s}`.slice(0, MAX_TEXT))} onnote={(s) => (note = s)} />
+      <Mic start={cards.write?.listen} word={typed ? undefined : t.write.say} ontext={(s) => (q = `${typed ? `${typed} ` : ''}${s}`.slice(0, MAX_TEXT))} onnote={(s) => (note = s)} />
     </div>
     <p class="text-caption text-ink-2 mt-2 empty:hidden" aria-live="polite" data-testid="write-note">{note}</p>
 
@@ -151,13 +161,12 @@
       <div class="mt-4 flex flex-col gap-3" aria-busy="true" aria-label={t.loading}>{#each [0, 1, 2] as i (i)}<Skeleton class="h-11 rounded-md" />{/each}</div>
     {:else if typed}
       <div class="mt-2" data-testid="results">
-        {#each found as f (f.id)}<Row title={f.name} caption={f.portions[0].label} value={kcalFor(f, f.portions[0].grams)} unit={t.after.kcal} onclick={() => (picked = { food: f, grams: f.portions[0].grams })} testid="result" />
+        {#each found as f (f.id)}{@render row(f, amountOf(f))}
         {:else}<p class="text-callout text-ink-2 mt-3" data-testid="no-results">{pick ? t.search.none : t.write.none}</p>{/each}
       </div>
     {:else if recent.length}
-      <div class="mt-2" data-testid="recent-foods">
-        {#each recent as r (r.food.id)}<Row title={r.food.name} caption="{num(r.grams)} {t.after.g}" value={kcalFor(r.food, r.grams)} unit={t.after.kcal} onclick={() => (picked = { ...r })} testid="result" />{/each}
-      </div>
+      <h3 class="text-callout text-ink-2 mt-4 mb-1 font-medium">{t.write.recent}</h3>
+      <div data-testid="recent-foods">{#each recent.slice(0, 8) as r (r.food.id)}{@render row(r.food, r.grams)}{/each}</div>
     {:else if !pick}<p class="text-callout text-ink-2 mt-3">{t.write.hint}</p>{/if}
   {/if}
 </Floating>

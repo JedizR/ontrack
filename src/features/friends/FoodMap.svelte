@@ -3,7 +3,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import type { Map as MapLibre } from 'maplibre-gl';
-  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import LocateFixed from '@lucide/svelte/icons/locate-fixed';
   import Maximize from '@lucide/svelte/icons/maximize';
   import Floating from '$ui/Floating.svelte';
@@ -49,8 +48,9 @@
         container,
         style: `https://tiles.openfreemap.org/styles/${document.documentElement.dataset.theme === 'dark' ? 'dark' : 'positron'}`, // free, no key
         center: [-new Date().getTimezoneOffset() / 4, 20], // nothing shared yet: the phone's part of the world, 15 degrees an hour
-        zoom: 1.5, attributionControl: { compact: false }, dragRotate: false, pitchWithRotate: false, touchPitch: false,
+        zoom: 1.5, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false,
       });
+      m.addControl(new lib.AttributionControl({ compact: false }), 'top-left'); // the cross stands at the foot
       m.touchZoomRotate.disableRotation();
       m.on('move', () => frame++);
       m.on('moveend', () => (zoom = m!.getZoom()));
@@ -99,12 +99,12 @@
 
 <svelte:window ononline={() => { if (status === 'offline') tries++; }} />
 
-{#snippet round(label: string, testid: string, onclick: () => void, Icon: typeof ChevronLeft)}
+{#snippet round(label: string, testid: string, onclick: () => void, Icon: typeof LocateFixed)}
   <button type="button" class="press bg-surface shadow-float grid size-12 place-items-center rounded-full" aria-label={label} {onclick} data-testid={testid}><Icon size={22} strokeWidth={2} aria-hidden="true" /></button>
 {/snippet}
 
 <Floating bind:open title={t.social.map} full bare testid="food-map">
-  <div class="map relative h-full overflow-hidden">
+  <div class="map relative h-full overflow-hidden" data-no-drag>
     {#key tries}<div class="absolute inset-0"><div class="size-full" {@attach draw} data-testid="map-canvas"></div></div>{/key}
     {#if map && status === 'ready'}
       <div class="pointer-events-none absolute inset-0 overflow-hidden" data-testid="pins">
@@ -124,12 +124,11 @@
         {#if here}{@const place = at(here, frame)}{#if place}<div class="absolute top-0 left-0" style={place}><span class="bg-ink ring-canvas absolute size-4 -translate-1/2 rounded-full ring-4" role="img" aria-label={t.social.here} data-testid="map-here"></span></div>{/if}{/if}
       </div>
     {/if}
-    <div class="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-3 *:pointer-events-auto">
-      {@render round(t.social.back, 'map-back', () => (open = false), ChevronLeft)}
+    <div class="pointer-events-none absolute inset-x-0 top-0 flex justify-end p-3 *:pointer-events-auto">
       {#if status === 'ready'}<div class="flex flex-col gap-2.5">{@render round(t.social.locate, 'map-locate', () => void locate(), LocateFixed)}{@render round(t.social.fit, 'map-fit', () => void refreshMeals().then(() => fit()), Maximize)}</div>{/if}
     </div>
     {#if message}
-      <div class="bg-surface shadow-float rise absolute inset-x-2.5 bottom-10 rounded-xl p-5" role="status" data-testid="map-message">
+      <div class="bg-surface shadow-float rise absolute inset-x-3.5 bottom-[calc(var(--dock-h)+max(env(safe-area-inset-bottom),8px)+24px)] rounded-xl p-5" role="status" data-testid="map-message">
         <p class="text-body">{message.text}</p>
         {#if message.action}<div class="mt-3 flex gap-2"><Button variant="primary" onclick={message.run}>{message.action}</Button>{#if note === 'ask'}<Button onclick={() => (note = null)}>{t.social.notNow}</Button>{/if}</div>{/if}
       </div>
@@ -138,7 +137,8 @@
 </Floating>
 
 <style>
-  /* the credit line, in the theme's colours */
+  /* the credit line, in the theme's colours, clear of the clock and the two buttons */
+  .map :global(.maplibregl-ctrl-top-left) { right: 72px; }
   .map :global(.maplibregl-ctrl-attrib) { background: var(--canvas); color: var(--ink-2); }
   .map :global(.maplibregl-ctrl-attrib a) { color: var(--ink-2); }
 </style>

@@ -47,26 +47,31 @@ test('a past day opens in place, takes a meal and an activity, and today is one 
 test('the first day asks for one photo; the guide follows the first meal and finishes with the week', async ({ page }) => {
   await open(page);
   await expect(page.getByTestId('first-meal')).toContainText('Take your first photo');
-  await expect(page.getByTestId('say-guide')).toHaveCount(0);
+  await expect(page.getByTestId('pile')).toHaveCount(0);
   await page.getByTestId('first-meal').click();
   await expect(page.getByTestId('add-card')).toBeVisible();
 });
 
 test('the guide counts what is done and leaves the day after', async ({ page }) => {
   await at(page, '2026-11-12T10:00:00', { records: [MEALS[0], { collection: 'slog', id: `slog:${TODAY}:s1`, updatedAt: 1, data: { date: TODAY, sessionKey: 's1', status: 'done' } }] });
+  await page.getByTestId('pile').click();
   await expect(page.getByTestId('say-guide')).toContainText('2 of 3 done');
+  await page.keyboard.press('Escape');
   await page.getByTestId('weigh-open').click();
   await pickerSave(page, '60.4');
   await expect(page.getByTestId('weigh')).toContainText('60.4 kg');
+  await page.getByTestId('pile').click();
   await expect(page.getByTestId('say-guide')).toContainText('first check-in');
+  await page.keyboard.press('Escape');
   await page.clock.setFixedTime(new Date('2026-11-13T10:00:00+07:00'));
   await page.reload();
   await expect(page.getByTestId('meals')).toBeVisible();
-  await expect(page.getByTestId('say-guide')).toHaveCount(0);
+  await expect(page.getByTestId('pile')).toHaveCount(0);
 });
 
 test('after quiet days it says welcome back, and nothing was lost', async ({ page }) => {
   await at(page, '2026-11-17T12:00:00', { records: MEALS });
+  await page.getByTestId('pile').click();
   await expect(page.getByTestId('say-back')).toContainText('Your 2 days are all still here');
   await page.getByTestId('back-add').click();
   await expect(page.getByTestId('add-card')).toBeVisible();
@@ -75,7 +80,50 @@ test('after quiet days it says welcome back, and nothing was lost', async ({ pag
 test('in the evening the day can be finished, and opened again', async ({ page }) => {
   await at(page, `${TODAY}T20:30:00`, { records: MEALS });
   await page.getByTestId('day-finish').click();
-  await expect(page.getByTestId('list')).toContainText('Finished for the day');
+  await expect(page.getByTestId('day-finish')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('The day counts in your weekly check-in.')).toBeVisible();   // once its ring has gone into the week
   await page.getByTestId('day-finish').click();
-  await expect(page.getByTestId('list')).toContainText('Finished eating');
+  await expect(page.getByTestId('day-finish')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('past the target the ring goes round again, and a supplement is taken in one tap', async ({ page }) => {
+  await open(page, '/', [...MEALS, { collection: 'supplement', id: 'cr', updatedAt: 1, data: { name: 'Creatine', kind: 'creatine', scoopG: 5, perScoop: { kcal: 0, protein: 0, carbs: 0, fat: 0 }, lastScoops: 1 } }, { collection: 'meal', id: 'cr-tue', updatedAt: 1, data: { date: '2026-11-10', at: '2026-11-10T08:00:00+07:00', title: 'Creatine', method: 'supplement', items: [{ name: 'Creatine', grams: 5, kcal: 0, protein: 0, carbs: 0, fat: 0, source: 'yours', supplementId: 'cr', scoops: 1 }] } }]);
+  await expect(page.getByTestId('meter-over')).toHaveCount(0);
+  await page.getByTestId('tub').click();
+  await expect(page.getByTestId('tub')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('taken')).toHaveText('Creatine');
+  await page.getByTestId('add').click();
+  await page.getByTestId('add-write').click();
+  await page.getByTestId('write-field').fill('1200');
+  await page.getByTestId('quick-add').click();
+  await expect(page.getByTestId('hero-left')).toContainText('580 over');
+  await expect(page.getByTestId('meter-over')).toBeVisible();
+});
+
+test("an activity's own menu takes it off the day, and Undo brings it back whole", async ({ page }) => {
+  await at(page, '2026-11-12T10:00:00', { records: MEALS });   // a rest day
+  const before = await hero(page).textContent();
+  await page.getByTestId('rest-add').click();
+  await page.getByTestId('activity-add').click();
+  await expect(page.getByTestId('session-more')).toHaveText('Walk');
+  const after = await hero(page).textContent();
+  expect(after).not.toBe(before);
+  await page.getByTestId('session-more').click();
+  await expect(page.getByTestId('session-skip')).toHaveCount(0);
+  await page.getByTestId('session-off').click();
+  await expect(page.getByTestId('session-more')).toHaveCount(0);
+  await page.getByTestId('toast-action').last().click();
+  await expect(page.getByTestId('session-more')).toHaveText('Walk');
+  await expect(hero(page)).toHaveText(after!);
+});
+
+test('every dose taken is on the day, and each can be taken off', async ({ page }) => {
+  const dose = (id: string, time: string, title: string, supplementId: string) => ({ collection: 'meal' as const, id, updatedAt: 1, data: { date: TODAY, at: `${TODAY}T${time}:00+07:00`, title, method: 'supplement' as const, items: [{ name: title, grams: 5, kcal: 0, protein: 0, carbs: 0, fat: 0, source: 'yours' as const, supplementId, scoops: 1 }] } });
+  await open(page, '/', [...MEALS, { collection: 'supplement', id: 'cr', updatedAt: 1, data: { name: 'Creatine', kind: 'creatine', scoopG: 5, perScoop: { kcal: 0, protein: 0, carbs: 0, fat: 0 }, lastScoops: 1 } }, dose('d1', '07:00', 'Creatine', 'cr'), dose('d2', '12:00', 'Creatine', 'cr'), dose('d3', '12:05', 'Vitamin', 'a tub since deleted')]);
+  await expect(page.getByTestId('tub')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Vitamin' }).first().click();
+  await expect(page.getByTestId('tub')).toHaveCount(2);
+  await page.getByTestId('tub').first().click();
+  await expect(page.getByTestId('tub')).toHaveCount(1);
+  await expect(page.getByTestId('tub')).toHaveAttribute('aria-pressed', 'true');   // the other dose is still there
 });

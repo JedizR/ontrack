@@ -9,8 +9,8 @@ export interface PickerOptions {
   step?: number;
   decimals?: 0 | 1;
   unit: string;
-  /** caption under the title */
-  hint?: string;
+  /** caption under the title; a function says something about the number as it moves */
+  hint?: string | ((v: number) => string);
   saveLabel?: (v: number) => string;
   /** offer Clear, which answers 0 */
   clearable?: boolean;

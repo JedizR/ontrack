@@ -13,6 +13,9 @@ export const today = {
   skippedLine: 'Skipped. The day uses your rest target',
   more: (name: string) => `More for ${name}`,
   skip: 'Skip today',
+  /** an activity added by hand */
+  takeOff: 'Take it off the day',
+  skipEffect: 'Skip it, and the day uses your rest target.',
   firstMealTitle: 'Take your first photo',
   firstMealLine: 'Snap it, say it or scan it.',
   noMeals: 'Nothing on this day',
@@ -25,6 +28,10 @@ export const today = {
   nothingAction: 'Add a meal',
   finish: 'Finished eating',
   finished: 'Finished for the day',
+  /** the same, under a circle */
+  finishShort: 'Finish',
+  finishedShort: 'Finished',
+  activity: 'Activity',
   finishLine: 'The day counts in your weekly check-in.',
   burn: (n: string) => `${n} kcal burned`,
   usual: 'What you usually have',
@@ -43,7 +50,11 @@ export const weigh = {
   done: 'Weighed in',
   none: 'No weigh-in',
   action: 'Weigh in',
-  saved: (w: string) => `Weigh-in saved, ${w}`,
+  /** beside the one before it: "0.4 kg less than Monday" */
+  less: (w: string, day: string) => `${w} less than ${/^(Today|Yesterday)$/.test(day) ? day.toLowerCase() : day}`,
+  more: (w: string, day: string) => `${w} more than ${/^(Today|Yesterday)$/.test(day) ? day.toLowerCase() : day}`,
+  same: (day: string) => `The same as ${/^(Today|Yesterday)$/.test(day) ? day.toLowerCase() : day}`,
+  saved: (w: string) => `${w} saved`,
   save: (w: string) => `Save ${w}`,
 };
 
@@ -53,17 +64,17 @@ export const week = {
   /** one letter on each day button, Monday first */
   letters: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
   onTrackDay: (date: string) => `${date}, on track`,
+  overDay: (date: string) => `${date}, over the target`,
 };
 
 // an activity on a rest day, for that day only (Oura's Add an activity)
 export const activity = {
-  title: 'Any activity today?',
+  title: 'Add an activity',
   kind: 'What did you do',
   kinds: { walk: 'Walk', run: 'Run', ride: 'Ride', strength: 'Strength', sport: 'Sport', yoga: 'Yoga' },
   minutes: 'Minutes',
   effort: 'How hard',
-  added: (name: string) => `${name} added to today`,
-  restAdd: 'Moved today? Add it',
+  added: (name: string) => `${name} added`,
 };
 
 export const session = {
@@ -71,6 +82,19 @@ export const session = {
   expiredLead: 'Your data is safe in this browser.',
   wrongAccount: (email: string) => `The changes in this browser belong to ${email}. Sign in with that account to back them up.`,
   bringing: 'Bringing your data over',
+};
+
+/** What the day has to say, as cards tucked behind the dock */
+export const pile = {
+  label: (n: string) => (n === '1' ? 'One card for you' : `${n} cards for you`),
+  week: 'Your week is ready',
+  weekLine: 'What you ate, what you weighed, and what it says about your target.',
+  requests: (n: string) => (n === '1' ? 'Someone wants to eat with you' : `${n} people want to eat with you`),
+  requestsLine: 'They see only what you share.',
+  requestsGo: 'See who',
+  badge: 'You earned this',
+  checkin: 'See the check-in',
+  written: 'Written by AI',
 };
 
 /** The first-week guide on Today: three steps in the plan's first 7 days, the first check-in as their payoff */

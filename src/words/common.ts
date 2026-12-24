@@ -25,6 +25,9 @@ export const after = {
   toGo: 'to go',
   kmh: 'km/h',
   soFar: 'so far',
+  kcalToday: 'kcal today',
+  kcalTomorrow: 'kcal tomorrow',
+  years: (n: string) => `${n} years`,
   aWeek: 'a week',
   aMonth: 'a month',
   aYear: 'a year',
@@ -32,6 +35,9 @@ export const after = {
   gADay: 'g a day',
   left: 'left',
   over: 'over',
+  under: 'under',
+  of: (n: string) => `of ${n}`,
+  to: 'to',
   kcal: 'kcal',
   /** single facts, set apart by Facts' divider instead of joined by commas */
   kcalN: (n: string) => `${n} kcal`,
@@ -52,16 +58,20 @@ export const after = {
   in: 'in',
   percent: '%',
   kcalTraining: 'kcal on training days',
+  kcalRest: 'kcal on rest days',
   kcalDay: 'kcal a day',
   measured: 'kcal a day, measured',
-  ofPlanned: (n: string) => `of ${n} planned ${n === '1' ? 'session' : 'sessions'} done`,
+  sessionsDone: (n: number) => (n === 1 ? 'session done' : 'sessions done'),
+  sessionsAWeek: (n: number) => (n === 1 ? 'session a week' : 'sessions a week'),
 };
 
 /** every meal ever logged, newest first, each added again in one tap */
 export const meals = {
   title: 'Your meals',
   find: 'Find a meal',
-  last: (day: string) => `Last ${day}`,
+  now: 'Around this time',
+  kept: 'Kept',
+  earlier: 'Earlier',
   none: 'No meal matches that.',
 };
 
@@ -124,8 +134,8 @@ export const move = {
 
 /** training days, one tap, then what is trained */
 export const days = {
-  q: 'How many days do you train?',
-  caption: 'In a usual week. Lifting, cardio and sport all count.',
+  q: 'How many days a week do you train?',
+  caption: 'Lifting, cardio and sport all count.',
   none: 'Not yet',
 };
 
@@ -167,13 +177,13 @@ export const lunch = {
   denied: "Allow notifications for Ontrack in your iPhone's Settings",
 };
 
-export const sheet = { close: 'Close' };
+export const sheet = { close: 'Close', throw: 'Swipe a card away' };
 
 export const toast = {
   undo: 'Undo',
   mealDeleted: 'Meal deleted',
-  mealSaved: 'Saved to your meals',
-  mealUnsaved: 'Removed from your meals',
+  mealSaved: 'Kept in your meals',
+  mealUnsaved: 'No longer kept',
   changesSaved: 'Changes saved',
   notLoaded: 'That needs a connection the first time.',
 };
@@ -193,7 +203,7 @@ export const loading = 'Loading';
 export const prefs = {
   theme: 'Theme',
   textSize: 'Text size',
-  system: 'System',
+  system: 'Auto',
   light: 'Light',
   dark: 'Dark',
   m: 'Default',

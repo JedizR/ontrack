@@ -27,6 +27,7 @@ const look: Look = async ({ page, shot }) => {
   await shot('label');
   await close();
   await page.getByTestId('add').click();
+  await page.getByTestId('again-open').click();
   await page.getByTestId('supplement').click();
   await wait();
   await shot('supplement');

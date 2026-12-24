@@ -16,7 +16,7 @@
 
 <Floating bind:open={() => picker.open, (v) => { if (!v) picker.finish(null); }} title={o?.title ?? ''} testid="picker">
   {#if o}
-    <p class="text-callout text-ink-2 min-h-[1lh]" role={clamped !== null ? 'alert' : undefined} data-testid="picker-hint">{clamped !== null && o.range ? o.range(clamped) : (o.hint ?? '')}</p>
+    <p class="text-callout text-ink-2 min-h-[1lh]" role={clamped !== null ? 'alert' : undefined} data-testid="picker-hint">{clamped !== null && o.range ? o.range(clamped) : (typeof o.hint === 'function' ? o.hint(value) : (o.hint ?? ''))}</p>
     <div class="mt-2"><Ruler bind:value min={o.min} max={o.max} step={o.step} decimals={o.decimals} unit={o.unit} label={o.title} testid="picker-ruler" onchange={() => (clamped = null)} onclamp={(v) => (clamped = v)} {...o.ruler} /></div>
   {/if}
   {#snippet footer()}

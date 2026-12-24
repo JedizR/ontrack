@@ -1,15 +1,15 @@
 // what the coach is told, as facts. Each is a slot id with its label and its value already formatted for the screen
 // ("2,310 kcal", "+0.3 kg"); the model reads them and writes `{{id}}` where a number goes, and the app fills it from the
-// same value (src/lib/coach.ts). Pure: the callers pass in what Progress, the check-in and the finished session already
+// same value (src/data/coach.ts). Pure: the callers pass in what Progress, the check-in and the finished session already
 // compute. A number that is not known is left out, so the coach never talks about it.
 import * as t from '$words';
-import { proteinOnTrack, roundTarget, type Goal } from './engine';
+import { proteinOnTrack, type Goal } from './engine';
 import type { Food } from './tables/foods';
 import { num } from './format';
 import { heightText, weightText, type Units } from './units';
 import type { WeekStats } from './progress';
 import { MAX_CANDIDATES, type CoachCandidate, type CoachFacts } from './coach-api';
-import type { Checkin, Profile, Program } from './records';
+import type { Profile, Program } from './records';
 
 type Id = keyof typeof t.coach.facts;
 /** The facts with a value: each gets its label from the catalog, the others are left out. */
@@ -100,30 +100,6 @@ export function askFacts({ week, profile: p, year, goal, ratePct, goalWeightKg, 
     ['training_days', fit(days.map((d) => t.train.weekdaysShort[d]))],
   ]);
   return { ...own, ...week };
-}
-
-export type CheckinFactsInput = Pick<Checkin, 'stats' | 'proposal'> & {
-  goal: Goal;
-  /** the pace the plan aims for, percent of body weight a week, negative to lose */
-  targetRate: number;
-};
-/** The check-in's facts, from its stats and proposal: a stored check-in works as well as a fresh one. */
-export function checkinFacts({ stats: s, proposal: p, goal, targetRate }: CheckinFactsInput): CoachFacts {
-  const o = t.coach.values.outcome;
-  const moves = p.reason === 'raise' || p.reason === 'lower';
-  const outcome = moves ? (p.kcalChange > 0 ? o.up : o.down) : p.reason === 'on_track' ? o.stays : p.reason === 'need_data' ? o.data : o.adherence;
-  return facts([
-    ['goal', t.coach.values.goal[goal]],
-    ['outcome', outcome],
-    ['rate', s.ratePctPerWeek != null && t.progress.rate(signed(s.ratePctPerWeek))],
-    ['pace', s.ratePctPerWeek != null && t.progress.rate(signed(targetRate))],
-    ['avg_kcal', s.meanIntake != null && kcal(s.meanIntake)],
-    ['target_kcal', kcal(s.meanTarget)],
-    ['days_logged', t.checkin.of(num(s.completeDays), num(s.days))],
-    ['weigh_ins', num(s.weighIns)],
-    ['maintenance', s.tdeeObserved != null && kcal(roundTarget(s.tdeeObserved))],
-    ['change', moves && t.coach.values.perDay(num(Math.abs(p.kcalChange)))],
-  ]);
 }
 
 /** What is left of today, for the gap request's facts. */

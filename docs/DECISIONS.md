@@ -18,6 +18,22 @@ The owner tested the preview: likes the look, wants it quieter, simpler, every o
 - **An animation is a claim, so it is tested.** 73 scenes play on a production build and are read frame by frame. The first run found nine that jumped or never played, all invisible to the other tests.
 - **CI runs in Playwright's own image.** Installing browsers at run time failed a run when Ubuntu's mirror stalled for 40 minutes.
 
+### The third pass (24 December 2026)
+
+The owner tried it on their own iPhone: the animations were not smooth, cards and swipes looked old, training had no good picture, and too much was hard to reach. Every experience was filmed on that phone and read frame by frame.
+
+- **Things open out of what was touched.** Sliding in from an edge was tried and called boring. A card springs from the button, a place is a window growing from it, and both go back. The eye never has to ask where something came from.
+- **Cards stand in the middle and can be thrown.** At the bottom they read as sheets. In the middle, a little turned, with one behind another, they read as things a hand can clear.
+- **What the app wants to say is a pile behind the dock.** Suggestions used to push the meals down. Now they show an edge, sink after five seconds, and wait.
+- **The camera is laid out like the iPhone's own.** Measured on the phone: the shutter, the row under it and the two thumbs' columns stand where a hand already looks. What is ours: the shutter's ring is the day so far, and what was eaten before is one tap to the left.
+- **What the day asks for stands above the meals, as one line of circles.** It is the same length all day, so it never moves; under the meals it moved down with every meal, which is why the weigh-in was missed. One tap does it, the word under it opens it.
+- **Over the target the ring goes round again, in violet.** A full ring said the same for 10 over and 900 over. Ink would look like calories still missing, red would scold. This is the one use of the brand's violet inside the app.
+- **Training is hills.** A dot a day said trained or not. A hill says when and how long, three weeks can be compared at a glance, and it is the same drawn line as the rest. The week is changed on Train itself: tap a day, or hold it and carry it.
+- **The three places do not wrap round.** Paging left from Today used to land on Progress; a hand expects an edge.
+- **Closing the day is a small ceremony.** It is the habit the check-in needs, and it had no payoff at all.
+- **The iPhone app opens on a welcome of its own.** Someone who installed it needs no landing page.
+- **A meal without a photo gets a drawing** chosen from its words, in Thai or English, on the phone. No AI, no wait, and it can be changed by hand.
+
 ### The first pass
 
 **Product**

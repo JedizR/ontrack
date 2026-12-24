@@ -46,17 +46,17 @@ From interviews, thirteen test accounts and the consumer behaviour course:
 
 ## What it does
 
-**Today.** The track meter: calories eaten of the target, green once inside it. Protein, carbs, fat. One suggestion at a time. The day's meals, newest first. What else counts today: training, the weigh in, supplements, finishing the day. The week above it, any past day one tap away.
+**Today.** The track meter: calories eaten of the target, green once inside it, going round again in violet for what is over. Protein, carbs, fat. One line of circles for what else the day asks for: the weigh in, supplements, training, finishing the day, each done in one tap. The day's meals, newest first; hold one to have it again, halve it, move it or delete it. What the app has to say waits as a pile of cards behind the dock. The week above it, any past day one tap away.
 
 **Logging.** One camera for a plate, a barcode or a label. The photo flies into the day and turns into numbers there, even if you close the app, even offline (it waits). Tap a meal to change it, or say what is wrong in words and it is read again. Type or say a meal in Thai or English, or just a number. Eaten before: one tap. Whey: one tap. Your corrections are remembered.
 
-**Train.** The week's plan. Sessions are marked done, not logged set by set. Changing the plan moves the target at once. Adjust with AI rewrites the program from a sentence.
+**Train.** The week as hills, then the seven days: tap one to change it, hold it to carry it to another day. Sessions are marked done, not logged set by set. Changing the plan moves the target at once. Another program, or one from a sentence with AI, is shown day by day against yours before you take it.
 
-**Progress.** One number, one chart: weight, calories, protein or training. Days kept and their badges. The weekly check in. The coach's recap, and a question box that knows your data.
+**Progress.** The check in first: when it comes and what it still needs, and when it is due a short story of your three weeks, your weight, what you burn and the target that follows. Then the weight trend against the goal, the week as plates (a month of them one tap away), and a page each for food and training. Badges for days kept. A question box that knows your data.
 
-**Friends.** Today's table: everyone's lunch on one table. This week: the days each of you kept, if you both turned it on. The map of shared meals. Requests by handle or link.
+**Friends.** Today's table: everyone's lunch on one table. This week: the days each of you kept, if you both turned it on. The map of shared meals. Requests by username or link.
 
-**You.** Plan, reminders, look, data (export, restore, delete everything), Free or Pro, and where every number comes from.
+**Settings.** Who you are, then one row for each thing with how it is set now beside it: goal, body, training, check-in day, food and units (and when your day ends), reminders, look and text size, photos and privacy, your data (a copy of it, delete everything), Free or Pro, and where every number comes from. One page under a row, never two.
 
 **On the iPhone app.** A widget with the meter, the lunch reminder, real haptics.
 

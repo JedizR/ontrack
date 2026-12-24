@@ -182,9 +182,10 @@ export class Store {
     this.#dropq = [...this.#dropq.filter((d) => d.id !== mealId), { id: mealId, at: Date.now() }];
     await set('dropq', [...this.#dropq], this.#idb);
   }
-  /** a live meal or the profile photo still shows this picture */
+  /** a live meal, a repeat of it, a saved one or the profile photo still shows this picture.
+   *  shortcut: only what this phone knows of; a repeat logged on another phone in the same half minute loses its photo there */
   thumbUsed(id: string) {
-    return !!this.get('meal', id) || this.get('social', 'social')?.photo === id;
+    return !!this.get('meal', id) || this.get('social', 'social')?.photo === id || this.live('meal').some((r) => r.data.pic === id) || this.live('saved').some((r) => r.data.pic === id);
   }
   dropQueue() {
     return [...this.#dropq];

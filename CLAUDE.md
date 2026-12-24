@@ -28,7 +28,7 @@ Node 22 (`nvm use`), pnpm through corepack, every dependency pinned to an exact 
 - **Secrets live only in `server/` and `api/`.** Anything `VITE_` is public.
 - **Days are local**: a `YYYY-MM-DD` string captured when written, never derived from a UTC timestamp.
 - **Users' data survives.** Database changes are additive; stored records are migrated, never dropped.
-- **White page, ink words, green only for done.** No gradient, no box in a box, no bottom sheet, one main action a screen. Tokens only.
+- **White page, ink words, green only for done, violet only for calories over.** No gradient, no box in a box, no bottom sheet, one main action a screen. Tokens only.
 - **Words live in `src/words`.** Sentence case, no dashes, middle dots, exclamation marks or emoji. No guilt, streaks, false urgency or shaming, ever.
 - **iPhone:** inputs at 16 px or larger, safe areas, never `maximum-scale`. Check at 390 by 664 and 375 by 548.
 

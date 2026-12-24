@@ -10,17 +10,19 @@
   import { dur, ms } from '$ui/haptics';
   import { reads, type Read } from '$data/reads.svelte';
   import { undoToast } from '$ui/toast.svelte';
-  import { titleOf, totals } from '$core/day';
+  import { photoOf, titleOf, totals } from '$core/day';
   import { timeOf } from '$core/dates';
   import { num } from '$core/format';
   import * as t from '$words';
   import type { Meal } from '$core/records';
   import Thumb from '$features/log/Thumb.svelte';
   import Plate from '$ui/Plate.svelte';
-  import ShakerIcon from '$ui/ShakerIcon.svelte';
+  import FoodMark from '$ui/FoodMark.svelte';
+  import { hold } from '$ui/hold';
 
   let { id, meal, read, caption, onclick }: { id: string; meal?: Meal; read?: Read; /** instead of the time (a supplement's amount) */ caption?: string; onclick: () => void } = $props();
 
+  const lift = hold(() => (cards.lift = id));
   const landed = $derived(!!meal && reads.fresh === id);
   const pic = $derived(reads.pics[id]);
   const words = $derived(read ? [read.kind === 'photo' ? t.review.looking : t.review.reading, ...t.review.steps] : []);
@@ -43,16 +45,17 @@
 </script>
 
 {#snippet picture()}
-  <div class="relative size-15 flex-none rounded-full" data-pic={id}>
-    <Plate>{#if meal?.method === 'supplement'}<ShakerIcon size={18} strokeWidth={1.8} />{/if}</Plate>
+  {@const shown = meal && photoOf(id, meal)}
+  <div class="relative -ml-0.5 size-13 flex-none rounded-full" data-pic={id}>
+    {#if !read}<Plate>{#if meal}<FoodMark items={meal.items} title={meal.title} mark={meal.mark} size={22} />{/if}</Plate>{:else if !pic}<Plate />{/if}
     {#if pic}<img src={pic} alt="" class="absolute inset-0 size-full rounded-full object-cover" />
-    {:else if meal?.thumb}<Thumb {id} class="absolute inset-0 size-full rounded-full" />{/if}
+    {:else if shown}<Thumb id={shown} class="absolute inset-0 size-full rounded-full" />{/if}
     {#if read?.state === 'reading'}<span class="orbit absolute -inset-1" out:fade={{ duration: 200 }} data-testid="reading"><i class="bg-ink ring-canvas absolute -top-0.5 left-1/2 -ml-1.5 size-3 rounded-full ring-3"></i></span>{/if}
   </div>
 {/snippet}
 
 {#if meal}
-  <button type="button" class="active:bg-surface-2 -mx-2.5 flex w-[calc(100%+1.25rem)] items-center gap-3.5 rounded-md px-2.5 py-1.5 text-left transition-colors duration-[var(--d-press)]" {onclick}>
+  <button type="button" class="flex w-full items-center gap-2.5 py-2 text-left transition-[scale] duration-[var(--d-settle)] active:scale-[0.985]" {onclick} {@attach lift}>
     {@render picture()}
     <span class="min-w-0 flex-1">
       <span class="text-body line-clamp-2 block leading-[1.3] font-medium">{titleOf(meal) || t.source.manual}</span>
@@ -61,7 +64,7 @@
     <span class="text-body num flex-none font-medium"><Count value={totals(meal.items).kcal} from={landed ? 0 : undefined} /><span class="text-caption text-ink-3 font-normal">{' '}{t.after.kcal}</span></span>
   </button>
 {:else if read}
-  <div class="flex items-center gap-3.5 py-1.5" aria-busy={read.state === 'reading'} data-testid="read" data-state={read.state}>
+  <div class="flex items-center gap-2.5 py-2" aria-busy={read.state === 'reading'} data-testid="read" data-state={read.state}>
     {@render picture()}
     <div class="min-w-0 flex-1">
       {#if read.text && read.state === 'reading'}<p class="text-body truncate font-medium">{read.text}</p>{/if}

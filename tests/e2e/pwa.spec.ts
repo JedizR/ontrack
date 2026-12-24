@@ -55,6 +55,7 @@ test('airplane mode: a cold start and every feature but AI work, and all of it s
     await page.getByTestId('quick-add').click();
     await expect(hero(page)).toHaveText('3,376');
     await page.getByTestId('add').click();
+    await page.getByTestId('again-open').click();
     await page.getByTestId('supplement').filter({ hasText: 'Whey' }).click();
     await page.getByTestId('supplement-add').click();
     await expect(meals(page)).toHaveCount(7); // both wheys are in the day, creatine is a tick
@@ -62,12 +63,14 @@ test('airplane mode: a cold start and every feature but AI work, and all of it s
   await test.step('a workout, a weigh-in, a setting, an export', async () => {
     await page.getByTestId('tab-1').click();
     await page.getByTestId('train-session-done').click();
-    await expect(page.getByTestId('train-week-done')).toHaveText('1 of 4 done');
+    await expect(page.getByTestId('train-week-done')).toHaveText('1 session done');
     await page.getByTestId('tab-2').click();
     await page.getByTestId('progress-log-weight').click();
     await pickerSave(page, '61.2');
     await page.getByTestId('avatar').click();
+    await page.getByTestId('set-checkin').click();
     await page.getByTestId('set-checkin-day').getByRole('radio', { name: 'Thursday' }).click();
+    await page.getByTestId('set-data').click();
     const download = page.waitForEvent('download');
     await page.getByTestId('set-export-all').click();
     expect((await download).suggestedFilename()).toBe(`ontrack-${TODAY}.json`);

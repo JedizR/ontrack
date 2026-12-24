@@ -25,7 +25,7 @@ export const SCIENCE: { group: ScienceGroup; keys: (keyof typeof C)[] }[] = [
   {
     group: 'checkin',
     keys: ['trendSmoothing', 'rateWindowDays', 'minWeighIns', 'minSpanDays', 'completeMinItems', 'completeMinShare', 'finishDayHour', 'minCompleteDays',
-      'checkinEveryDays', 'rateOnlyClamp', 'onTrackChange', 'observedWeight', 'tdeeClamp', 'moveClamp', 'adherence'],
+      'checkinEveryDays', 'rateOnlyClamp', 'onTrackChange', 'observedWeight', 'tdeeClamp', 'moveClamp', 'adherence', 'goalDate', 'finding'],
   },
   {
     group: 'training',

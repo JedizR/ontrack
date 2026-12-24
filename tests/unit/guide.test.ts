@@ -1,7 +1,7 @@
 // the first-week guide is read from the account's records: its span, each step, the finished day and the check-in date.
 import { expect, test } from 'vitest';
 import { firstWeek, type GuideInput } from '$core/guide';
-import { checkinDueOn } from '$core/progress';
+import { checkinDueOn } from '$core/checkin-when';
 import type { Plan, Session, SessionLog } from '$core/records';
 
 const s = (key: string, weekday: number, name = 'Upper'): Session => ({ key, weekday, name, type: 'strength', minutes: 60, intensity: 'moderate' });
@@ -15,6 +15,11 @@ test('the plan’s first 7 days only', () => {
   expect(firstWeek({ ...base, today: '2026-11-22' })).toBeNull();
   expect(firstWeek({ ...base, today: '2026-11-29' })).not.toBeNull();
   expect(firstWeek({ ...base, today: '2026-11-30' })).toBeNull();
+});
+
+test('someone back after a while is not new: meals from before the plan', () => {
+  expect(firstWeek({ ...base, meals: ['2026-10-02'] })).toBeNull();
+  expect(firstWeek({ ...base, meals: ['2026-11-22'] })).not.toBeNull(); // yesterday's dinner, put in on the first day
 });
 
 test('day one: the onboarding weigh-in does not count, the next weigh-in is tomorrow, the next session is named', () => {

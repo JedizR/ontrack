@@ -109,7 +109,7 @@ These bands are assumptions for feedback, not science. The 10 percent under the 
 
 **Complete day.** A day is complete when the user closed it, or when it has at least two logged items and at least 50 percent of that day's target. A supplement taken with no calories (creatine, N2) is not a logged item.
 
-**The check-in** runs on the user's chosen weekday when at least 14 days have passed since the plan started or last changed.
+**The check-in** runs on the user's chosen weekday when at least 14 days have passed since the plan started or last changed. One nobody opened on its day stays due until the next would come, unless a new plan restarts the count.
 
 1. Not enough weigh-ins: reason `need_data`, no change.
 2. Fewer than 10 complete days in the window: compute the rate only. `change = (targetRate - observedRate) / 100 * W * 7700 / 7`, where `targetRate` is the plan's effective rate signed for the goal, clamped to plus or minus 100. Reason `on_track` when the change is under 50. Otherwise the change moves the baseline and the plan is recomputed as in step 3, reason `raise` or `lower`.
@@ -119,6 +119,12 @@ These bands are assumptions for feedback, not science. The 10 percent under the 
    - Else `tdeeNew = 0.5 * tdeeAvg + 0.5 * tdeeObserved`, clamped to within 10 percent of `tdeeAvg`. The new baseline is `tdeeNew - weeklyEEE / 7`. Recompute the plan from sections 6 to 8 with the current trend weight, keeping the plan's exercise energy per weekday and resting energy.
    - If the even mode target moves by less than 50 kcal, reason `on_track`. Otherwise `raise` or `lower`. A move over 200 shifts the baseline back so the even target moves 200. The proposal is the move rounded to 10.
 4. Accepting creates a new plan with `source: 'checkin'`, `tdeeSource: 'measured'`, effective from the next day. Keeping records the decision and changes nothing.
+
+**Maintenance on Progress** is one number everywhere: `tdeeObserved` when the last three weeks can measure it, else `tdeeAvg` of the plan, and the card says which.
+
+**When the goal weight is reached** (OT): the kilograms left on the trend line, divided by the rate for decisions, one standard error of that rate faster and one slower. It is a range, never one day. None is shown when there are too few weigh-ins for a rate, when the slow end holds still or moves the other way, or when it is over 730 days ahead.
+
+**A finding about eating** (OT): over the last four weeks, full days with a workout done against the others, and Saturdays and Sundays against weekdays. The clearer one is said, and only with at least 4 full days on each side, a difference of at least 100 kcal, and a difference of at least 2 standard errors. The number is rounded to 50.
 
 ## 11. Training analysis
 

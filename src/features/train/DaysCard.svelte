@@ -2,27 +2,28 @@
 <script lang="ts">
   import Floating from '$ui/Floating.svelte';
   import Button from '$ui/Button.svelte';
-  import { undoToast } from '$ui/toast.svelte';
-  import { changeProgram } from '$data/actions';
   import { num } from '$core/format';
   import * as t from '$words';
-  import type { Program } from '$core/records';
+  import { sessionTitle } from '$core/session-title';
+  import { afterKey, moveSession } from '$core/workout';
+  import type { Program, Session } from '$core/records';
   import DayPicker from '$ui/DayPicker.svelte';
-  import { perDay } from './kcal';
+  import { perDay, use } from './program';
 
   let { open = $bindable(), program, weightKg }: { open: boolean; program: Program; weightKg: number } = $props();
 
   let draft = $state<Program['sessions']>([]);
   $effect.pre(() => { if (open) draft = $state.snapshot(program.sessions); });
-  const after = (key: string) => `${key.slice(0, 18)}-c`;
-  const linked = $derived(new Set(draft.map((s) => after(s.key))));
+  const linked = $derived(new Set(draft.map((s) => afterKey(s.key))));
+  // four called Strength are four names: the day each is on now
+  const titleOf = (s: Session) => {
+    const name = sessionTitle(s), now = program.sessions.find((x) => x.key === s.key);
+    return now && program.sessions.some((x) => x.key !== s.key && sessionTitle(x) === name) ? t.train.onDay(t.train.weekdays[now.weekday], name) : name;
+  };
+  const minutes = (key: string) => draft.filter((s) => s.key === key || s.key === afterKey(key)).reduce((a, s) => a + s.minutes, 0);
 
-  function move(key: string, weekday: number) {
-    for (const s of draft) if (s.key === key || s.key === after(key)) s.weekday = weekday;
-  }
   function save() {
-    if (JSON.stringify(draft) !== JSON.stringify(program.sessions)) undoToast(t.train.saved, changeProgram({ name: program.name, sessions: $state.snapshot(draft) }));
-    open = false;
+    if (JSON.stringify(draft) === JSON.stringify(program.sessions) || use({ name: program.name, sessions: $state.snapshot(draft) }, t.train.saved)) open = false;
   }
 </script>
 
@@ -35,8 +36,8 @@
   <div class="flex flex-col gap-5">
     {#each draft.filter((s) => !linked.has(s.key)) as s (s.key)}
       <div data-testid="days-session">
-        <p class="text-body mb-1 font-medium">{s.name}</p>
-        <DayPicker value={s.weekday} onpick={(d) => move(s.key, d)} label={s.name} />
+        <p class="mb-1 flex items-baseline justify-between gap-3"><span class="min-w-0 truncate font-medium">{titleOf(s)}</span><span class="text-callout text-ink-2 num flex-none">{t.after.minN(num(minutes(s.key)))}</span></p>
+        <DayPicker value={s.weekday} onpick={(d) => (draft = moveSession(draft, s.key, d))} label={titleOf(s)} />
       </div>
     {/each}
   </div>

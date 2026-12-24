@@ -13,11 +13,11 @@ const lum = (c: RGBA) => { const l = c.slice(0, 3).map((x) => (x /= 255) <= 0.04
 const ratio = (a: string, b: string) => { const [x, y] = [lum(parse(a)), lum(parse(b))].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 
 const WORDS: [string, string][] = [
-  ...['canvas', 'surface', 'surface-2'].flatMap((bg) => ['ink', 'ink-2', 'ink-3', 'done-ink', 'alert'].map((fg): [string, string] => [fg, bg])),
+  ...['canvas', 'surface', 'surface-2'].flatMap((bg) => ['ink', 'ink-2', 'ink-3', 'done-ink', 'over-ink', 'alert'].map((fg): [string, string] => [fg, bg])),
   ['on-action', 'action'], ['on-action', 'action-press'], ['done-ink', 'done-soft'], ['alert', 'alert-soft'], ['ink', 'surface-3'],
 ];
 const SHAPES: [string, string][] = [
-  ['edge', 'canvas'], ['edge', 'surface'], ['done', 'canvas'], ['done', 'surface'], ['on-done', 'done'],
+  ['edge', 'canvas'], ['edge', 'surface'], ['done', 'canvas'], ['done', 'surface'], ['on-done', 'done'], ['over', 'canvas'], ['over', 'track'],
   // a selected choice is ink on the grey it sits in; the empty meter is the other way round
   ['action', 'surface-2'], ['action', 'track'],
 ];

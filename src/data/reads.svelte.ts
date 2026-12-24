@@ -6,6 +6,7 @@ import { base64, preparePhoto } from './photo';
 import { foodKey, itemFor, loadFoods, withMine } from '$core/tables/foods';
 import { MAX_TEXT, type AnalysisItem, type AnalyzeRequest } from '$core/analysis';
 import { today } from '$core/dates';
+import { times } from '$core/day';
 import type { Meal, MealItem } from '$core/records';
 
 export type ReadError = Exclude<Analyzed, { ok: true }>['error'];
@@ -13,8 +14,9 @@ export type Read = { id: string; date: string; at: string; kind: 'photo' | 'text
 type Kept = Omit<Read, 'state'> & { photo?: ArrayBuffer; thumb?: ArrayBuffer; state?: ReadError };
 /** nothing was read and nothing was counted: it goes again by itself. Any other answer waits for a tap, since each try counts */
 const waits = (s?: Read['state']) => !s || s === 'reading' || s === 'offline' || s === 'unauthorized';
-/** what the reader also said, kept while the app is open: other guesses for each item, and what to read again with a note */
-export type Extra = { alts: Record<number, { foodId: string; name: string; kcal: number }[]>; text?: string; photo?: Blob; original?: Blob };
+/** what the reader also said, kept while the app is open: other guesses for each item, what to read again with a note, and
+ *  the last such note, so the next one adds to it */
+export type Extra = { alts: Record<number, { foodId: string; name: string; kcal: number }[]>; text?: string; photo?: Blob; original?: Blob; note?: string };
 
 const OIL = 'oil-vegetable';
 const RAW_MAX = 8000; // the reader's reply is kept with the meal for evaluation, unless it is oddly large
@@ -95,17 +97,22 @@ class Reads {
     this.#hooked = true;
     addEventListener('online', () => { for (const r of this.list) if (r.state === 'offline') this.retry(r.id); });
   }
-  /** "It was brown rice": a logged meal read again with the note. Its items are replaced in place. */
+  /** "It was brown rice": a logged meal read again with the note, from its photo or its words while the app has them, else
+   *  from what its foods say now. Its items are replaced in place, at as much of the plate as was eaten. */
   async fix(id: string, note: string): Promise<ReadError | null> {
-    const x = this.extra.get(id);
-    if (!x || !db.get('meal', id)) return 'bad_request';
-    const r = await analyzeMeal(x.photo ? { kind: 'photo', image: await base64(x.photo), hint: note.slice(0, 300), localDate: today(), locale: 'en' } : { kind: 'text', text: `${x.text}. Correction: ${note}`.slice(0, MAX_TEXT), localDate: today(), locale: 'en' });
+    const was = db.get('meal', id);
+    if (!was) return 'bad_request';
+    const x: Extra = this.extra.get(id) ?? { alts: {} };
+    x.note = note;
+    this.extra.set(id, x);
+    const text = x.text ?? was.items.map((i) => `${i.name}${i.grams ? ` ${Math.round(i.grams / (was.part ?? 1))} g` : ''}`).join(', ');
+    const r = await analyzeMeal(x.photo ? { kind: 'photo', image: await base64(x.photo), hint: note.slice(0, 300), localDate: today(), locale: 'en' } : { kind: 'text', text: `${text.slice(0, MAX_TEXT - note.length - 14)}. Correction: ${note}`, localDate: today(), locale: 'en' });
     if (!r.ok) return r.error;
     const { items, alts, ai } = await this.#mealOf(r);
     const m = db.get('meal', id); // as it is now: its title or time may have changed, or it may be gone
     if (!m) return null;
     x.alts = alts;
-    saveMeal({ ...m, title: r.analysis.title, items, ai }, id);
+    saveMeal({ ...m, title: r.analysis.title, items: items.map((i) => times(i, m.part ?? 1)), ai }, id);
     return null;
   }
 

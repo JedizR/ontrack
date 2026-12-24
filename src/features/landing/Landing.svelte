@@ -3,9 +3,9 @@
      Everything that moves with the scroll is CSS on scroll timelines, off the main thread. Without them (Safari before 26,
      reduced motion) the same page stands still, finished. -->
 <script lang="ts">
-  import Plus from '@lucide/svelte/icons/plus';
   import Button from '$ui/Button.svelte';
   import Count from '$ui/Count.svelte';
+  import EdgeBlur from '$ui/EdgeBlur.svelte';
   import Facts from '$ui/Facts.svelte';
   import Meter from '$ui/Meter.svelte';
   import Row from '$ui/Row.svelte';
@@ -24,14 +24,22 @@
   import { SOURCES } from '$core/tables/sources';
   import * as t from '$words';
   import * as my from './sample';
-  import plate from './shots/plate.webp';
-  import somTam from './shots/som-tam.webp';
-  import tomYum from './shots/tom-yum.webp';
-  import mango from './shots/mango.webp';
-  import curry from './shots/curry.webp';
-  import poke from './shots/poke.webp';
-  import toast from './shots/toast.webp';
-  import salad from './shots/salad.webp';
+  import plate from '$ui/shots/plate.webp';
+  import somTam from '$ui/shots/som-tam.webp';
+  import tomYum from '$ui/shots/tom-yum.webp';
+  import mango from '$ui/shots/mango.webp';
+  import curry from '$ui/shots/curry.webp';
+  import poke from '$ui/shots/poke.webp';
+  import toast from '$ui/shots/toast.webp';
+  import salad from '$ui/shots/salad.webp';
+  import plateSoft from '$ui/shots/plate-soft.webp';
+  import somTamSoft from '$ui/shots/som-tam-soft.webp';
+  import tomYumSoft from '$ui/shots/tom-yum-soft.webp';
+  import mangoSoft from '$ui/shots/mango-soft.webp';
+  import currySoft from '$ui/shots/curry-soft.webp';
+  import pokeSoft from '$ui/shots/poke-soft.webp';
+  import toastSoft from '$ui/shots/toast-soft.webp';
+  import saladSoft from '$ui/shots/salad-soft.webp';
 
   const L = t.landing;
 
@@ -62,14 +70,14 @@
   }
 
   // where each plate rests, from the middle of the screen: [x svw, y svh, size] on a phone (size in svw), then wide (in svh)
-  const PLATES: { src: string; phone: number[]; wide: number[]; tilt: number }[] = [
-    { src: somTam, phone: [-37, -33, 40], wide: [-36, -24, 34], tilt: -14 },
-    { src: tomYum, phone: [36, -37, 38], wide: [35, -28, 32], tilt: 18 },
-    { src: mango, phone: [9, -27, 22], wide: [-15, -43, 21], tilt: -9 },
-    { src: curry, phone: [45, 26, 34], wide: [46, 7, 30], tilt: 24 },
-    { src: poke, phone: [-44, 30, 38], wide: [-46, 12, 30], tilt: -20 },
-    { src: toast, phone: [-68, -4, 34], wide: [-29, 35, 27], tilt: 12 },
-    { src: salad, phone: [42, 55, 40], wide: [32, 34, 30], tilt: -16 },
+  const PLATES: { src: string; soft: string; phone: number[]; wide: number[]; tilt: number }[] = [
+    { src: somTam, soft: somTamSoft, phone: [-37, -33, 40], wide: [-36, -24, 34], tilt: -14 },
+    { src: tomYum, soft: tomYumSoft, phone: [36, -37, 38], wide: [35, -28, 32], tilt: 18 },
+    { src: mango, soft: mangoSoft, phone: [9, -27, 22], wide: [-15, -43, 21], tilt: -9 },
+    { src: curry, soft: currySoft, phone: [45, 26, 34], wide: [46, 7, 30], tilt: 24 },
+    { src: poke, soft: pokeSoft, phone: [-44, 30, 38], wide: [-46, 12, 30], tilt: -20 },
+    { src: toast, soft: toastSoft, phone: [-68, -4, 34], wide: [-29, 35, 27], tilt: 12 },
+    { src: salad, soft: saladSoft, phone: [42, 55, 40], wide: [32, 34, 30], tilt: -16 },
   ];
   const MAIN = { phone: [2, 40, 50], wide: [2, 50, 44], tilt: -10 };
   const rest = ({ phone: [x, y, s], wide: [X, Y, S], tilt }: { phone: number[]; wide: number[]; tilt: number }, i: number) =>
@@ -94,8 +102,8 @@
   const SCENE = 'scene grid justify-items-center gap-12 px-5 py-[16svh] text-center sm:gap-16';
 </script>
 
-{#snippet plates()}
-  {#each PLATES as p, i (p.src)}<div class="plate" style={rest(p, i + 1)}><img src={p.src} alt="" width="400" height="400" decoding="async" /></div>{/each}
+{#snippet plates(soft = false)}
+  {#each PLATES as p, i (p.src)}<div class="plate" style={rest(p, i + 1)}><span class="in"><img class="sharp" src={p.src} alt="" width="400" height="400" decoding="async" />{#if soft}<img class="soft" src={p.soft} alt="" width="160" height="160" />{/if}</span></div>{/each}
 {/snippet}
 
 {#snippet kcal()}<span class="text-subhead text-ink-3 font-normal tracking-normal">{' '}{t.after.kcal}</span>{/snippet}
@@ -116,7 +124,7 @@
           </div>
         </div>
 
-        {@render plates()}
+        {@render plates(true)}
 
         <div class="shot">
           <h2 class="shot-title text-title px-5 text-center">{L.one.title}</h2>
@@ -140,7 +148,7 @@
           </div>
         </div>
 
-        <div class="plate main" style={rest(MAIN, 0)}><img src={plate} alt={L.plate} width="600" height="600" fetchpriority="high" /></div>
+        <div class="plate main" style={rest(MAIN, 0)}><span class="in"><img class="sharp" src={plate} alt={L.plate} width="600" height="600" fetchpriority="high" /><img class="soft" src={plateSoft} alt="" width="160" height="160" /></span></div>
         <div class="flash bg-canvas" aria-hidden="true"></div>
       </div>
       <i class="cue" {@attach passed((v) => (landed = v))}></i>
@@ -234,6 +242,7 @@
     </nav>
   </footer>
 
+  <div class="stay hush"><EdgeBlur edge="bottom" /></div>
   <div class="stay" data-testid="landing-float"><Button variant="primary" onclick={start}>{L.start}</Button></div>
 </div>
 
@@ -247,6 +256,8 @@
   .plate, .shot, .flash { pointer-events: none; }           /* they pass over Start and Sign in */
   .plate { --tx: var(--x); --ty: var(--y); --d: var(--s); position: absolute; left: 50%; top: 50svh; width: var(--d); aspect-ratio: 1; margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); translate: var(--tx) var(--ty); rotate: var(--r); }
   .plate img { width: 100%; height: 100%; border-radius: 50%; }
+  .in { position: absolute; inset: 0; }
+  .plate .soft { display: none; position: absolute; inset: -10%; width: 120%; height: 120%; max-width: none; border-radius: 0; }
   @media (max-height: 600px) { .plate { --d: calc(var(--s) * 0.84); } }
   @media (min-width: 768px) { .plate { --tx: var(--X); --ty: var(--Y); --d: var(--S); } }
 
@@ -261,7 +272,7 @@
 
   /* ----- a visit begins: the plates glide in, once ----- */
   @media (prefers-reduced-motion: no-preference) {
-    .go .plate img { animation: glide 1.3s var(--ease-out) backwards; animation-delay: calc(var(--i) * 60ms); }
+    .go .in { animation: glide 1.3s var(--ease-out) backwards; animation-delay: calc(var(--i) * 60ms); }
     @keyframes glide { from { opacity: 0; translate: calc(var(--tx) * 0.5) calc(var(--ty) * 0.5); rotate: 50deg; scale: 0.7; } }
   }
 
@@ -283,10 +294,11 @@
       .aim { position: absolute; left: 50%; top: calc(50% - 38px); width: calc(var(--pn) * 1px + 26px); aspect-ratio: 1; translate: -50% -50%; overflow: visible; }
       .button { position: absolute; left: 50%; bottom: 18px; margin-left: -30px; }
       .flash { display: block; z-index: 3; border-radius: var(--r-xl); opacity: 0; }
+      .go .soft { display: block; opacity: 0; }
       .thumb { opacity: 0; }                                   /* the plate itself lands here */
 
       /* written out: with no name in it, the build shortens `animation: linear both` to `none`, and the scene forgets its last frame */
-      .go .words, .go .plate, .shot-title, .frame, .day, .lens, .aim, .button i, .flash { animation-timing-function: linear; animation-fill-mode: both; animation-timeline: --go; animation-range: contain 0% contain 100%; }
+      .go .words, .go .plate, .go .plate .sharp, .go .plate .soft, .shot-title, .frame, .day, .lens, .aim, .button i, .flash { animation-timing-function: linear; animation-fill-mode: both; animation-timeline: --go; animation-range: contain 0% contain 100%; }
       /* out of reach once out of sight; apart from the fade, which then stays off the main thread */
       @keyframes hidden { from, to { visibility: hidden; } }
       .go .words { animation-name: leave, hidden; animation-range: contain 0% contain 100%, contain 16% exit 100%; animation-fill-mode: both, forwards; }
@@ -310,6 +322,15 @@
         52%, 64% { translate: 0 calc(var(--down) - 38px); rotate: 0deg; scale: 1; animation-timing-function: ease-in-out; }
         76%, 100% { translate: calc(var(--fw) / -2 + 47px) calc(var(--down) + var(--fh) / 2 - 53px); rotate: 0deg; scale: calc(52 / var(--pn)); }
       }
+      /* the camera finds its picture: what is not it goes out of focus on the way in, and it comes into focus as the corners close */
+      .go .plate .sharp { animation-name: blurred; }
+      .go .plate .soft { animation-name: soft; }
+      @keyframes blurred { 0%, 27% { opacity: 1; } 37%, 100% { opacity: 0; } }
+      @keyframes soft { 0%, 21% { opacity: 0; } 31%, 100% { opacity: 1; } }
+      .go .main .sharp { animation-name: sharpen; }
+      .go .main .soft { animation-name: focus; }
+      @keyframes sharpen { 0%, 41% { opacity: 1; } 46%, 49% { opacity: 0; } 54%, 100% { opacity: 1; } }
+      @keyframes focus { 0%, 37% { opacity: 0; } 42%, 52% { opacity: 1; } 57%, 100% { opacity: 0; } }
       .frame { animation-name: frame; }
       @keyframes frame { 0%, 40% { opacity: 0; scale: 0.9; } 50%, 100% { opacity: 1; scale: 1; } }
       .shot-title { animation-name: title; }
@@ -341,6 +362,7 @@
 
       /* Start stays within reach between the first one and the last */
       .stay { display: block; position: fixed; z-index: 20; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); margin-left: -38px; animation: stay linear both, go linear forwards, hidden linear backwards, hidden linear forwards; animation-timeline: --go, --end, --go, --end; animation-range: exit 40% exit 70%, entry 20% entry 45%, exit 40% exit 41%, entry 45% entry 100%; }
+      .hush { inset-inline: 0; bottom: 0; height: calc(104px + env(safe-area-inset-bottom)); margin: 0; z-index: 19; pointer-events: none; }
       @keyframes stay { from { opacity: 0; translate: 0 24px; } }
       @keyframes go { to { opacity: 0; translate: 0 24px; } }
     }

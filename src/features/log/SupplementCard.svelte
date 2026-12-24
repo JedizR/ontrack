@@ -6,18 +6,20 @@
   import Floating from '$ui/Floating.svelte';
   import Button from '$ui/Button.svelte';
   import Chip from '$ui/Chip.svelte';
-  import Count from '$ui/Count.svelte';
   import { dot } from '$ui/dot';
   import Disclosure from '$ui/Disclosure.svelte';
-  import Facts from '$ui/Facts.svelte';
   import Skeleton from '$ui/Skeleton.svelte';
   import SourceLabel from '$ui/SourceLabel.svelte';
   import Stepper from '$ui/Stepper.svelte';
   import { cards } from '$ui/cards.svelte';
   import { view } from '$ui/view.svelte';
+  import { dayName } from '$ui/day-name';
   import { haptic } from '$ui/haptics';
-  import { toast, undoToast } from '$ui/toast.svelte';
+  import { toss } from '$ui/toss';
+  import { undoToast } from '$ui/toast.svelte';
   import { db } from '$data/store.svelte';
+  import { prefs } from '$data/prefs.svelte';
+  import { reads } from '$data/reads.svelte';
   import { deleteMeal, findProduct, logSupplement, readLabel, removeSupplement, saveSupplement } from '$data/actions';
   import { loadFoods, type Food } from '$core/tables/foods';
   import { FOOD_SOURCES } from '$core/tables/sources';
@@ -29,6 +31,8 @@
   import * as t from '$words';
   import { supplementSchema, type Meal, type Supplement } from '$core/records';
   import Capture from './Capture.svelte';
+  import Sum from './Sum.svelte';
+  import When from './When.svelte';
 
   type Values = Supplement['perScoop'];
   const NUTRIENTS = [['kcal', 10], ['protein', 0.5], ['carbs', 0.5], ['fat', 0.5]] as const;
@@ -46,7 +50,8 @@
   let open = $state(false);
   let note = $state(''); // why the scan did not fill the form
   // the amount
-  let scoops = $state(1), mix = $state<string | null>(null), milkG = $state(0), time = $state('');
+  let scoops = $state(1), mix = $state<string | null>(null), milkG = $state(0), date = $state(''), time = $state('');
+  let plate = $state<HTMLElement>();
   let foods = $state<Food[] | null>(null), failed = $state(false);
   let ask = 0; // an answer that is no longer the latest is dropped
 
@@ -84,6 +89,7 @@
     scoops = logged?.items[0]?.scoops ?? sup.lastScoops;
     mix = logged ? (mixed?.foodId ?? null) : (sup.lastMix?.foodId ?? null);
     milkG = (logged ? mixed?.grams : sup.lastMix?.grams) ?? 0;
+    date = logged?.date ?? '';
     time = logged ? timeOf(logged.at) : '';
     step = 'amount';
   }
@@ -205,16 +211,21 @@
     if (mealId) {
       const logged = db.get('meal', mealId);
       // an untouched time keeps its seconds, so entries in the same minute keep their order
-      if (logged) logSupplement(id, scoops, m, logged.date, /^\d\d:\d\d$/.test(time) && time !== timeOf(logged.at) ? atTime(logged.date, time) : logged.at, mealId);
+      const moved = !!logged && date !== logged.date;
+      const saved = logged && logSupplement(id, scoops, m, date, moved || time !== timeOf(logged.at) ? atTime(date, time) : logged.at, mealId);
       close();
-      return void toast(t.toast.changesSaved);
+      return void (saved && undoToast(moved ? t.meal.movedTo(dayName(date)) : t.toast.changesSaved, saved.undo));
     }
-    const undo = logSupplement(id, scoops, m, view.date, stampOn(view.date));
-    if (!undo) return;
+    const made = logSupplement(id, scoops, m, view.date, stampOn(view.date));
+    if (!made) return;
     haptic();
+    if (prefs.tab !== 0) prefs.tab = 0;
+    reads.fresh = made.id;
+    void toss(plate, () => document.querySelector(`[data-pic="${made.id}"]`));
     const said = zero ? t.supplement.tookToast(s.name) : t.add.logged(s.name);
     close();
-    undoToast(said, undo);
+    cards.again = false;
+    undoToast(said, made.undo);
   }
   function deleteEntry() {
     if (!mealId || !s) return;
@@ -249,7 +260,7 @@
   {:else if step === 'form'}
     <div class="flex flex-col gap-3" data-testid="supplement-form">
       {#if !id}
-        <div class="no-scrollbar -mx-5 flex overflow-x-auto px-2" role="group" {@attach dot()} aria-label={t.supplement.kind} data-testid="supplement-kinds">
+        <div class="no-scrollbar -mx-6 flex overflow-x-auto px-3" role="group" {@attach dot()} aria-label={t.supplement.kind} data-testid="supplement-kinds">
           {#each kinds as k (k)}<Chip selected={kind === k} onclick={() => void choose(k)} testid="kind-{k}">{t.supplement.kinds[k]}</Chip>{/each}
         </div>
       {/if}
@@ -278,14 +289,11 @@
       {#if zero}
         <p class="text-body text-ink-2" data-testid="supplement-zero">{t.supplement.zero}</p>
       {:else}
-        <div>
-          <p class="text-display num" aria-live="polite"><span aria-hidden="true" data-testid="supplement-kcal"><Count value={sum.kcal} /></span><span class="sr-only">{num(sum.kcal)}</span> <span class="text-subhead text-ink-3">{t.after.kcal}</span></p>
-          <p class="text-callout text-ink-2 mt-1" data-testid="supplement-macros"><Facts facts={[t.after.proteinN(num(sum.protein, 1)), t.after.carbsN(num(sum.carbs, 1)), t.after.fatN(num(sum.fat, 1))]} /></p>
-        </div>
+        <Sum {sum} mark="shake" testid="supplement" bind:plate />
       {/if}
       <div class="flex flex-wrap items-center justify-between gap-x-3"><span class="text-body">{t.supplement.scoops}</span><div class="ml-auto"><Stepper bind:value={scoops} step={0.5} min={0.5} max={MAX_SCOOPS} label={t.supplement.scoops} testid="supplement-scoops" column /></div></div>
       {#if !zero}
-        <div class="no-scrollbar -mx-5 flex overflow-x-auto px-2" role="group" {@attach dot()} aria-label={t.supplement.mix} data-testid="supplement-mix">
+        <div class="no-scrollbar -mx-6 flex overflow-x-auto px-3" role="group" {@attach dot()} aria-label={t.supplement.mix} data-testid="supplement-mix">
           <Chip selected={!mix} onclick={() => (mix = null)}>{t.supplement.water}</Chip>
           {#each milks as f (f.id)}<Chip selected={mix === f.id} onclick={() => pour(f)}>{t.supplement.milks[f.id as keyof typeof t.supplement.milks] ?? f.name}</Chip>{/each}
         </div>
@@ -293,7 +301,7 @@
         {#if milk}<div class="flex flex-wrap items-center justify-between gap-x-3"><span class="text-body">{t.supplement.milk}</span><div class="ml-auto"><Stepper bind:value={() => mlOf(milk, milkG), (ml) => (milkG = Math.min(MAX_MILK_G, gramsOf(milk, ml)))} step={50} min={50} max={mlOf(milk, MAX_MILK_G)} unit={t.after.ml} label={t.after.millilitres} testid="supplement-milk" column /></div></div>{/if}
       {/if}
       {#if mealId}
-        <div class="flex flex-wrap items-center justify-between gap-3"><label for="supplement-time" class="text-body">{t.meal.time}</label><input id="supplement-time" type="time" bind:value={time} class="field num w-auto!" data-testid="supplement-time" /></div>
+        <When bind:date bind:time testid="supplement" />
         <Button variant="danger" class="-ml-5 self-start" onclick={deleteEntry} data-testid="supplement-delete">{t.supplement.delete}</Button>
       {:else}
         <div class="-ml-4 flex flex-wrap items-center">

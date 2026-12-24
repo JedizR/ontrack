@@ -27,7 +27,7 @@
       <div class="rise">
         {#if answer.text.headline}<h3 class="text-subhead text-balance" data-testid="coach-headline">{answer.text.headline}</h3>{/if}
         {#if answer.text.lines.length}<ul class="text-callout text-ink-2 mt-2 flex flex-col gap-1.5" data-testid="coach-lines">{#each answer.text.lines as line, i (i)}<li>{line}</li>{/each}</ul>{/if}
-        {#if answer.source === 'ai'}<p class="text-caption text-ink-3 mt-3" data-testid="coach-ai">{t.coach.written}</p>{/if}
+        {#if answer.source === 'ai'}<p class="text-caption text-ink-3 mt-3" data-testid="coach-ai">{t.pile.written}</p>{/if}
       </div>
     {:else}
       <div class="flex flex-col gap-2 [&>*]:bg-surface-3"><Skeleton class="h-5 w-2/3 rounded-xs" /><Skeleton class="h-4 w-full rounded-xs" /><Skeleton class="h-4 w-5/6 rounded-xs" /></div>

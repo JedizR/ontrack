@@ -65,6 +65,17 @@ test('a correction lands on the meal as it is now, and never brings back a delet
   expect(db.get('meal', id)).toBeUndefined();
 });
 
+test('any meal can be read again, at as much of the plate as was eaten, and what was typed stays', async () => {
+  const id = saveMeal({ date: DAY, at: AT, title: 'Rice', method: 'photo', part: 0.5, items: [{ name: 'White rice', grams: 80, kcal: 100, protein: 2, carbs: 22, fat: 0, source: 'db' }] } as Meal);
+  answer.mockClear();
+  answer.mockResolvedValueOnce(rice(300));
+  expect(await reads.fix(id, 'It was brown rice')).toBeNull();
+  // the app was closed since: its foods, at the whole plate, say what it was
+  expect((answer.mock.calls[0] as unknown as [{ kind: string; text: string }])[0]).toMatchObject({ kind: 'text', text: 'White rice 160 g. Correction: It was brown rice' });
+  expect(db.get('meal', id)).toMatchObject({ part: 0.5, items: [{ kcal: 150 }] });
+  expect(reads.extra.get(id)?.note).toBe('It was brown rice');
+});
+
 test('taken off by a stray swipe, a plate comes back with Undo: the one still being read lands once, a failed one still says so', async () => {
   let land = (_: unknown) => {};
   answer.mockReturnValueOnce(new Promise((r) => (land = r)));

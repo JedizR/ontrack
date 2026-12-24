@@ -9,6 +9,7 @@
   import ActivityCard from './ActivityCard.svelte';
   import SessionCard from './SessionCard.svelte';
   import HowCard from './HowCard.svelte';
+  import LiftCard from './LiftCard.svelte';
 </script>
 
 <Camera />
@@ -18,5 +19,6 @@
 <ActivityCard />
 <SessionCard />
 <HowCard />
+<LiftCard />
 <MealCard />
 <WriteCard />

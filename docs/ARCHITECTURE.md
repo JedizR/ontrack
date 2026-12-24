@@ -42,7 +42,7 @@ The one rule: imports point down this table only (aliases `$core`, `$data`, `$ui
 
 1. The dock's plus sets `cards.add`. [`Camera.svelte`](../src/features/log/Camera.svelte) opens with a live lens. A barcode in view opens the product card instead.
 2. The shutter takes a frame (or a photo is picked). `take()` makes an id, calls `reads.photo()`, and flies the picture to its row on Today. Nobody waits.
-3. [`reads.svelte.ts`](../src/data/reads.svelte.ts) makes a 1024 px JPEG and a 320 px thumbnail ([`photo.ts`](../src/data/photo.ts)). It keeps both on the phone (`db.keep`), so a closed tab or lost network costs nothing.
+3. [`reads.svelte.ts`](../src/data/reads.svelte.ts) makes a 1024 px JPEG and a 640 px thumbnail ([`photo.ts`](../src/data/photo.ts)). It keeps both on the phone (`db.keep`), so a closed tab or lost network costs nothing.
 4. `analyzeMeal()` in [`actions.ts`](../src/data/actions.ts) posts to `/api/analyze` with the session token.
 5. The reply becomes meal items. The user's own numbers for a food win. An item with hidden oil adds 1 tsp of vegetable oil.
 6. `logReviewed()` stores the thumbnail, then `saveMeal()` validates with zod and calls `db.put()`. The row keeps the same id, so it turns into the meal in place.
@@ -62,7 +62,7 @@ Everything a user owns is a record `{ collection, id, updatedAt, deleted?, data 
 | `profile` | `profile` | Sex, birth year, height, movement level, experience, units, calorie mode, check-in day, screening |
 | `plan` | uuid | Goal, pace, baseline, exercise kcal per weekday, delta, protein, fat, `effectiveFrom`. Never edited into a new plan: the newest on or before a date applies |
 | `weight` | `weight:<date>` | One weigh-in, kg |
-| `meal` | uuid | Date, time, title, method, up to 30 items, thumbnail flag, the model's reply, map position |
+| `meal` | uuid | Date, time, title, method, up to 30 items, thumbnail flag, the model's reply, map position. A repeat names the meal whose photo it shows (`pic`); `part` is how much of it was eaten, `mark` the drawing picked for it |
 | `saved` | uuid | A meal to log again, with its use count |
 | `program` | `program` | The training week, up to 28 sessions |
 | `slog` | `slog:<date>:<session key>` | Done or skipped, sets lifted, or an extra activity for that day |
@@ -91,7 +91,7 @@ One IndexedDB per user, `ontrack-<userId>`:
 
 Schema changes are numbered in [`migrations.ts`](../src/data/migrations.ts). Adding a collection needs one that resets the cursor to the epoch, because an older app moves its cursor past records it does not know.
 
-Settings that are not records live in `localStorage` ([`prefs.svelte.ts`](../src/data/prefs.svelte.ts)) and never sync.
+Settings that are not records live in `localStorage` ([`prefs.svelte.ts`](../src/data/prefs.svelte.ts)) and never sync. Two pictures live there too, and signing out removes both: Today as it was left, which the next start paints first (`ot-snap`), and the camera's last view, tiny and out of focus, which its next opening starts from (`ot-glimpse`), both in [`snap.ts`](../src/ui/snap.ts).
 
 ## Sync protocol
 
@@ -129,6 +129,8 @@ The private bucket `meal-photos` uses one folder per user. Others can read an ob
 ## Local days
 
 A day is the device's calendar date as `YYYY-MM-DD`, captured when the record is written. Never derive it from a UTC timestamp. Date maths lives in [`dates.ts`](../src/core/dates.ts). The one exception is the server's AI quota, counted by UTC day so a phone cannot choose it.
+
+A day ends at midnight, or at 2, 3 or 4 when Settings says so (`dayEnds`, kept on the phone). Only `dates.ts` knows: `today()` and `localDayOf()` still answer the day before at 01:30, and `clock()` says 25:30, so the evening goes on. What was written keeps its day.
 
 ## The calorie engine
 

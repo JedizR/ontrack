@@ -8,10 +8,11 @@ export const KEEPS = [3, 7, 14, 30, 60, 100, 180, 365] as const;
 /** The days with something logged, oldest first. */
 export const daysKept = (meals: Pick<Meal, 'date'>[]) => [...new Set(meals.map((m) => m.date))].sort();
 
-/** Every badge, with whether it is earned: the first photo, then the days kept. `next` is the one being worked toward. */
+/** Every badge, with whether it is earned and the day it was (`on`): the first photo, then the days kept. `next` is the one being worked toward. */
 export function badges(meals: Pick<Meal, 'date' | 'method'>[]) {
-  const days = daysKept(meals).length;
-  const all = [{ id: 'photo' as const, need: 1, earned: meals.some((m) => m.method === 'photo') }, ...KEEPS.map((n) => ({ id: n, need: n, earned: days >= n }))];
+  const kept = daysKept(meals), days = kept.length;
+  const photo = daysKept(meals.filter((m) => m.method === 'photo'))[0];
+  const all = [{ id: 'photo' as const, need: 1, earned: !!photo, on: photo }, ...KEEPS.map((n) => ({ id: n, need: n, earned: days >= n, on: kept[n - 1] as string | undefined }))];
   return { days, all, next: KEEPS.find((n) => days < n) ?? null };
 }
 

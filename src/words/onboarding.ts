@@ -23,6 +23,16 @@ export const signin = {
   legal: 'By signing in you accept the Terms and the Privacy notice.',
 };
 
+/** What the app says the first time it opens, one sentence at a time. */
+export const welcome = {
+  beats: [
+    ['The quietest calorie tracker.', 'Take one photo. Then eat.'],
+    ['One photo, one number.', 'Thai food read properly, oil included.'],
+    ['Your target moves when you do.', 'A few questions set it.\nNo account until you save it.'],
+  ],
+  signin: 'I have an account',
+};
+
 export const onboarding = {
   label: 'Set up your plan',
   back: 'Back',
@@ -36,6 +46,7 @@ export const onboarding = {
   /** while the plan is worked out: what, and where the method is from (docs/SOURCES.md S1, S5, S4, S8, S9, S7, S15) */
   building: 'Building your plan',
   built: 'Your plan is ready',
+  between: (a: string, b: string) => `${a} to ${b}`,
   beats: {
     rest: ['Energy at rest', 'Mifflin and St Jeor, 1990'],
     training: ['Your training days', 'Compendium of Physical Activities, 2024'],
@@ -102,6 +113,7 @@ export const body = {
 export const plan = {
   title: 'Your plan',
   onRest: (n: string) => `${n} on rest days`,
+  trainOn: (days: string) => `Training days: ${days}`,
   expectLose: (kg: string) => `About ${kg} down a week.`,
   expectGain: (kg: string) => `About ${kg} up a week.`,
   expectHold: 'Your weight holds steady.',
@@ -114,6 +126,8 @@ export const plan = {
   howRest: 'For a rest day',
   bmr: 'Resting energy',
   movement: 'Daily movement',
+  results: 'From your results',
+  resultsLine: 'What your check-ins measured',
   training: 'Training',
   goal: 'Goal adjustment',
   floorLift: 'Raised to the minimum',

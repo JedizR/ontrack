@@ -102,6 +102,11 @@ export const C = {
   tdeeClamp: k(0.1, 'share of current maintenance', 'OT', 'assumption'),
   moveClamp: k(200, 'kcal/day', 'OT', 'assumption'),
   adherence: k({ gainMin: 0.9, loseMax: 1.1 }, 'mean intake over mean target', 'OT', 'assumption'),
+  // What Progress says from the same weigh-ins and days
+  goalDate: k({ spread: 1, maxDays: 730 }, 'standard errors of the rate, and days ahead', 'OT', 'assumption',
+    'The goal weight is dated by the measured rate, one standard error faster and slower; no date when the slow end points away or lies further ahead'),
+  finding: k({ minDays: 4, kcal: 100, spread: 2, step: 50 }, 'full days on each side, kcal/day, standard errors, and the kcal it is rounded to', 'OT', 'assumption',
+    'A difference between two kinds of day is said only when it is this large and this far from chance'),
 
   // Training analysis, section 11
   setPrimary: k(1, 'sets per set', 'OT', 'assumption'),

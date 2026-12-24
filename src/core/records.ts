@@ -113,6 +113,12 @@ export const mealSchema = z.object({
   method: z.enum(['photo', 'text', 'search', 'quick', 'saved', 'supplement', 'barcode']),
   items: z.array(mealItemSchema).check(z.maxLength(30)),
   thumb: z.optional(z.literal(true)),
+  /** no photo of its own: the meal whose photo it shows, because it is that one eaten again (`photoOf` in day.ts) */
+  pic: z.optional(str(1, 80)),
+  /** how much of the plate was eaten, when not all of it: the items are already at that much, and this leads back */
+  part: z.optional(num(0.1, 10)),
+  /** the drawing a person chose for it, when the one its name gives was wrong (a FoodKind) */
+  mark: z.optional(str(1, 20)),
   ai: z.optional(z.object({ model: str(0, 80), raw: z.optional(z.unknown()) })),
   /** on the food map (S1, F17): where the photo was taken, rounded to about 100 m on the device (`roundPosition`) */
   share: z.optional(z.object({ lat: num(-90, 90), lng: num(-180, 180) })),
@@ -123,6 +129,9 @@ export const savedSchema = z.object({
   items: z.array(mealItemSchema).check(z.minLength(1), z.maxLength(30)),
   uses: int(0),
   lastUsedAt: z.string(),
+  /** the meal whose photo it shows */
+  pic: z.optional(str(1, 80)),
+  mark: z.optional(str(1, 20)),
 });
 
 /**
@@ -158,7 +167,7 @@ export const checkinSchema = z.object({
 export const daySchema = z.object({ date, closed: z.optional(z.literal(true)) });
 
 /** Remembered nutrition (F15): the values a user corrected a food to, per 100 g. The id is the food's table id, or
- * `name:` and its normalised name when it has none (`foodKey` in src/lib/data/foods.ts). Pure fat is about 900 kcal
+ * `name:` and its normalised name when it has none (`foodKey`). Pure fat is about 900 kcal
  * (lard is 902 in the table); past 1,000 is a typo. */
 export const foodSchema = z.object({
   name: str(1, 120),

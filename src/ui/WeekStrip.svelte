@@ -1,5 +1,6 @@
-<!-- The days, newest at the right, sliding a week at a time. The dot stands behind the one on screen and runs to the next
-     one picked. Under a day: a mark once something is logged, green when it ended in its zone. -->
+<!-- The days, a week at a time, Sunday first as everywhere, the days to come waiting in grey. The dot stands behind the one on screen and runs to the next
+     one picked. Under a day: a mark once something is logged, green when it counts, violet when it went
+     over instead. -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import * as t from '$words';
@@ -8,8 +9,8 @@
   import { haptic, reducedMotion } from './haptics';
 
   let { days, today, selected = today, onselect }: {
-    /** consecutive local days, oldest first, today last */
-    days: { date: string; logged: boolean; onTrack: boolean }[];
+    /** whole weeks of local days, Sunday first, oldest first; the last holds today */
+    days: { date: string; logged: boolean; onTrack: boolean; over: boolean }[];
     today: string;
     selected?: string;
     onselect?: (date: string) => void;
@@ -18,7 +19,7 @@
   const fmt = new Intl.DateTimeFormat('en-US', { weekday: 'long', day: 'numeric', month: 'long' });
   // a local calendar day is read at local noon, never as UTC
   const local = (d: string) => { const [y, m, day] = d.split('-').map(Number); return new Date(y, m - 1, day, 12); };
-  const nameOf = (d: (typeof days)[number]) => (d.onTrack ? t.week.onTrackDay(fmt.format(local(d.date))) : fmt.format(local(d.date)));
+  const nameOf = (d: (typeof days)[number]) => (d.onTrack ? t.week.onTrackDay(fmt.format(local(d.date))) : d.over ? t.week.overDay(fmt.format(local(d.date))) : fmt.format(local(d.date)));
 
   let scroller = $state<HTMLElement>();
   const toEnd = (el: HTMLElement) => { el.scrollLeft = el.scrollWidth; };
@@ -28,19 +29,20 @@
     untrack(() => {
       if (!scroller || i < 0) return;
       const slot = scroller.scrollWidth / days.length, left = i * slot;
-      if (left < scroller.scrollLeft - 1 || left + slot > scroller.scrollLeft + scroller.clientWidth + 1) scroller.scrollTo({ left: left - 3 * slot, behavior: reducedMotion() ? 'auto' : 'smooth' });
+      if (left < scroller.scrollLeft - 1 || left + slot > scroller.scrollLeft + scroller.clientWidth + 1) scroller.scrollTo({ left: Math.floor(i / 7) * 7 * slot, behavior: reducedMotion() ? 'auto' : 'smooth' });
     });
   });
 </script>
 
 <nav aria-label={t.week.label} data-testid="week">
   <div bind:this={scroller} {@attach toEnd} {@attach dot('behind')} class="no-scrollbar -mx-2 flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain" data-testid="week-slide">
-    {#each days as d (d.date)}
+    {#each days as d, i (d.date)}
       {@const on = d.date === selected}
-      <button type="button" class="relative grid w-[calc(100%/7)] flex-none snap-start justify-items-center gap-0.5 pt-1 active:opacity-60" aria-label={nameOf(d)} aria-pressed={onselect ? on : undefined} aria-current={d.date === today ? 'date' : undefined} disabled={!onselect} onclick={() => { if (!on) haptic(); onselect?.(d.date); }} data-testid={d.date === today ? 'week-today' : undefined}>
+      {@const ahead = d.date > today}
+      <button type="button" class="relative grid w-[calc(100%/7)] flex-none {i % 7 ? '' : 'snap-start'} justify-items-center gap-0.5 pt-1 active:opacity-60" aria-label={nameOf(d)} aria-pressed={onselect ? on : undefined} aria-current={d.date === today ? 'date' : undefined} disabled={!onselect || ahead} onclick={() => { if (!on) haptic('tick'); onselect?.(d.date); }} data-testid={d.date === today ? 'week-today' : undefined}>
         <span class="text-caption transition-colors duration-[var(--d-settle)] {on ? 'text-ink font-medium' : 'text-ink-3'}">{t.week.letters[weekdayOf(d.date)]}</span>
-        <span class="text-body num grid size-10 place-items-center font-medium transition-colors duration-[var(--d-settle)] {on ? 'text-canvas' : d.logged || d.date === today ? 'text-ink' : 'text-ink-3'}" data-dot>{local(d.date).getDate()}</span>
-        <i class="mark size-1.5 rounded-full {d.onTrack ? 'bg-done' : 'bg-edge'}" class:on={d.logged}></i>
+        <span class="text-body num grid size-10 place-items-center font-medium transition-colors duration-[var(--d-settle)] {on ? 'text-canvas' : ahead ? 'text-ink-3 font-normal opacity-60' : d.logged || d.date === today ? 'text-ink' : 'text-ink-3'}" data-dot>{local(d.date).getDate()}</span>
+        <i class="mark size-1.5 rounded-full {d.onTrack ? 'bg-done' : d.over ? 'bg-over' : 'bg-edge'}" class:on={d.logged}></i>
       </button>
     {/each}
   </div>

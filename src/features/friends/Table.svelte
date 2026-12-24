@@ -6,7 +6,6 @@
 <script lang="ts">
   import Camera from '@lucide/svelte/icons/camera';
   import Plus from '@lucide/svelte/icons/plus';
-  import Box from '$ui/Box.svelte';
   import Burst from '$ui/Burst.svelte';
   import Floating from '$ui/Floating.svelte';
   import { cards } from '$ui/cards.svelte';
@@ -70,8 +69,8 @@
   <span class="text-caption absolute top-full left-1/2 -translate-x-1/2 rounded-full font-medium {act ? 'bg-action text-on-action mt-0.5 px-2 whitespace-nowrap' : 'mt-1 max-w-[calc(100%+24px)] truncate'}">{words}</span>
 {/snippet}
 
-<Box class="p-2.5!" aria-label={t.social.table} data-testid="table">
-  <div class="bg-canvas @container relative mx-auto aspect-square w-full max-w-90 rounded-full">
+<section aria-label={t.social.table} data-testid="table">
+  <div class="@container relative mx-auto aspect-square w-full max-w-90 rounded-full">
     <div class="absolute inset-0" style="translate: 0 calc(-8px - {up.toFixed(4)} * {r})">
       {#each seats as s, i (s.id)}
         <div class={PLACE} style={at(i)} animate:flip={{ duration: dur('--d-move'), easing: spring }} data-testid={i ? 'seat' : 'seat-me'} data-on={!!s.meals.length}>
@@ -103,7 +102,7 @@
       </div>
     </div>
   </div>
-</Box>
+</section>
 
 <!-- one meal, one switch: the same one its own card has -->
 <Floating bind:open={() => !!sharing, (v) => { if (!v) sharing = null; }} title={t.social.shareYours} testid="share-card">

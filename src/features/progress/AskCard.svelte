@@ -1,4 +1,4 @@
-<!-- Ask Ontrack: questions about your own weeks, answered from the facts the engine worked out. It never sets a target. -->
+<!-- Ask Ontrack: the week in a few words, then questions about your own weeks, answered from the facts the engine worked out. It never sets a target. -->
 <script lang="ts">
   import { tick } from 'svelte';
   import ArrowUp from '@lucide/svelte/icons/arrow-up';
@@ -6,14 +6,15 @@
   import Skeleton from '$ui/Skeleton.svelte';
   import Button from '$ui/Button.svelte';
   import Chip from '$ui/Chip.svelte';
+  import CoachCard from '$ui/CoachCard.svelte';
   import { cards } from '$ui/cards.svelte';
   import { haptic } from '$ui/haptics';
   import { askCoach, type CoachAnswer } from '$data/coach';
   import { num } from '$core/format';
-  import { MAX_ANSWER, MAX_HISTORY, MAX_QUESTION, type CoachFacts } from '$core/coach-api';
+  import { MAX_ANSWER, MAX_HISTORY, MAX_QUESTION, type CoachFacts, type CoachRequest } from '$core/coach-api';
   import * as t from '$words';
 
-  let { open = $bindable(false), facts, localDate }: { open?: boolean; facts: CoachFacts; localDate: string } = $props();
+  let { open = $bindable(false), facts, week, localDate }: { open?: boolean; facts: CoachFacts; /** the week in a few words, first; null before there is one */ week: CoachRequest | null; localDate: string } = $props();
 
   let turns = $state<{ q: string; a: CoachAnswer | null }[]>([]);
   let draft = $state('');
@@ -48,7 +49,8 @@
 
 <Floating bind:open title={t.ask.title} testid="ask-sheet" {footer}>
   {#if !turns.length}
-    <p class="text-callout text-ink-2">{t.ask.lead}</p>
+    {#if week}<div data-testid="ask-recap"><CoachCard req={open ? week : null} plain testid="progress-coach" /></div>
+    {:else}<p class="text-callout text-ink-2">{t.ask.lead}</p>{/if}
     <div class="mt-4 flex flex-col items-start gap-2" data-testid="ask-chips">
       {#each t.ask.chips as c (c)}<Chip onclick={() => void ask(c)} testid="ask-chip">{c}</Chip>{/each}
     </div>
@@ -61,7 +63,7 @@
           <div class="rise" data-testid="ask-a">
             {#if turn.a.text.headline}<p class="text-subhead">{turn.a.text.headline}</p>{/if}
             {#each turn.a.text.lines as line, k (k)}<p class="text-body mt-1">{line}</p>{/each}
-            {#if turn.a.source === 'ai'}<p class="text-caption text-ink-3 mt-2">{t.coach.written}</p>{/if}
+            {#if turn.a.source === 'ai'}<p class="text-caption text-ink-3 mt-2">{t.pile.written}</p>{/if}
             {#if turn.a.left !== undefined}<p class="text-caption text-ink-3 mt-1" data-testid="ask-left">{t.ask.left(num(turn.a.left))}</p>{/if}
             {#if turn.a.limited}<Button class="mt-2" onclick={() => { open = false; cards.paywall = { from: 'ask' }; }} data-testid="ask-pro">{t.ask.pro}</Button>{/if}
           </div>

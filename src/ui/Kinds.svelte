@@ -7,7 +7,7 @@
   let { value, options, label, onpick, testid, prefix }: { value: T; options: { value: T; label: string; icon: Component<{ size?: number; strokeWidth?: number }> }[]; label: string; onpick: (v: T) => void; testid?: string; /** each one's test id */ prefix: string } = $props();
 </script>
 
-<div class="grid grid-cols-3 gap-y-3" role="radiogroup" aria-label={label} data-testid={testid} {@attach dot('behind')}>
+<div class="short:gap-y-1.5 grid grid-cols-3 gap-y-3" role="radiogroup" aria-label={label} data-testid={testid} {@attach dot('behind')}>
   {#each options as { value: v, label: name, icon: Icon } (v)}
     {@const on = v === value}
     <button type="button" role="radio" aria-checked={on} class="relative grid min-w-0 justify-items-center gap-1 active:opacity-60" onclick={() => { if (!on) { haptic(); onpick(v); } }} data-testid="{prefix}-{v}">

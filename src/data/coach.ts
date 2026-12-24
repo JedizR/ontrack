@@ -1,4 +1,4 @@
-// the AI coach from the app's side (docs/SERVER.md). `askCoach` sends the facts that src/lib/model/coach.ts
+// the AI coach from the app's side (docs/SERVER.md). `askCoach` sends the facts that src/core/coach-facts.ts
 // built, gets text with `{{slot}}` where each number goes, and fills the slots from the same facts, so the model cannot
 // change a number. It never throws and always answers: when the coach cannot (offline, over the daily limit, signed out,
 // an error), the answer is a template from the catalog, marked `source: 'template'` so "Written by AI" shows only on text
@@ -95,14 +95,6 @@ export function template({ kind, facts, candidates = [] }: CoachRequest): CoachA
     const c = t.coach.week;
     const lines = some([avg && target && c.intake(avg, target), protein && c.protein(protein), sessions && c.sessions(sessions), weight && c.weight(weight)]).slice(0, 3);
     return answer({ headline: c.headline, lines: lines.length ? lines : [c.more] });
-  }
-  if (kind === 'checkin') {
-    const c = t.coach.checkin;
-    const o = t.coach.values.outcome;
-    const [rate, pace, change, outcome] = ['rate', 'pace', 'change', 'outcome'].map(v);
-    const why = rate && pace ? c.trend(rate, pace) : avg && target ? c.intake(avg, target) : c.few;
-    const so = outcome === o.up && change ? c.up(change) : outcome === o.down && change ? c.down(change) : outcome === o.adherence ? c.first : outcome === o.data ? c.more : c.stays;
-    return answer({ lines: [why, so] });
   }
   if (kind === 'gap') {
     // the most protein for the calories

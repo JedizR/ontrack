@@ -85,7 +85,7 @@ test.describe('with reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
   test('the page stands still, finished', async ({ page }) => {
     await openFresh(page);
-    const hidden = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-testid="landing"] :is(h1, h2, p, dl, img, button)')].filter((e) => !e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !e.closest('[data-testid="landing-float"]')).map((e) => e.outerHTML.slice(0, 80)));
+    const hidden = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-testid="landing"] :is(h1, h2, p, dl, img:not(.soft), button)')].filter((e) => !e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !e.closest('[data-testid="landing-float"]')).map((e) => e.outerHTML.slice(0, 80)));
     await to(page, 'landing-thai');
     await expect.poll(hidden).toEqual([]);
     await page.getByTestId('landing-day').scrollIntoViewIfNeeded();

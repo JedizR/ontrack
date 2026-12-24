@@ -27,7 +27,7 @@
 <Floating bind:open={() => !!friend, (v) => { if (!v) friend = null; }} full title={friend?.name ?? ''} testid="friend-card">
   {#if friend}
     <div class="flex flex-col gap-8">
-      <div class="flex items-center gap-4"><Avatar name={friend.name} path={friend.photo} size="lg" /><p class="text-callout text-ink-2 min-w-0 truncate">{t.social.handle(friend.handle)}</p></div>
+      <Row title={t.social.handle(friend.handle)} caption={t.social.mapCount(num(meals.length))}>{#snippet leading()}<Avatar name={friend!.name} path={friend!.photo} size="row" />{/snippet}</Row>
       <section>
         <h3 class="text-subhead">{t.social.photos}</h3>
         <div class="mt-3 grid grid-cols-3 gap-2" data-testid="friend-photos">
@@ -50,11 +50,11 @@
           {/if}
         {/await}
       </section>
-      <Button variant="danger" onclick={() => (removing = true)} data-testid="friend-remove">{t.social.remove}</Button>
+      <Button variant="danger" class="-ml-5 self-start" onclick={() => (removing = true)} data-testid="friend-remove">{t.social.remove}</Button>
     </div>
   {/if}
 </Floating>
 <Floating bind:open={() => !!friend && removing, (v) => (removing = v)} title={t.social.removeTitle(friend?.name ?? '')} testid="friend-remove-card">
   <p class="text-body text-ink-2">{t.social.removeLine}</p>
-  <Button variant="danger" size="lg" full class="mt-4" onclick={() => { if (friend) void act(removeFriend(friend.id), t.social.removed(friend.name)); }} data-testid="friend-remove-confirm">{t.social.remove}</Button>
+  {#snippet footer()}<Button variant="danger" size="lg" full onclick={() => { if (friend) void act(removeFriend(friend.id), t.social.removed(friend.name)); }} data-testid="friend-remove-confirm">{t.social.remove}</Button>{/snippet}
 </Floating>

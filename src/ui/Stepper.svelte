@@ -4,6 +4,7 @@
 <script lang="ts">
   import Minus from '@lucide/svelte/icons/minus';
   import Plus from '@lucide/svelte/icons/plus';
+  import { haptic } from './haptics';
   import { parse, parseWhole } from './ruler';
   import * as t from '$words';
 
@@ -36,6 +37,7 @@
     if (value === null && d === -1) return false;
     const next = value === null ? fit(min) : fit(Math.round((value + d * step) * 100) / 100);
     if (next === value) return false;
+    haptic('tick');
     value = next;
     return true;
   }

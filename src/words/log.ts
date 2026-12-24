@@ -7,8 +7,8 @@ export const add = {
   recent: 'Recent',
   saved: 'Saved',
   again: (title: string) => `Add ${title} again`,
-  /** beside the clock, before anything has been logged */
   again0: 'Again',
+  more: 'More to add',
   supplement: 'Whey',
   supplementAnother: 'Supplement',
   noRecent: 'Meals you log show here, ready to add again in one tap.',
@@ -34,10 +34,13 @@ export const review = {
   // the wait in words, one step every --d-step; the last stays until the answer comes
   steps: ['Finding each food', 'Estimating the grams', 'Looking up the food table'],
   reading: 'Reading what you wrote',
-  fix: 'Something off?',
-  fixHint: 'Not right? Say what it was',
-  fixSend: 'Fix',
-  fixing: 'Fixing',
+  fix: 'What is wrong',
+  fixLine: 'Say it in your own words. The plate is read again with them.',
+  fixHint: 'It was brown rice, and there was no egg',
+  fixSend: 'Read it again',
+  fixing: 'Reading it again',
+  fixed: 'Read again',
+  fixLimit: "You have used today's AI logs. Tap a food to change it by hand.",
   waiting: 'Waiting for a connection. It is read as soon as you are back.',
   typeIt: 'Type it',
   retry: 'Try again',
@@ -86,21 +89,57 @@ export const quick = {
   tooMuchGrams: (n: string) => `Enter up to ${n} g.`,
 };
 
+/** "Yesterday" on a button, "yesterday" inside a sentence; a weekday or a date as it is */
+const within = (day: string) => (/^(Today|Yesterday)$/.test(day) ? day.toLowerCase() : day);
+
 export const meal = {
   title: 'Meal',
   name: 'Name',
   time: 'Time',
-  eatenAt: 'Eaten at',
-  addItem: 'Add an item',
-  replace: 'Replace',
+  /** when it was eaten: the day and the time, on one line */
+  eaten: 'Eaten',
+  day: 'Day',
+  today: 'Today',
+  yesterday: 'Yesterday',
+  movedTo: (day: string) => `Moved to ${within(day)}`,
+  /** what the reader made of the photo, or the words, and how sure it is */
+  read: { photo: 'Read from your photo.', text: 'Read from your words.' },
+  sure: { high: 'It is sure of every food.', medium: 'Amounts are close.', low: (n: string) => (n === '1' ? 'One amount is a guess.' : `${n} amounts are a guess.`) },
+  guess: 'A guess',
+  /** how much of the whole meal */
+  howMuch: 'How much of it',
+  parts: { third: 'A third', half: 'Half', all: 'All', double: 'Double' },
+  addItem: 'Add a food',
+  wrong: 'Something is wrong',
+  replace: 'Choose another food',
   remove: 'Remove',
+  removed: (name: string) => `${name} removed`,
+  done: 'Done',
   save: 'Save changes',
-  saveAs: 'Save meal',
-  saved: 'Saved',
-  delete: 'Delete meal',
+  saveKcal: (kcal: string) => `Save ${kcal} kcal`,
+  /** kept to log again in one tap, and let go */
+  keep: 'Keep',
+  kept: 'Kept',
+  keepLong: 'Keep in your meals',
+  keepChanged: 'Kept with these changes',
+  map: 'Map',
+  onMap: 'On the map',
+  photo: 'Photo',
+  photoLong: 'Add a photo',
+  photoFailed: 'That photo could not be opened.',
+  /** the drawing on a meal without a photo, and what each one is */
+  mark: 'Its drawing',
+  markLine: 'Pick what it looks like. Ontrack remembers it for this name.',
+  marks: { rice: 'Rice', noodles: 'Noodles', soup: 'Curry or soup', wok: 'From the wok', grill: 'Grilled', chicken: 'Chicken', meat: 'Meat', fish: 'Fish', shrimp: 'Seafood', egg: 'Egg', greens: 'Vegetables', fruit: 'Fruit', bread: 'Bread', burger: 'Burger', pizza: 'Pizza', cake: 'Cake', cookie: 'Cookie', candy: 'Sweets', icecream: 'Ice cream', snack: 'Snack', nuts: 'Nuts', coffee: 'Coffee', tea: 'Tea', drink: 'Soft drink', beer: 'Beer', milk: 'Milk', shake: 'Shake', food: 'Anything' },
+  delete: 'Delete',
+  deleteLong: 'Delete meal',
+  /** a meal held down on the day */
+  again: 'Again',
+  otherDay: 'Another day',
   portions: { half: 'Half', same: 'Same', more: 'One and a half', double: 'Double' },
-  empty: 'No items left. Add one, or delete the meal.',
-  correct: 'Correct',
+  empty: 'No foods left. Add one, or delete the meal.',
+  /** a food's calories and macros, set by hand */
+  numbers: 'Change its numbers',
   useDefault: 'Use default values',
   remembered: 'Ontrack remembers your numbers for this food.',
 };
@@ -115,7 +154,7 @@ export const scan = {
   holdLabel: 'Fill the camera with the label.',
   holdEither: 'Show the barcode, or photograph the label.',
   /** the Add sheet's camera: a barcode is read in any mode */
-  readsCodes: 'Reads barcodes',
+  readsCodes: 'Your plate, or a barcode',
   shutter: 'Take photo',
   lightOn: 'Turn on the light',
   lightOff: 'Turn off the light',
@@ -182,8 +221,10 @@ export const saved = {
 };
 
 export const history = {
-  title: 'History',
   nothing: 'Nothing logged',
+  earlier: 'Earlier month',
+  later: 'Later month',
+  logged: (n: string) => (n === '1' ? '1 day logged' : `${n} days logged`),
 };
 
 /** Set up from the tub's label, logged by the scoop. Ontrack never suggests a supplement or an amount. */
@@ -230,9 +271,12 @@ export const supplement = {
 
 /** the one field for words, numbers and barcodes */
 export const write = {
-  read: 'Read this meal',
+  read: 'Add this meal',
   code: 'Find this product',
   codeLine: 'That looks like a barcode.',
-  none: 'Nothing in the food list by that name. Read this meal can still work it out.',
+  none: 'Not in the food list. Add this meal, and it is worked out for you.',
   hint: 'A sentence, a food, or just the calories.',
+  /** beside the microphone while the field is empty */
+  say: 'Say it',
+  recent: 'Lately',
 };

@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { seedRecords, type Outcome } from '../../dev/seed';
 import type { Draft } from '../../src/core/draft';
+import { addDays, weekdayOf } from '../../src/core/dates';
 
 export const TODAY = '2026-11-11';
 
@@ -173,6 +174,21 @@ export async function openSeeded(page: Page, outcome: Outcome, path = '/') {
   return s;
 }
 
+/**
+ * The seeder's account, begun five months ago and losing 0.06 kg a day to a goal weight, 500 kcal more on a Saturday or a Sunday; the last
+ * weeks' dinners say they have a photo.
+ */
+export function longAccount(days = 150): Seed[] {
+  const recs = seedRecords('raise', TODAY).filter((r) => !['weight', 'meal'].includes(r.collection)), start = addDays(TODAY, 1 - days);
+  for (const r of recs) if (r.id === 'seed-plan') r.data = { ...(r.data as object), effectiveFrom: start, goal: 'lose', ratePctPerWeek: 0.6, delta: -400, goalWeightKg: 64 };
+  for (let i = 0; i < days; i++) {
+    const date = addDays(start, i), late = weekdayOf(date) > 4;
+    if (i % 3 !== 1) recs.push({ collection: 'weight', id: `weight:${date}`, updatedAt: 1, data: { date, kg: Math.round((78 - 0.06 * i + 0.4 * Math.sin(i * 2.4)) * 10) / 10 } });
+    if (i % 9 !== 4) for (const [n, kcal] of [500, 600, (late ? 1000 : 500) + ((i * 37) % 160)].entries()) recs.push({ collection: 'meal', id: `long-${i}-${n}`, updatedAt: 1, data: { date, at: `${date}T0${2 + 3 * n}:00:00.000Z`, title: 'Pad kra pao', method: 'photo', ...(n === 2 && i > days - 50 ? { thumb: true } : {}), items: [{ name: 'Pad kra pao', kcal, protein: 40, carbs: 60, fat: 15, source: 'db' }] } });
+  }
+  return recs.map((r) => ({ ...r, updatedAt: 2 })); // over SEED's own profile, plan and program
+}
+
 /** Type a value on a ruler: its figure is the field. */
 export async function rulerType(page: Page, testid: string, value: string) {
   const field = page.getByTestId(testid).getByRole('textbox');
@@ -264,5 +280,3 @@ export async function onboard(page: Page, a: Answers) {
   if (a.pace !== undefined && goal !== 'maintain' && goal !== 'recomp') await page.getByTestId('plan-pace').getByRole('radio', { name: PACE[goal][a.pace as 0.5] }).click();
 }
 
-/** Progress's chart shows one thing at a time; pick it (the segmented control above the chart). */
-export const showMetric = (page: Page, name: 'Weight' | 'Calories' | 'Protein' | 'Training') => page.getByRole('radio', { name, exact: true }).click();

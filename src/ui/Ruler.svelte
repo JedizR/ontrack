@@ -1,6 +1,7 @@
-<!-- A number: one figure over a line of ticks. The line is a native scroller, so a flick glides as iOS glides, and the dot
-     stays in the middle while the line passes under it. Tapping the figure types it; a typed value is kept inside min and
-     max. For assistive tech the line is a slider with arrow keys. -->
+<!-- A number: one figure over a line of ticks, which passes under a dot that stays in the middle. Under the finger it goes as the
+     finger goes; let go, it runs on and stops with a tick under the dot, in one move the phone draws by itself (a transform).
+     The figure is a field, so it is grey: tapping it types the number, which is kept inside min and max. For assistive tech the
+     line is a slider with arrow keys. -->
 <script lang="ts" module>
   let refused = -Infinity;   // when a typed number was last brought inside its range
   /** Before a number is kept: takes in one still being typed. False when that has only just been changed for them, by this same
@@ -12,8 +13,8 @@
 </script>
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { count, indexOf, parse, parseWhole, snap, valueAt } from './ruler';
-  import { reducedMotion } from './haptics';
+  import { count, flick, indexOf, parse, parseWhole, snap, valueAt } from './ruler';
+  import { dur, haptic } from './haptics';
 
   let {
     value = $bindable(), min, max, step = 1, decimals = 0, unit = '', label, testid, big = false, major = 10, band, mark, show, say, read, onchange, onclamp,
@@ -49,59 +50,80 @@
   const last = $derived(count(min, max, by) - 1);
   const fit = (i: number) => Math.max(0, Math.min(last, i));
   const text = (v: number) => (show ? show(v) : decimals ? v.toFixed(1) : String(v));
-  const x = (v: number) => (Math.max(min, Math.min(max, v)) - min) / by * GAP;
+  const px = (v: number) => (Math.max(min, Math.min(max, v)) - min) / by * GAP;
 
-  let line = $state<HTMLElement>(), held = $state(false);
+  let line = $state<HTMLElement>(), strip: HTMLElement, held = $state(false);
   let at = $state(untrack(() => indexOf(value, min, by)));   // the tick under the dot
+  // only the ticks around it are drawn: a line of kilos is ten metres long
+  const AROUND = 60;
+  let lo = $state(0), hi = $state(0);
+  const draw = (a: number, b: number) => { lo = fit(Math.floor(Math.min(a, b) / GAP) - AROUND); hi = fit(Math.ceil(Math.max(a, b) / GAP) + AROUND); };
+  untrack(() => draw(at * GAP, at * GAP));
   // the long ticks: how far the first one is from the start
   const first = $derived((major - (Math.round(min / by) % major)) % major);
-  const names = $derived.by(() => {
-    const near = Math.round((at - first) / major);
-    return Array.from({ length: 9 }, (_, k) => first + (near - 4 + k) * major).filter((i) => i >= 0 && i <= last);
-  });
+  const names = $derived(Array.from({ length: Math.floor((hi - lo) / major) + 1 }, (_, k) => lo + ((((first - lo) % major) + major) % major) + k * major).filter((i) => i <= hi));
   let tone = $state('none');   // --edge: a picture cannot read a token itself
   const tile = $derived(`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${GAP * major}" height="22"><path d="${Array.from({ length: major }, (_, i) => `M${i * GAP + 1} 0v${i ? (i * 2 === major ? 13 : 8) : 20}`).join('')}" stroke="${tone}" stroke-width="1.5"/></svg>`)}")`);
 
-  // scroll events from a move made in code are ignored until this time, unless a finger takes over
-  let ignore = 0, touching = false, idle: ReturnType<typeof setTimeout> | undefined;
-  function place(i: number, glide = false) {
-    if (!line) return;
-    if (Math.abs(line.scrollLeft - i * GAP) < 0.6) return;
-    // far away it is simply there: Chrome glides on for over a second, and what passed by would be read as answers
-    const smooth = glide && !reducedMotion() && Math.abs(line.scrollLeft - i * GAP) < 600;
-    ignore = performance.now() + (smooth ? 600 : 80);
-    line.scrollTo({ left: i * GAP, behavior: smooth ? 'smooth' : 'instant' });
+  // ----- where the line is, in px from its first tick: `x` under the dot, or on its way there -----
+  let x = untrack(() => at) * GAP, run: { anim: Animation; from: number; to: number; live: boolean } | null = null, frame = 0, ticked = 0;
+  const shift = (px: number) => `translate3d(${-px}px, 0, 0)`;
+  function put(px: number) {
+    x = px;
+    if (px / GAP - lo < AROUND / 2 || hi - px / GAP < AROUND / 2) draw(px, px);
+    strip.style.transform = shift(px);
   }
-  function set(i: number) {
+  /** what is under the dot now is the value, and the thumb feels it pass */
+  function pass() {
+    const i = fit(Math.round(x / GAP)), now = performance.now();
+    if (i === at) return;
+    if (now - ticked > 40) { ticked = now; haptic('tick'); }
+    set(i);
+  }
+  /** on to a tick: the phone moves the line, and the figure follows where it has got to. `quiet`: the value is already the last one */
+  function glide(i: number, ms: number, quiet = false) {
+    halt();
+    const to = i * GAP;
+    if (Math.abs(to - x) > 2400) x = to - Math.sign(to - x) * 2400;
+    if (to === x || !dur('--d-move')) { put(to); if (!quiet) pass(); return; }
+    draw(x, to);
+    strip.style.transform = shift(to);
+    run = { from: x, to, live: !quiet, anim: strip.animate({ transform: [shift(x), shift(to)] }, { duration: ms, easing: 'cubic-bezier(0.25, 1, 0.5, 1)' }) };
+    frame = requestAnimationFrame(follow);
+  }
+  function follow() {
+    if (!run) return;
+    const k = run.anim.effect?.getComputedTiming().progress ?? 1;
+    x = run.from + (run.to - run.from) * k;
+    if (run.live) pass();
+    if (k < 1) frame = requestAnimationFrame(follow); else run = null;
+  }
+  /** a finger on it stops it where it is */
+  function halt() {
+    if (!run) return false;
+    cancelAnimationFrame(frame);
+    follow();
+    cancelAnimationFrame(frame);
+    run?.anim.cancel();
+    run = null;
+    put(x);
+    return true;
+  }
+  function set(i: number, v = valueAt(i, min, by)) {
     if (line?.closest('[inert]')) return;   // its page is leaving: a flick still gliding is not an answer to the next question
     at = i;
-    const v = valueAt(i, min, by);
     if (v === value) return;
     value = v;
     onchange?.(v);
   }
-  function scrolled() {
-    clearTimeout(idle);
-    idle = setTimeout(settle, 140);
-    if (!line || performance.now() < ignore) return;
-    const i = fit(Math.round(line.scrollLeft / GAP));
-    if (i === at) return;
-    set(i);
-    navigator.vibrate?.(4); // Android ticks as a mark passes; iPhone has no way to
-  }
-  // at rest a tick is under the dot, never half of one. A mouse sets the scroll itself, so each of its moves ends one
-  function settle() { if (!touching && !held && performance.now() >= ignore) place(at, true); }
-  const go = (i: number) => { set(fit(i)); place(at, true); };
+  const go = (i: number, v?: number) => { set(fit(i), v); glide(at, 420, true); };
 
   // a value set from outside (clamped, other units) moves the line; its own never does, or a flick would stop at the first tick
-  $effect(() => { const i = indexOf(value, min, by); untrack(() => { if (i !== at) place((at = i)); }); });
+  $effect(() => { const i = indexOf(value, min, by); void last; untrack(() => { if (i !== at) { halt(); at = i; draw(i * GAP, i * GAP); put(i * GAP); } else if (hi > last) draw(x, x); }); });
   onMount(() => {
-    const again = () => { ignore = performance.now() + 80; line?.scrollTo({ left: at * GAP, behavior: 'instant' }); };
-    again();
+    put(x);
     if (line) tone = getComputedStyle(line).getPropertyValue('--edge').trim();
-    const size = new ResizeObserver(again);
-    if (line) size.observe(line);
-    return () => { size.disconnect(); clearTimeout(idle); };
+    return () => { cancelAnimationFrame(frame); clearTimeout(idle); };
   });
 
   function key(e: KeyboardEvent) {
@@ -114,17 +136,45 @@
     e.preventDefault();
   }
 
-  // a mouse has no flick: it drags the line, and a click goes to where it was
-  let from: { x: number; left: number; moved: boolean } | null = null;
-  function down(e: PointerEvent) { held = true; ignore = 0; if (e.pointerType !== 'mouse' || !line) return; from = { x: e.clientX, left: line.scrollLeft, moved: false }; line.setPointerCapture(e.pointerId); }
-  function move(e: PointerEvent) { if (!from || !line) return; if (Math.abs(e.clientX - from.x) > 3) from.moved = true; line.scrollLeft = from.left - (e.clientX - from.x); }
-  function up() { held = false; from = from?.moved ? from : null; settle(); }
-  function click(e: MouseEvent) {
-    const dragged = from?.moved;
-    from = null;
-    if (dragged || !line) return;
-    const r = line.getBoundingClientRect();
-    go(at + Math.round((e.clientX - r.left - r.width / 2) / GAP));
+  // ----- the finger -----
+  let hand: { id: number; at: number; from: number; caught: boolean; path: [time: number, x: number][] } | null = null, idle: ReturnType<typeof setTimeout> | undefined;
+  function down(e: PointerEvent) {
+    if (hand || !e.isPrimary || e.button) return;
+    const caught = halt();
+    hand = { id: e.pointerId, at: e.clientX, from: x, caught, path: [[e.timeStamp, x]] };
+    held = true;
+    line?.setPointerCapture(e.pointerId);
+  }
+  function move(e: PointerEvent) {
+    if (hand?.id !== e.pointerId) return;
+    if (halt()) [hand.from, hand.at] = [x, e.clientX];   // a number being typed was taken in by this same touch
+    const to = hand.from + hand.at - e.clientX, end = Math.max(0, Math.min(last * GAP, to));
+    put(end + (to - end) * 0.35);   // past an end it gives, and pulls back
+    hand.path = [...hand.path.filter(([t]) => e.timeStamp - t < 90), [e.timeStamp, x]];
+    pass();
+  }
+  function up(e: PointerEvent) {
+    if (hand?.id !== e.pointerId) return;
+    const { path, at: began, caught } = hand, [t0, a] = path[0], [t1, b] = path[path.length - 1];
+    hand = null;
+    held = false;
+    if (e.type === 'pointerup' && !caught && Math.abs(e.clientX - began) < 4) {
+      const r = line!.getBoundingClientRect();
+      haptic('tick');
+      return go(at + Math.round((e.clientX - r.left - r.width / 2) / GAP));
+    }
+    const still = e.type !== 'pointerup' || e.timeStamp - t1 > 60 || t1 === t0;   // held before it was let go
+    const { to, ms } = flick(x, still ? 0 : (b - a) / (t1 - t0), last, GAP);
+    glide(to, ms);
+  }
+  function wheel(e: WheelEvent) {
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    halt();
+    put(Math.max(0, Math.min(last * GAP, x + e.deltaX)));
+    pass();
+    clearTimeout(idle);
+    idle = setTimeout(() => glide(at, 240), 120);
   }
 
   // typing
@@ -134,8 +184,8 @@
     const v = drop ? NaN : (read ?? (decimals ? parse : parseWhole))(field.value);
     drop = false;
     if (!Number.isNaN(v)) {
-      set(indexOf(snap(v, min, max, by), min, by));
-      place(at, true);
+      const kept = snap(v, min, max, decimals ? 0.1 : 1);   // as typed, also between two ticks
+      go(indexOf(kept, min, by), kept);
       const out = v < min || v > max;
       refused = out ? performance.now() : -Infinity;
       if (out) onclamp?.(v);
@@ -147,32 +197,29 @@
 </script>
 
 <div class="w-full select-none" data-testid={testid}>
-  <label class="mx-auto flex w-fit items-baseline justify-center gap-1.5 {big ? 'text-hero' : 'text-display'}">
+  <label class="bg-surface-2 focus-within:ring-ink mx-auto flex w-fit cursor-text items-baseline justify-center gap-1.5 rounded-lg px-5 focus-within:ring-2 {big ? 'text-hero py-2 short:py-1' : 'text-display py-2'}">
     <!-- the field is as wide as what is in it -->
     <span class="relative"><span class="num invisible px-0.5 whitespace-pre" aria-hidden="true">{typing ?? text(value)}</span><input
       bind:this={field} type="text" inputmode={show ? 'text' : decimals ? 'decimal' : 'numeric'} enterkeyhint="done" autocomplete="off" aria-label={label} value={text(value)}
-      class="num focus-visible:decoration-ink absolute inset-y-0 -inset-x-3 w-[calc(100%+24px)] bg-transparent text-center outline-none focus-visible:underline focus-visible:decoration-2 focus-visible:underline-offset-8" style="font: inherit; letter-spacing: inherit" data-no-drag
-      onfocus={(e) => e.currentTarget.select()} oninput={(e) => (typing = e.currentTarget.value)} onblur={typed}
+      class="num absolute inset-y-0 -inset-x-3 w-[calc(100%+24px)] bg-transparent text-center outline-none" style="font: inherit; letter-spacing: inherit" data-no-drag
+      onfocus={(e) => { halt(); e.currentTarget.select(); }} oninput={(e) => (typing = e.currentTarget.value)} onblur={typed}
       onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); drop = true; e.currentTarget.blur(); } }}
     /></span>
     {#if unit}<span class="text-subhead text-ink-3 font-normal" aria-hidden="true">{unit}</span>{/if}
   </label>
 
-  <div class="relative -mx-5 mt-2 h-19">
+  <div class="relative -mx-5 mt-3 h-19 overflow-x-clip">
     <div
-      bind:this={line} class="no-scrollbar absolute inset-0 cursor-grab overflow-x-scroll overflow-y-hidden overscroll-x-contain outline-none focus-visible:[&+span]:ring-ink" role="slider" tabindex="0" aria-label={label} aria-orientation="horizontal"
+      bind:this={line} class="absolute inset-0 cursor-grab touch-pan-y outline-none focus-visible:[&+span]:ring-ink" role="slider" tabindex="0" aria-label={label} aria-orientation="horizontal"
       aria-valuemin={min} aria-valuemax={max} aria-valuenow={value} aria-valuetext={said} data-no-drag
-      onscroll={scrolled} onscrollend={settle} onkeydown={key} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onclick={click}
-      ontouchstart={() => { touching = true; ignore = 0; clearTimeout(idle); }} ontouchend={() => { touching = false; held = false; clearTimeout(idle); idle = setTimeout(settle, 140); }} ontouchcancel={() => { touching = false; held = false; }}
+      onkeydown={key} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onwheel={wheel}
     >
-      <div class="relative h-full" style="width: calc(100% + {last * GAP}px)" aria-hidden="true">
-        <div class="bg-track absolute top-[18px] left-1/2 h-1 rounded-full" style="width: {last * GAP}px; left: calc((100% - {last * GAP}px) / 2)"></div>
-        <div class="absolute top-0 h-full" style="left: calc((100% - {last * GAP}px) / 2); width: {last * GAP}px">
-          {#if band}<div class="bg-done absolute top-[18px] h-1 rounded-full" style="left: {x(band[0])}px; width: {x(band[1]) - x(band[0])}px"></div>{/if}
-          <div class="absolute top-[34px] -right-px -left-px h-[22px] bg-repeat-x" style="background-image: {tile}; background-position-x: {first * GAP}px"></div>
-          {#if mark}<span class="bg-edge ring-canvas absolute top-[14px] -ml-1.5 size-3 rounded-full ring-3" style="left: {x(mark.at)}px"></span><span class="text-caption text-ink-2 absolute -top-1 w-20 -translate-x-1/2 text-center transition-opacity duration-[var(--d-settle)] {Math.abs(x(mark.at) / GAP - at) < 4 ? 'opacity-0' : ''}" style="left: {x(mark.at)}px">{mark.name}</span>{/if}
-          {#each names as i (i)}<span class="text-caption num text-ink-3 absolute top-[57px] w-16 -translate-x-1/2 text-center" style="left: {i * GAP}px">{text(valueAt(i, min, by)).replace(/\.0$/, '')}</span>{/each}
-        </div>
+      <div bind:this={strip} class="absolute top-0 left-1/2 h-full will-change-transform" aria-hidden="true">
+        <div class="bg-track absolute top-[18px] h-1 rounded-full" style="left: {lo * GAP}px; width: {(hi - lo) * GAP}px"></div>
+        {#if band}{@const a = Math.max(lo * GAP, px(band[0]))}<div class="bg-done absolute top-[18px] h-1 rounded-full" style="left: {a}px; width: {Math.max(0, Math.min(hi * GAP, px(band[1])) - a)}px"></div>{/if}
+        <div class="absolute top-[34px] -ml-px h-[22px] bg-repeat-x" style="left: {lo * GAP}px; width: {(hi - lo) * GAP + 2}px; background-image: {tile}; background-position-x: {(first - lo) * GAP}px"></div>
+        {#if mark && px(mark.at) >= lo * GAP && px(mark.at) <= hi * GAP}<span class="bg-edge ring-canvas absolute top-[14px] -ml-1.5 size-3 rounded-full ring-3" style="left: {px(mark.at)}px"></span><span class="text-caption text-ink-2 absolute -top-1 w-20 -translate-x-1/2 text-center transition-opacity duration-[var(--d-settle)] {Math.abs(px(mark.at) / GAP - at) < 4 ? 'opacity-0' : ''}" style="left: {px(mark.at)}px">{mark.name}</span>{/if}
+        {#each names as i (i)}<span class="text-caption num text-ink-3 absolute top-[57px] w-16 -translate-x-1/2 text-center" style="left: {i * GAP}px">{text(valueAt(i, min, by)).replace(/\.0$/, '')}</span>{/each}
       </div>
     </div>
     <span class="bg-ink ring-canvas pointer-events-none absolute top-[20px] left-1/2 -mt-2.5 -ml-2.5 size-5 rounded-full ring-4 transition-[scale] duration-[var(--d-move)] ease-[var(--spring)] {held ? 'scale-130' : ''}" aria-hidden="true"></span>

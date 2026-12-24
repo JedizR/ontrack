@@ -142,7 +142,7 @@ const KIND_DEFAULTS = { strength: { minutes: 60, intensity: 'moderate' }, cardio
 export function sessionsFor(kind: TrainKind, days: number): Session[] {
   const one = (weekday: number, type: 'strength' | 'cardio', key: string): Session => ({ key, weekday, name: t.train.types[type], type, ...KIND_DEFAULTS[type] });
   return (SPREAD[days] ?? []).flatMap((weekday) =>
-    // the cardio's key is SessionSheet's link to the lift before it (`<key>-c`), so Cardio after shows on and goes with it
+    // the cardio's key is the session card's link to the lift before it (`<key>-c`), so Cardio after shows on and goes with it
     kind === 'both' ? [one(weekday, 'strength', `d${weekday}`), one(weekday, 'cardio', `d${weekday}-c`)] : [one(weekday, kind === 'cardio' ? 'cardio' : 'strength', `d${weekday}`)],
   );
 }

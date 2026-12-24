@@ -20,3 +20,11 @@ export function parse(text: string) {
 export const parseWhole = (text: string) => parse(text.replace(/[,\s]/g, ''));
 /** A typed value made legal: inside min and max, on a tick. */
 export const snap = (v: number, min: number, max: number, step: number) => valueAt(indexOf(clamp(v, min, max), min, step), min, step);
+
+/** Let go at `x` px with `v` px a ms: the tick it stops at and how long it takes, on a curve that starts at 4 times its average
+ *  speed (quart out), so the line leaves the finger at the finger's speed. A quick flick goes further than its speed alone says. */
+export function flick(x: number, v: number, last: number, gap: number) {
+  const far = Math.sign(v) * Math.min(2400, Math.abs(v) * (180 + 60 * Math.abs(v)));
+  const to = Math.round(clamp((x + far) / gap, 0, last));
+  return { to, ms: v ? clamp((4 * Math.abs(to * gap - x)) / Math.abs(v), 240, 2000) : 240 };
+}

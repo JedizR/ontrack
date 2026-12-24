@@ -4,7 +4,7 @@
   import { onMount, tick, type Component } from 'svelte';
   import { toast } from '$ui/toast.svelte';
   import { applyFontSize, applyTheme, prefs, type Tab } from '$data/prefs.svelte';
-  import { dur } from '$ui/haptics';
+  import { dur, haptic } from '$ui/haptics';
   import { swipe } from '$ui/swipe';
   import * as t from '$words';
   import Header from '$ui/Header.svelte';
@@ -24,7 +24,7 @@
   import { friends, refreshFriends, waiting } from '$data/friends.svelte';
   import { membership } from '$data/membership.svelte';
   import { dayTitleShort } from '$core/dates';
-  import { checkinDueOn } from '$core/progress';
+  import { checkinWhen } from '$core/checkin-when';
   import { ids } from '$core/records';
   import Today from '$features/today/Today.svelte';
 
@@ -69,7 +69,10 @@
   const onboarded = $derived(db.ready && !!db.get('profile', 'profile'));
   const pulled = $derived(sync.pulled || (db.ready && db.meta.cursor !== null));
   const onboarding = $derived(db.ready ? !onboarded && pulled && !prefs.draft?.saved : !prefs.lastUser);
-  const landing = $derived(onboarding && (prefs.draft?.at ?? 'welcome') === 'welcome');
+  // the installed app, from Xcode or added to the Home Screen, has no landing page: it opens on a welcome of its own
+  // (?welcome shows it in a browser)
+  const welcome = __NATIVE__ || matchMedia('(display-mode: standalone)').matches || new URLSearchParams(location.search).has('welcome');
+  const landing = $derived(onboarding && !welcome && (prefs.draft?.at ?? 'welcome') === 'welcome');
   $effect(() => { if (landing) void load('landing'); });
   $effect(() => { if (onboarding) void load('onboarding'); });
   // answers given before signing in meet the account: they become the plan, or the account's own plan wins
@@ -97,7 +100,7 @@
   const TITLES = [t.tabs.today, t.tabs.train, t.tabs.progress];
   const checkinDue = $derived.by(() => {
     const p = db.ready ? db.get('profile', 'profile') : undefined;
-    return !!p && checkinDueOn(db.live('plan'), p.checkinWeekday, view.today) && !db.get('checkin', ids.checkin(view.today));
+    return !!p && checkinWhen(db.live('plan'), p.checkinWeekday, view.today, db.live('checkin').map((r) => r.data.date)).due;
   });
   const social = $derived(db.ready && !!db.get('social', 'social'));
   $effect(() => { if (social && session.user) { void refreshFriends(); void load('friends', true); } });
@@ -115,6 +118,7 @@
   $effect.pre(() => { seen[prefs.tab] = true; });
   const panes: HTMLElement[] = $state([]);
   async function go(i: Tab, d?: 1 | -1) {
+    if (rest) await arrive();   // a swipe still on its way lands first
     if (i === prefs.tab) return void scrollTo({ top: 0, behavior: 'smooth' });
     if (i && !(await load(i === 1 ? 'train' : 'progress'))) return;
     const dir = d ?? (i > prefs.tab ? 1 : -1);
@@ -124,12 +128,40 @@
     await tick();
     panes[i]?.animate([{ transform: `translateX(${32 * dir}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: dur('--d-settle'), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
   }
-  let dragX = $state(0), dragging = $state(false);
+  // under a finger the next place comes in beside this one, and the dock's dot goes along; there is nothing past the ends
+  let dragX = $state(0), dragging = $state(false), width = $state(390), top = $state(0);
+  let beside = $state<Tab | null>(null), going = $state<Tab | null>(null);
+  let track = $state<HTMLElement>(), rest: ReturnType<typeof setTimeout> | undefined;
+  async function arrive() {
+    clearTimeout(rest);
+    rest = undefined;
+    dragging = true;
+    if (going !== null) { prefs.tab = going; view.date = view.today; scrollTo({ top: 0 }); }
+    [dragX, beside, going] = [0, null, null];
+    await tick();
+    void track?.offsetWidth;   // seen where it is, so that it does not travel there
+    dragging = false;
+  }
   const swipeOpts = {
-    onDrag: (dx: number) => { dragging = true; dragX = dx * 0.35; },
-    // the next place comes in from where the finger was going; what the finger moved is put back unseen
-    onSwipe: (d: 1 | -1) => void go(((prefs.tab + d + 3) % 3) as Tab, d).then(() => { dragX = 0; return tick(); }).then(() => (dragging = false)),
-    onCancel: () => { dragging = false; dragX = 0; },
+    onDrag: (dx: number) => {
+      if (rest) void arrive();
+      const to = prefs.tab + (dx < 0 ? 1 : -1), there = to === 0 || (to === 1 && !!loaded.train) || (to === 2 && !!loaded.progress);
+      if (there && beside !== to) { beside = to as Tab; seen[to] = true; top = scrollY; }
+      if (!there) beside = null;
+      dragging = true;
+      dragX = there ? Math.max(-width, Math.min(width, dx)) : dx * 0.18;
+    },
+    onSwipe: (d: 1 | -1) => {
+      if (beside === null) {   // past an end, or a place that has not loaded yet
+        const to = prefs.tab + d;
+        swipeOpts.onCancel();
+        return void (to in TITLES && go(to as Tab, d));
+      }
+      haptic('tick');
+      [dragging, going, dragX] = [false, beside, -d * width];
+      rest = setTimeout(arrive, dur('--d-move'));
+    },
+    onCancel: () => { dragging = false; dragX = 0; rest = setTimeout(arrive, dur('--d-move')); },
   };
   const MARK: Record<typeof sync.status, SyncState> = { idle: 'idle', syncing: 'syncing', offline: 'offline', error: 'attention', auth: 'attention' };
 
@@ -161,26 +193,22 @@
 {:else}
   <!-- svh: the height with Safari's bars showing, so nothing moves when they go -->
   <div class="bg-canvas relative mx-auto flex min-h-svh w-full max-w-[480px] flex-col overflow-x-clip" inert={stack.open} data-testid="shell">
-    <Header title={prefs.tab === 0 && view.past ? dayTitleShort(view.date) : TITLES[prefs.tab]} sync={MARK[sync.status]} signedIn={!!session.user} onaccount={() => (session.user ? (cards.me = true) : (cards.signin = true))} onfriends={session.user && db.ready ? () => (cards.friends = true) : undefined} requests={waiting()} />
-    <main class="stage flex-1 px-5 pb-[calc(var(--dock-h)+env(safe-area-inset-bottom)+40px)]" data-behind={stack.open || undefined} use:swipe={swipeOpts}>
-      <div style="transform: translateX({dragX}px); transition: {dragging ? 'none' : 'transform var(--d-settle) var(--ease-out)'}">
+    <Header title={(going ?? prefs.tab) === 0 && view.past ? dayTitleShort(view.date) : TITLES[going ?? prefs.tab]} sync={MARK[sync.status]} signedIn={!!session.user} onaccount={() => (session.user ? (cards.me = true) : (cards.signin = true))} onfriends={session.user && db.ready ? () => (cards.friends = true) : undefined} requests={waiting()} />
+    <main class="flex-1 px-5 pb-[calc(var(--dock-h)+env(safe-area-inset-bottom)+40px)]" use:swipe={swipeOpts}>
+      <div class="relative" bind:this={track} bind:clientWidth={null, (w: number) => (width = w + 40)} style:transform={dragX ? `translateX(${dragX}px)` : undefined} style:transition={dragging ? 'none' : 'transform var(--d-move) var(--ease-out)'}>
         {#each [Today, loaded.train, loaded.progress] as Pane, i (i)}
-          {#if seen[i] && Pane}<div bind:this={panes[i]} hidden={prefs.tab !== i}><Pane /></div>{/if}
+          {#if seen[i] && Pane}<div bind:this={panes[i]} hidden={prefs.tab !== i && beside !== i} class={beside === i ? 'absolute inset-x-0' : ''} style={beside === i ? `top: ${top}px; transform: translateX(${i > prefs.tab ? width : -width}px)` : ''}><Pane /></div>{/if}
         {/each}
       </div>
     </main>
-    <Dock tab={prefs.tab} onselect={(i) => void go(i)} onadd={() => (db.ready ? (cards.add = true) : (cards.signin = true))} {swipeOpts} dots={[false, false, checkinDue && prefs.tab !== 2]} away={stack.open} />
+    <Dock tab={going ?? prefs.tab} pull={going === null && beside !== null ? -dragX / width : 0} pulling={dragging} onselect={(i) => void go(i)} onadd={() => (db.ready ? (cards.add = true) : (cards.signin = true))} {swipeOpts} dots={[false, false, checkinDue && prefs.tab !== 2]} away={stack.open} />
   </div>
 {/if}
 
-{#if loaded.signin}{@const SignIn = loaded.signin as Component<{ open: boolean; title?: string }>}<SignIn bind:open={cards.signin} title={onboarding && prefs.draft?.at === 'plan' ? t.signin.save : t.signin.welcomeBack} />{/if}
+{#if loaded.signin}{@const SignIn = loaded.signin as Component<{ open: boolean; saving: boolean }>}<SignIn bind:open={cards.signin} saving={onboarding && prefs.draft?.at === 'plan'} />{/if}
 {#each ['me', 'friends', 'log', 'checkin', 'goal', 'paywall', 'ruler'] as const as part (part)}
   {#if loaded[part]}{@const Part = loaded[part]}<Part />{/if}
 {/each}
+<!-- the table every card lies on, one for all of them, so going from card to card never shows the page -->
+<div class="veil pointer-events-none fixed inset-0 z-40 transition-opacity duration-[var(--d-settle)] {stack.open ? '' : 'opacity-0 delay-150'}" aria-hidden="true" data-testid="veil"></div>
 <Toasts />
-
-<style>
-  /* the page steps back while a card is up, from the middle of what is on screen */
-  .stage { transform-origin: 50% calc(var(--y, 0px) + 45svh); transition: scale var(--d-move) var(--spring), opacity var(--d-settle) var(--ease-out); }
-  .stage[data-behind] { scale: 0.965; }
-</style>

@@ -217,7 +217,7 @@ describe('plan breakdown', () => {
     expect(trainingDayEee(pA)).toBeCloseTo(240, 6);
     expect(targetWith(pA, 'male', trainingDayEee(pA))).toBe(2460);
     expect(targetWith(pA, 'male', 0)).toBe(2220);
-    expect(targetParts(pA, 'male', 240)).toEqual({ bmr: 1574, movement: 316, training: 240, goal: 330, floorLift: 0, total: 2460 });
+    expect(targetParts(pA, 'male', 240)).toEqual({ bmr: 1574, movement: 316, results: 0, training: 240, goal: 330, floorLift: 0, total: 2460 });
     expect(kgPerWeek(pA, 'male', 'matched')).toBeCloseTo(0.3, 1);
     expect(kgPerWeek(pA, 'male', 'even')).toBeCloseTo(0.3, 1);
   });
@@ -235,6 +235,10 @@ describe('plan breakdown', () => {
         const x = targetParts(p, sex, eee);
         expect(x.bmr + x.movement + x.training + x.goal + x.floorLift).toBe(x.total);
         if (x.floorLift) floored++;
+        // a check-in's correction is its own line, and the movement stays what the answers said
+        const y = targetParts({ ...p, baseline: p.baseline + 99, tdeeSource: 'measured' }, sex, eee, 'seated');
+        expect(y.bmr + y.movement + y.results + y.training + y.goal + y.floorLift).toBe(y.total);
+        expect(y.results).toBe(99);
       }
     }
     expect(floored).toBeGreaterThan(0);

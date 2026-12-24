@@ -10,7 +10,7 @@
   import { sendEmailCode, signInWithGoogle, verifyEmailCode } from '$data/actions';
   import type { FailKind } from '$data/backend/types';
 
-  let { open = $bindable(false), title = t.signin.welcomeBack }: { open?: boolean; title?: string } = $props();
+  let { open = $bindable(false), saving = false }: { open?: boolean; /** answers wait to become a plan */ saving?: boolean } = $props();
 
   const CODE_LENGTH = 6, RESEND_S = 30, CODE_LIFE_MS = 10 * 60_000;
   const MESSAGES: Partial<Record<FailKind, string>> = { network: t.signin.offline, rate_limited: t.signin.rateLimited, bad_request: t.signin.badEmail };
@@ -85,7 +85,7 @@
   {/if}
 {/snippet}
 
-<Floating bind:open {title} {step} {footer} testid="signin-sheet" onback={step === 'code' && !busy ? () => { step = 'email'; error = ''; } : undefined} backLabel={t.signin.otherEmail}>
+<Floating bind:open title={saving ? t.signin.save : t.signin.welcomeBack} {step} {footer} testid="signin-sheet" onback={step === 'code' && !busy ? () => { step = 'email'; error = ''; } : undefined} backLabel={t.signin.otherEmail}>
   {#if step === 'email'}
     <p class="text-callout text-ink-2">{t.signin.lead}</p>
     {#if google}

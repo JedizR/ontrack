@@ -1,68 +1,126 @@
-<!-- The weekly check-in: weigh in if today has none, then the old target, the new one counting to its value and why in one
-     line; the numbers behind it are a step in. A stored check-in opens on what was decided. -->
+<!-- The weekly check-in, open any day. Before it is due: when it comes and what it still needs. When it is due: a story,
+     a tap a page. Your three weeks, your weight, what you burn, then the target it asks for, and Use or Keep. The answer is
+     one tap from any page. One already made opens on what was decided and can be walked through again. -->
 <script lang="ts">
-  import { untrack } from 'svelte';
-  import Floating from '$ui/Floating.svelte';
+  import { tick, untrack } from 'svelte';
+  import Bar from '$ui/Bar.svelte';
   import Button from '$ui/Button.svelte';
   import Count from '$ui/Count.svelte';
+  import Floating from '$ui/Floating.svelte';
   import Row from '$ui/Row.svelte';
-  import CoachCard from '$ui/CoachCard.svelte';
+  import TrendChart from '$ui/TrendChart.svelte';
   import { cards } from '$ui/cards.svelte';
+  import { dot } from '$ui/dot';
   import { view } from '$ui/view.svelte';
   import { toast } from '$ui/toast.svelte';
-  import { haptic } from '$ui/haptics';
+  import { dur, haptic } from '$ui/haptics';
   import { db } from '$data/store.svelte';
   import { decideCheckin } from '$data/actions';
-  import { accountOf } from '$core/progress';
-  import { effectiveRate, roundTarget, type CheckinResult, type PlanNumbers } from '$core/engine';
-  import { evenEee, planFor, targetWith, trainingDayEee } from '$core/day';
-  import { addDays } from '$core/dates';
+  import { accountOf, type Account } from '$core/progress';
+  import { checkinWhen } from '$core/checkin-when';
+  import { effectiveRate, roundTarget, tdeeAvg, U, V, type CheckinResult, type PlanNumbers } from '$core/engine';
+  import { dayPhotos, evenEee, planFor, targetWith, trainingDayEee } from '$core/day';
+  import { addDays, dayTitle, dayTitleShort, daysBetween, shortDate } from '$core/dates';
   import { num } from '$core/format';
   import { ids, type Checkin } from '$core/records';
-  import { checkinFacts } from '$core/coach-facts';
-  import type { CoachRequest } from '$core/coach-api';
+  import { kgToLb } from '$core/units';
   import * as t from '$words';
+  import DayPlate from './DayPlate.svelte';
+  import WaitLine from './WaitLine.svelte';
+  import { outcomeOf, waitText } from './say';
 
+  type Page = 'days' | 'weight' | 'burn' | 'target';
   // read once as it opens (and after a weigh-in), so a sync arriving mid-way cannot change the numbers under the user
-  let shown = $state.raw<{ date: string; result: CheckinResult; stored?: Checkin } | null>(null);
-  let step = $state<'weigh' | 'result' | 'why'>('result');
+  let shown = $state.raw<{ date: string; result: CheckinResult; stored?: Checkin; acct: Account; photos: Map<string, string> } | null>(null);
+  let step = $state<'soon' | 'weigh' | Page>('soon');
+  let trail = $state<(typeof step)[]>([]); // the pages gone through, for Back
+  let set = $state(false); // the new target was taken, just now
   // one decision per opening: a second tap while the card leaves must not write a second plan
   let decided = false;
 
+  const today = $derived(view.today);
+  const profile = $derived(db.get('profile', 'profile'));
+  const checkins = $derived(db.live('checkin').map((r) => r.data).sort((a, b) => b.date.localeCompare(a.date)));
+  const when = $derived(profile ? checkinWhen(db.live('plan'), profile.checkinWeekday, today, checkins.map((c) => c.date)) : null);
+
   function read(date: string) {
-    const stored = db.get('checkin', ids.checkin(date));
-    const result = stored ? { stats: stored.stats, proposal: stored.proposal } : accountOf(db)?.checkinOn(date);
-    if (!result) return void (cards.checkin = null);
-    shown = { date, result, stored: stored ? $state.snapshot(stored) : undefined };
+    const stored = db.get('checkin', ids.checkin(date)), acct = accountOf(db);
+    const result = stored ? { stats: stored.stats, proposal: stored.proposal } : acct?.checkinOn(date);
+    if (!acct || !result) return void (cards.checkin = null);
+    shown = { date, result, acct, stored: stored ? $state.snapshot(stored) : undefined, photos: dayPhotos(db.live('meal')) };
+    [set, decided, trail] = [false, false, []];
   }
   $effect(() => {
+    if (!cards.checkin) return;
     const date = cards.checkin;
-    if (!date) return;
     untrack(() => {
       read(date);
-      step = date === view.today && !db.get('checkin', ids.checkin(date)) && !db.get('weight', ids.weight(date)) ? 'weigh' : 'result';
-      decided = false;
+      step = date !== today ? 'target' : !when?.due ? 'soon' : db.get('weight', ids.weight(date)) ? 'days' : 'weigh';
     });
   });
   async function weigh() {
     const date = shown!.date;
     await (await import('$features/log/weigh')).weighIn(date);
-    if (db.get('weight', ids.weight(date))) { read(date); step = 'result'; }
+    if (!cards.checkin || !db.get('weight', ids.weight(date))) return;
+    read(date);
+    if (step === 'weigh') step = 'days';
   }
 
-  const profile = $derived(db.get('profile', 'profile'));
+  // ----- what it has to say -----
+  const s = $derived(shown?.result.stats);
+  const reason = $derived(shown?.result.proposal.reason);
   // the plan the check-in would replace: the one in effect the next day, other than a plan it made itself
   const current = $derived(shown ? planFor(db.live('plan').filter((p) => p.id !== shown?.stored?.planId), addDays(shown.date, 1)) : null);
   const goal = $derived(current?.goal ?? 'gain');
-  const s = $derived(shown?.result.stats);
-  const reason = $derived(shown?.result.proposal.reason);
-  const change = $derived(shown?.result.proposal.kcalChange ?? 0);
-  const deciding = $derived(!!shown && !shown.stored && (reason === 'raise' || reason === 'lower'));
-  const targetRate = $derived(current && profile && goal !== 'maintain' ? effectiveRate(current, profile.sex) * (goal === 'lose' ? -1 : 1) : 0);
+  const deciding = $derived(!!shown && !shown.stored && !set && (reason === 'raise' || reason === 'lower'));
+  const pages = $derived<Page[]>(['days', ...(s?.ratePctPerWeek != null ? ['weight' as const] : []), ...(s?.tdeeObserved != null ? ['burn' as const] : []), 'target']);
+  const at = $derived(pages.indexOf(step as Page));
+  function go(p: typeof step) {
+    haptic('soft');
+    if (step !== 'weigh') trail.push(step); // asked once
+    step = p;
+  }
+  function back() {
+    const p = trail.pop()!;
+    if (p === 'soon') read(today);
+    step = p;
+  }
+
+  // the three weeks it read, a week a line
+  const window = $derived(shown ? Array.from({ length: V.rateWindowDays }, (_, i) => addDays(shown!.date, i + 1 - V.rateWindowDays)) : []);
+
+  const metric = $derived(profile?.units !== 'imperial');
+  const unit = $derived(metric ? t.after.kg : t.after.lb);
+  const inUnit = (kg: number) => (metric ? kg : kgToLb(kg));
+  const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '-' : ''}${num(Math.abs(v), 1)}`;
+  const trendKg = $derived(shown?.acct.trendOn(shown.date) ?? current?.weightKg ?? 0);
+  const weekly = (pct: number) => Math.round((pct / U.percent) * inUnit(trendKg) * 10) / 10 || 0;
+  const planned = $derived(current && profile && goal !== 'maintain' ? effectiveRate(current, profile.sex) * (goal === 'lose' ? -1 : 1) : 0);
+  const points = $derived((shown?.acct.points ?? []).filter((p) => window.includes(p.date)).map((p) => ({ day: daysBetween(window[0], p.date), value: inUnit(p.kg), trend: inUnit(p.trend) })));
+
+  // eaten, less what the weight took, is what was burned: rounded so the lines add up on the page
+  const sum = $derived.by(() => {
+    if (s?.tdeeObserved == null || s.meanIntake == null) return null;
+    const ate = roundTarget(s.meanIntake), burned = roundTarget(s.tdeeObserved);
+    return { ate, burned, kept: ate - burned };
+  });
+
+  /** A plan's targets as Your plan shows them: training and rest days in matched mode with training, else one. */
+  function figures(p: PlanNumbers) {
+    const sex = profile?.sex ?? 'unspecified', train = trainingDayEee(p);
+    return profile?.calorieMode !== 'even' && train > 0
+      ? { main: targetWith(p, sex, train), rest: targetWith(p, sex, 0) }
+      : { main: targetWith(p, sex, evenEee(p)), rest: null };
+  }
+  const shownPlan = $derived(shown?.stored?.decision === 'kept' ? current : (shown?.result.plan ?? (shown?.stored?.planId ? db.get('plan', shown.stored.planId) : undefined) ?? current));
+  const now = $derived(shownPlan ? figures(shownPlan) : null);
+  const was = $derived(current ? figures(current) : null);
+  const moves = $derived(!!now && !!was && now.main !== was.main);
+  const label = $derived(set ? t.checkin.set : shown?.stored?.decision === 'accepted' ? t.checkin.tookIt : shown?.stored?.decision === 'kept' ? t.checkin.keptIt : moves ? (now?.rest != null ? t.checkin.onTraining : t.checkin.everyDay) : t.checkin.stays);
 
   const why = $derived.by(() => {
     if (!s || !reason) return '';
-    if (reason === 'need_data') return t.checkin.needData;
+    if (reason === 'need_data') return t.checkin.needData(num(s.weighIns), num(V.minWeighIns), num(V.minSpanDays));
     if (reason === 'on_track') return t.checkin.onTrack[goal];
     if (reason === 'adherence') {
       const gap = num(roundTarget(Math.abs(s.meanTarget - (s.meanIntake ?? 0))));
@@ -72,79 +130,125 @@
     return s.tdeeObserved == null ? t.checkin.rateOnly(pace) : t.checkin.cause[reason](pace);
   });
 
-  /** A plan's targets as Your plan shows them: training and rest days in matched mode with training, else one. */
-  function figures(p: PlanNumbers) {
-    const sex = profile?.sex ?? 'unspecified', train = trainingDayEee(p);
-    return profile?.calorieMode !== 'even' && train > 0
-      ? { main: targetWith(p, sex, train), caption: t.after.kcalTraining, rest: targetWith(p, sex, 0) }
-      : { main: targetWith(p, sex, evenEee(p)), caption: t.after.kcalDay, rest: null };
-  }
-  const shownPlan = $derived(shown?.stored?.decision === 'kept' ? current : (shown?.result.plan ?? (shown?.stored?.planId ? db.get('plan', shown.stored.planId) : undefined) ?? current));
-  const f = $derived(shownPlan ? figures(shownPlan) : null);
-  const was = $derived(current ? figures(current).main : 0);
-  const lead = $derived(
-    shown?.stored?.decision === 'accepted' ? t.checkin.tookIt
-    : shown?.stored?.decision === 'kept' ? t.checkin.keptIt
-    : reason === 'raise' ? t.checkin.raiseTo
-    : reason === 'lower' ? t.checkin.lowerTo
-    : t.checkin.stays,
-  );
-  const coachReq = $derived.by((): CoachRequest | null =>
-    shown && s && step === 'why' ? { kind: 'checkin', facts: checkinFacts({ stats: s, proposal: shown.result.proposal, goal, targetRate }), localDate: shown.date } : null,
-  );
+  // ----- before it is due -----
+  const needs = $derived(shown && when ? shown.acct.checkinNeeds(when.next, today) : null);
+  const weighed = $derived(!!db.get('weight', ids.weight(today)));
 
+  // ----- deciding -----
   const close = () => { cards.checkin = null; };
-  function decide(decision?: 'accepted' | 'kept') {
+  let figure = $state<HTMLElement>();
+  async function use() {
+    if (!shown || decided) return;
+    decided = true;
+    decideCheckin(shown.date, shown.result, 'accepted');
+    haptic('done');
+    // the number leaves the sum it was in and stands alone
+    const a = figure?.getBoundingClientRect();
+    set = true;
+    await tick();
+    const b = figure?.getBoundingClientRect();
+    if (a && b?.width) figure!.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width})` }, { transform: 'none' }], { duration: dur('--d-count'), easing: 'cubic-bezier(0.3, 1.3, 0.5, 1)' });
+  }
+  function leave(decision?: 'kept') {
     if (shown && !shown.stored && !decided) {
       decided = true;
       haptic();
       decideCheckin(shown.date, shown.result, decision);
-      if (decision === 'accepted') toast(t.checkin.accepted);
+      if (decision) toast(t.checkin.keptIt);
     }
     close();
   }
 </script>
 
-{#snippet actions()}
-  {#if step === 'weigh'}
-    <Button variant="primary" size="lg" full onclick={weigh} data-testid="checkin-weigh">{t.weigh.action}</Button>
-    <Button variant="plain" full class="mt-1" onclick={() => (step = 'result')} data-testid="checkin-skip">{t.checkin.skip}</Button>
-  {:else if deciding && f}
-    <Button variant="primary" size="lg" full onclick={() => decide('accepted')} data-testid="checkin-use">{t.checkin.use(num(f.main))}</Button>
-    <Button variant="plain" full class="mt-1" onclick={() => decide('kept')} data-testid="checkin-keep">{t.checkin.keep(num(was))}</Button>
-  {:else}
-    <Button variant="primary" size="lg" full onclick={() => decide()} data-testid="checkin-done">{t.checkin.done}</Button>
+{#snippet way()}
+  {#if at >= 0 && !set}
+    <!-- how far the story is: a stop a page, the dot on this one -->
+    <span class="relative mr-1 flex self-center" aria-hidden="true" {@attach dot()} data-testid="checkin-way">
+      <span class="bg-track absolute inset-x-2 top-1/2 -mt-px h-0.5 rounded-full"></span>
+      {#each pages as p (p)}<i class="relative grid size-4.5 place-items-center" aria-current={p === step ? 'page' : undefined}><i class="bg-line-strong size-1.5 rounded-full"></i></i>{/each}
+    </span>
   {/if}
 {/snippet}
 
+{#snippet footer()}
+  {#if step === 'weigh'}
+    <Button variant="primary" size="lg" full onclick={weigh} data-testid="checkin-weigh">{t.weigh.action}</Button>
+    <Button variant="plain" full class="mt-1" onclick={() => go('days')} data-testid="checkin-skip">{t.checkin.skip}</Button>
+  {:else if step === 'soon'}
+    <Button variant="primary" size="lg" full onclick={weigh} data-testid="checkin-weigh">{t.weigh.action}</Button>
+  {:else if step !== 'target'}
+    <Button variant="primary" size="lg" full onclick={() => go(pages[at + 1])} data-testid="checkin-next">{t.checkin.next}</Button>
+    <Button variant="plain" full class="mt-1" onclick={() => go('target')} data-testid="checkin-end">{t.checkin.toEnd}</Button>
+  {:else if deciding && now && was}
+    <Button variant="primary" size="lg" full onclick={use} data-testid="checkin-use">{t.checkin.use(num(now.main))}</Button>
+    <Button variant="plain" full class="mt-1" onclick={() => leave('kept')} data-testid="checkin-keep">{t.checkin.keep(num(was.main))}</Button>
+  {:else}
+    <Button variant="primary" size="lg" full onclick={() => leave()} data-testid="checkin-done">{t.checkin.done}</Button>
+    {#if shown?.stored}<Button variant="plain" full class="mt-1" onclick={() => go('days')} data-testid="checkin-again">{t.checkin.again}</Button>{/if}
+  {/if}
+{/snippet}
+
+{#snippet caption(text: string)}<p class="text-caption text-ink-2">{text}</p>{/snippet}
+
 <Floating
   bind:open={() => !!cards.checkin && !!shown, (v) => { if (!v) close(); }}
-  title={step === 'why' ? t.checkin.steps[0] : t.checkin.title}
+  title={at >= 0 && !set ? (shown?.stored && step === 'target' ? dayTitleShort(shown.date) : t.checkin.steps[step as Page]) : t.checkin.title}
   {step}
   testid="checkin-sheet"
-  onback={step === 'why' ? () => (step = 'result') : undefined}
+  onback={trail.length && !set ? back : undefined}
   backLabel={t.checkin.title}
-  footer={step === 'why' ? undefined : actions}
+  trailing={way}
+  footer={step === 'soon' && weighed ? undefined : footer}
 >
   {#if !shown || !s}
     <!-- nothing to show -->
   {:else if step === 'weigh'}
     <p class="text-body">{t.checkin.weighFirst}</p>
-  {:else if step === 'result' && f}
-    <p class="text-callout text-ink-2">{lead}</p>
-    {#if was !== f.main}<p class="text-callout text-ink-3 num mt-3" data-testid="checkin-was">{t.checkin.now(num(was))}</p>{/if}
-    <p class="text-hero num mt-1" data-testid="checkin-proposal"><Count value={f.main} from={was} /></p>
-    <p class="text-callout text-ink-2">{f.caption}</p>
-    {#if f.rest != null}<p class="text-callout text-ink-2 num" data-testid="checkin-rest">{t.plan.onRest(num(f.rest))}</p>{/if}
-    <p class="text-body mt-4" data-testid="checkin-sentence">{why}</p>
-    {#if deciding}<p class="text-callout text-ink-2 mt-1" data-testid="checkin-change">{change > 0 ? t.checkin.up(num(change)) : t.checkin.down(num(-change))}</p>{/if}
-    <div class="border-line mt-4 border-t pt-1"><Row title={t.checkin.numbers} chevron onclick={() => (step = 'why')} testid="checkin-numbers" /></div>
-  {:else if step === 'why'}
-    <Row title={t.checkin.rate} caption={t.checkin.target(num(targetRate, 1))} value={s.ratePctPerWeek == null ? t.plan.noneYet : num(s.ratePctPerWeek, 1)} unit={s.ratePctPerWeek == null ? undefined : t.after.percent} testid="checkin-rate" />
-    <Row title={t.checkin.intake} caption={t.checkin.target(num(Math.round(s.meanTarget)))} value={s.meanIntake == null ? t.plan.noneYet : num(Math.round(s.meanIntake))} unit={s.meanIntake == null ? undefined : t.after.kcal} testid="checkin-intake" />
-    <Row title={t.checkin.days} value={t.checkin.of(num(s.completeDays), num(s.days))} testid="checkin-days" />
-    <Row title={t.checkin.weighIns} value={num(s.weighIns)} testid="checkin-weighins" />
-    {#if s.tdeeObserved != null}<Row title={t.checkin.maintenance} caption={t.after.measured} value={num(roundTarget(s.tdeeObserved))} unit={t.after.kcal} testid="checkin-maintenance" />{/if}
-    <div class="border-line mt-3 border-t pt-4"><CoachCard req={coachReq} plain testid="checkin-coach" /></div>
+
+  {:else if step === 'soon' && when && needs}
+    <p class="text-body num font-medium" data-testid="checkin-when">{waitText(when.next, today)}</p>
+    <WaitLine from={when.from} {today} next={when.next} />
+    <div data-testid="checkin-need"><Row title={t.checkin.weighIns} value={t.checkin.of(num(Math.min(needs.weighIns, V.minWeighIns)), num(V.minWeighIns))} /><Bar value={needs.weighIns} target={V.minWeighIns} zone={[V.minWeighIns, Infinity]} label={t.checkin.weighIns} /></div>
+    <div class="mt-1"><Row title={t.checkin.fullDays} caption={t.checkin.fullLine} value={t.checkin.of(num(Math.min(needs.days, V.minCompleteDays)), num(V.minCompleteDays))} /><Bar value={needs.days} target={V.minCompleteDays} zone={[V.minCompleteDays, Infinity]} label={t.checkin.fullDays} /></div>
+    <p class="text-callout text-ink-2 mt-4" data-testid="checkin-rule">{t.checkin.rule(num(V.minWeighIns), num(V.minSpanDays))}</p>
+    {#if checkins.length}
+      <h3 class="text-subhead border-line mt-5 border-t pt-4">{t.progress.checkinsPast}</h3>
+      {#each checkins as c (c.date)}<Row title={dayTitle(c.date)} caption={outcomeOf(c)} chevron onclick={() => { read(c.date); go('target'); }} testid="checkin-row" />{/each}
+    {/if}
+
+  {:else if step === 'days'}
+    {@render caption(t.checkin.fullDays)}
+    <p class="text-display num"><Count value={s.completeDays} from={0} /><span class="text-callout text-ink-3 font-normal tracking-normal">{' '}{t.after.of(num(s.days))}</span></p>
+    <div class="mt-3 grid grid-cols-7 gap-y-1.5" data-testid="checkin-days">{#each window as d, i (d)}{@const day = d < (shown.acct.first ?? d) ? null : shown.acct.day(d)}<span class="rise" style="--i: {i * 0.7}">{#if day?.items}<DayPlate {day} photo={shown.photos.get(d)} />{:else}<i class="bg-line-strong mx-auto mt-5 block size-1 rounded-full"></i>{/if}</span>{/each}</div>
+    <p class="text-body mt-4" data-testid="checkin-ate">{s.meanIntake == null ? t.checkin.ateNone : t.checkin.ate(num(roundTarget(s.meanIntake)))}</p>
+    {#if s.tdeeObserved == null && s.ratePctPerWeek != null && s.meanIntake != null}<p class="text-callout text-ink-2 mt-1">{t.checkin.tooFew(num(V.minCompleteDays))}</p>{/if}
+
+  {:else if step === 'weight' && s.ratePctPerWeek != null}
+    {@render caption(t.checkin.weightWeek)}
+    <p class="text-display num" data-testid="checkin-rate"><Count value={weekly(s.ratePctPerWeek)} from={0} format={signed} /><span class="text-callout text-ink-3 font-normal tracking-normal">{' '}{unit}</span></p>
+    <p class="text-callout text-ink-2 num">{t.checkin.plan(`${signed(weekly(planned))} ${unit}`)}</p>
+    <div class="mt-2"><TrendChart {points} span={V.rateWindowDays - 1} from={shortDate(window[0])} to={shortDate(shown.date)} label={t.progress.chart(shortDate(window[0]), shortDate(shown.date), num(inUnit(trendKg), 1))} /></div>
+
+  {:else if step === 'burn' && sum && current}
+    <div class="rise" style="--i: 1"><Row title={t.checkin.eaten} value={num(sum.ate)} unit={t.after.kcal} testid="checkin-intake" /></div>
+    <div class="rise" style="--i: 6"><Row title={sum.kept > 0 ? t.checkin.kept : sum.kept < 0 ? t.checkin.gave : t.checkin.held} value={`${sum.kept > 0 ? '-' : sum.kept < 0 ? '+' : ''}${num(Math.abs(sum.kept))}`} unit={t.after.kcal} testid="checkin-stored" /></div>
+    <div class="rise border-line mt-1 border-t pt-4" style="--i: 11">
+      {@render caption(t.checkin.burned)}
+      <p class="text-hero num" data-testid="checkin-maintenance"><Count value={sum.burned} from={roundTarget(tdeeAvg(current))} /><span class="text-callout text-ink-3 font-normal tracking-normal">{' '}{t.after.kcal}</span></p>
+      <p class="text-callout text-ink-2 num mt-2">{sum.burned === roundTarget(tdeeAvg(current)) ? t.checkin.burnedSame : t.checkin.burnedWas(num(roundTarget(tdeeAvg(current))))}</p>
+    </div>
+
+  {:else if step === 'target' && now && was}
+    {@render caption(label)}
+    <p class="num flex flex-wrap items-baseline gap-x-2 {set || !moves ? 'text-hero' : 'text-display'}" data-testid="checkin-proposal">
+      {#if moves && !set}<span class="text-ink-3">{num(was.main)}</span><span class="text-body text-ink-3 tracking-normal">{t.after.to}</span>{/if}
+      <span bind:this={figure} class="inline-block origin-top-left"><Count value={now.main} from={shown.stored || set ? now.main : was.main} /></span>
+    </p>
+    {#if now.rest != null}<p class="text-callout text-ink-2 num mt-1" data-testid="checkin-rest">{moves && !set && was.rest != null ? t.checkin.restMove(num(was.rest), num(now.rest)) : t.plan.onRest(num(now.rest))}</p>{/if}
+    {#if set}
+      <p class="rise text-body text-done-ink mt-4 flex items-center gap-2 font-medium" style="--i: 6" data-testid="checkin-from">{t.checkin.from(dayTitleShort(addDays(shown.date, 1)))}</p>
+    {:else}
+      <p class="text-body mt-4" data-testid="checkin-sentence">{why}</p>
+    {/if}
   {/if}
 </Floating>

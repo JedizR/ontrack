@@ -2,7 +2,8 @@
 // saved, and that every page fits the smallest phone. Most tests open on a draft, past what another test already walks through.
 import { expect, test, type Page } from '@playwright/test';
 import type { Draft } from '../../src/core/draft';
-import { EMAIL, TODAY, choose, onboard, openDraft, openFresh, pickerSave, seedAccount, signIn, startPlan, rulerType } from './helpers';
+import { choose, EMAIL, onboard, openDraft, openFresh, pickerSave, rulerType, seedAccount, signIn, space, startPlan, TODAY, useSpace } from './helpers';
+import { drag } from '../motion/scenes';
 
 type Hook = { ontrack: { db: { get(c: string, id: string): unknown; live(c: string): { data: unknown }[] } } };
 const record = (page: Page, c: string, id: string) => page.evaluate(([c, id]) => (window as unknown as Hook).ontrack.db.get(c, id), [c, id] as const);
@@ -47,11 +48,12 @@ test('a stranger has a saved plan in under 90 seconds', { tag: '@smoke' }, async
   await choose(page, 'choice-beginner');
 
   await expect(page.getByTestId('building')).toBeVisible();
-  await expect(page.getByTestId('build-line').last()).toContainText('Mifflin and St Jeor, 1990');
+  await expect(page.getByTestId('build-line').first()).toContainText('Mifflin and St Jeor, 1990');
   await expect(page.getByTestId('your-plan')).toBeVisible({ timeout: 15_000 });
   await expect(kcal(page)).toHaveText('2,460');
   await expect(page.getByTestId('plan-count')).toHaveText('2,460');
   await expect(page.getByTestId('plan-rest')).toHaveText('2,220 on rest days');
+  await expect(page.getByTestId('plan-week')).toHaveAttribute('aria-label', 'Training days: Monday, Tuesday, Thursday, Friday');
   await expect(page.getByTestId('plan-macros')).toContainText('108 g protein');
   await expect(page.getByTestId('plan-expect')).toContainText('About 0.3 kg up a week.');
   await expect(page.getByTestId('tune-goalweight')).toContainText('Around March 2027'); // 6 kg at 0.3 kg a week
@@ -174,14 +176,54 @@ test('the wait and the count play under reduced motion', async ({ page }) => {
   await page.getByTestId('continue').click();
   const at = Date.now();
   await expect(page.getByTestId('building')).toBeVisible();
+  expect(Number((await page.getByTestId('plan-count').innerText()).replace(',', ''))).toBeLessThan(1574);   // still at its first part
   await expect(page.getByTestId('your-plan')).toBeVisible({ timeout: 15_000 });
   expect(Date.now() - at).toBeGreaterThan(3000);
-  expect(Number((await page.getByTestId('plan-count').innerText()).replace(',', ''))).toBeLessThan(2460);
   await expect(page.getByTestId('plan-count')).toHaveText('2,460');
   // once a visit: a changed answer goes straight back to the plan
   await page.getByTestId('back').click();
   await choose(page, 'choice-advanced');
   await expect(page.getByTestId('your-plan')).toBeVisible({ timeout: 1000 });
+});
+
+test('the ring, its lines and the number are one clock, and the ring keeps its size', async ({ page }) => {
+  await openDraft(page, { ...A, at: 'experience' });
+  await page.waitForTimeout(1300);
+  type Frame = { round: number; lines: number; count: number; wide: number; last: string };
+  await page.evaluate(() => {
+    const frames: Frame[] = ((window as unknown as { frames: Frame[] }).frames = []), get = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    const read = () => {
+      const meter = get('meter'), drawn = meter?.checkVisibility({ opacityProperty: true }) ? meter : get('line'), way = drawn?.querySelector('path');
+      if (get('building') || get('your-plan')) frames.push({
+        round: drawn === meter ? parseFloat(meter?.querySelector('path:nth-of-type(2)')?.getAttribute('stroke-dasharray') ?? '0') : 0,
+        lines: document.querySelectorAll('[data-testid="build-line"]').length, count: Number(get('plan-count')?.textContent?.replace(',', '') ?? 0),
+        wide: way?.getBoundingClientRect().width ?? 0, last: get('your-plan') ? 'plan' : 'building',
+      });
+      if (frames.length < 2000) requestAnimationFrame(read);
+    };
+    requestAnimationFrame(read);
+  });
+  await page.getByTestId('continue').click();
+  await expect(page.getByTestId('your-plan')).toBeVisible({ timeout: 15_000 });
+  const frames = await page.evaluate(() => (window as unknown as { frames: Frame[] }).frames);
+  const building = frames.filter((f) => f.last === 'building'), plan = frames.find((f) => f.last === 'plan')!;
+  // each line is written in the very frame the dot reaches its quarter
+  for (const i of [1, 2, 3]) {
+    const at = building.findIndex((f) => f.lines === i + 1);
+    expect(building[at].round, `line ${i + 1}`).toBeGreaterThanOrEqual(i / 4);
+    expect(building[at - 1].round, `line ${i + 1}, a frame before`).toBeLessThan(i / 4);
+  }
+  // the number is the sum of the parts so far at each quarter, and the target in the frame the ring closes
+  for (const [i, sum] of [[1, 1574], [2, 1890], [3, 2130]] as const) {
+    const at = building.findIndex((f) => f.round >= i / 4);
+    expect(building[at].count).toBeGreaterThanOrEqual(sum);
+    expect(building[at - 1].count).toBeLessThanOrEqual(sum);
+  }
+  expect(plan).toMatchObject({ round: 1, count: 2460 });
+  // the line opens into the ring: never narrower than 92% of it, from the tap on
+  expect(Math.min(...building.map((f) => f.wide)) / plan.wide).toBeGreaterThan(0.92);
+  // and it only ever goes round one way
+  expect(building.every((f, i) => !i || f.round >= building[i - 1].round)).toBe(true);
 });
 
 test('an eating disorder is advised against tracking, and leaving comes first', async ({ page }) => {
@@ -221,19 +263,33 @@ test('under 18 there is no plan, and a wrong year can be put right', async ({ pa
 test('a number is what was typed, never what was passed, and one out of range is shown before it is kept', async ({ page }) => {
   const at = (id: string) => page.getByTestId(id).getByRole('slider');
   await openDraft(page, { ...A, goal: 'lose', heightCm: 160, weightKg: 82, goalWeightKg: 50, at: 'height' });
-  // still gliding when Continue is tapped: the next page keeps its own answer
-  await page.evaluate(() => {
-    const line = document.querySelector('[data-testid=ruler-height] [role=slider]')!;
-    const glide = () => { line.scrollLeft += 12; if (line.isConnected) requestAnimationFrame(glide); };
-    glide();
-  });
+  // still gliding when Continue is tapped: what it showed is kept, and the next page keeps its own answer
+  const flick = async (id: string) => {
+    const b = (await at(id).boundingBox())!, x = b.x + b.width / 2, y = b.y + 24;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (let i = 1; i <= 5; i++) await page.mouse.move(x + i * 24, y);
+    await page.mouse.up();
+  };
+  await flick('ruler-height');
   await page.getByTestId('continue').click();
   await expect(at('ruler-weight')).toHaveAttribute('aria-valuenow', '82');
   await page.waitForTimeout(400);
   await expect(at('ruler-weight')).toHaveAttribute('aria-valuenow', '82');
-  // pressed without leaving the field, as a screen reader does
+  // let go, it runs on and stops with a tick under the dot, whose number is the one on show
   await page.getByTestId('back').click();
   await expect(page.getByTestId('step-height')).toBeVisible();
+  expect(await at('ruler-height').getAttribute('aria-valuenow')).toBe(String((await draft(page))!.heightCm));
+  await page.waitForTimeout(400);
+  await flick('ruler-height');
+  const before = Number(await at('ruler-height').getAttribute('aria-valuenow'));
+  await page.waitForTimeout(2200);
+  const rest = Number(await at('ruler-height').getAttribute('aria-valuenow'));
+  expect(rest).toBeLessThan(before);
+  await expect(page.getByTestId('ruler-height').getByRole('textbox')).toHaveValue(String(rest));
+  const under = await page.getByTestId('ruler-height').evaluate((el) => new DOMMatrix(getComputedStyle(el.querySelector('[role=slider] > div')!).transform).m41);
+  expect(100 - under / 10).toBe(rest);
+  // pressed without leaving the field, as a screen reader does
   await page.getByTestId('ruler-height').getByRole('textbox').fill('185');
   await page.getByTestId('continue').dispatchEvent('click');
   await expect(page.getByTestId('step-weight')).toBeVisible();
@@ -325,4 +381,54 @@ test('on an iPhone SE every page shows its last answer and Continue', async ({ p
     expect(answers!.y + answers!.height, at).toBeLessThanOrEqual(way!.y + 1);
     await page.getByTestId('continue').click();
   }
+});
+
+// ----- the first minute in the installed app: no landing page, three sentences, then the questions (`?welcome` in a browser) -----
+test('the app opens on its welcome, never the landing page, and the button goes into the first question', async ({ page }) => {
+  await useSpace(page, space('welcome'));
+  const asked: string[] = [];
+  page.on('request', (r) => asked.push(r.url()));
+  await page.goto('/?welcome');
+  await expect(page.getByRole('heading', { name: 'The quietest calorie tracker.' })).toBeVisible();
+  await expect(page.getByTestId('back')).toHaveCount(0);   // there is nothing before it
+  await page.getByTestId('continue').click();
+  await expect(page.getByTestId('welcome-number')).toHaveText('841');
+  await page.getByTestId('continue').click();
+  await expect(page.getByTestId('welcome-target')).toHaveText('2,130');
+  await expect(page.getByTestId('welcome-target')).toHaveText('2,400');
+  await page.getByTestId('continue').click();
+  await expect(page.getByTestId('step-goal')).toBeVisible();
+  expect(asked.filter((u) => /Landing/.test(u))).toEqual([]);
+  await page.getByTestId('back').click();
+  await expect(page.getByRole('heading', { name: 'Your target moves when you do.' })).toBeVisible();
+});
+
+test('nothing moves on by itself; a swipe goes on and back; an account is a tap away on each', async ({ page }) => {
+  await useSpace(page, space('welcome'));
+  await page.goto('/?welcome');
+  const says = (name: string) => expect(page.getByRole('heading', { name })).toBeVisible();
+  await page.locator('.stage.arrived').waitFor();
+  await page.waitForTimeout(2500);
+  await says('The quietest calorie tracker.');
+  await drag(page, '.stage', 120, 0);   // back from the first: it stays
+  await says('The quietest calorie tracker.');
+  await drag(page, '.stage', -120, 0);
+  await says('One photo, one number.');
+  await expect(page.getByTestId('welcome-number')).toBeVisible();
+  await drag(page, '.stage', -120, 0);
+  await says('Your target moves when you do.');
+  await drag(page, '.stage', 120, 0);
+  await says('One photo, one number.');
+  await page.getByTestId('welcome-signin').click();
+  await expect(page.getByTestId('signin-email')).toBeVisible();
+});
+
+test('with less motion each sentence is simply there, with its number', async ({ page }) => {
+  await useSpace(page, space('welcome'));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/?welcome');
+  await page.getByTestId('continue').click();
+  await expect(page.getByTestId('welcome-number')).toHaveText('841');
+  await page.getByTestId('back').click();
+  await expect(page.getByRole('heading', { name: 'The quietest calorie tracker.' })).toBeVisible();
 });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { count, indexOf, parse, parseWhole, snap, valueAt } from '$ui/ruler';
+import { count, flick, indexOf, parse, parseWhole, snap, valueAt } from '$ui/ruler';
 import { feet, readFeet } from '$core/units';
 
 describe('ticks', () => {
@@ -40,5 +40,23 @@ describe('typing', () => {
     expect(snap(82.46, 30, 300, 0.1)).toBe(82.5);
     expect(snap(1850, 1916, 2026, 1)).toBe(1916);
     expect(snap(47, 10, 240, 5)).toBe(45);
+  });
+});
+
+describe('let go', () => {
+  test('it stops with a tick under the dot, and leaves the finger at the finger\'s speed', () => {
+    for (const v of [0.4, 1, 3, -2]) {
+      const { to, ms } = flick(10_003, v, 2700, 10), far = to * 10 - 10_003;
+      expect(Number.isInteger(to)).toBe(true);
+      expect(Math.sign(far)).toBe(Math.sign(v));
+      expect((4 * far) / ms).toBeCloseTo(v, 1);   // quart out starts at 4 times its average speed
+    }
+  });
+  test('faster goes further than its speed alone', () => expect(flick(0, 4, 2700, 10).to).toBeGreaterThan(2.5 * flick(0, 2, 2700, 10).to));
+  test('held still it goes to the nearest tick, and never past an end', () => {
+    expect(flick(1003, 0, 2700, 10)).toEqual({ to: 100, ms: 240 });
+    expect(flick(300, -3, 110, 10).to).toBe(0);
+    expect(flick(1000, 3, 110, 10).to).toBe(110);
+    expect(flick(-40, 0, 110, 10)).toEqual({ to: 0, ms: 240 });   // pulled past the end, let go
   });
 });

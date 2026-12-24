@@ -4,17 +4,21 @@ import { backOut, cubicOut } from 'svelte/easing';
 import * as native from '$data/native';
 import { isIOS } from '$data/platform';
 
+/** `tick` a value passing under the finger, `tap` a button that changes something, `soft` a card landing, `firm` a threshold
+ *  crossed or a thing thrown, `done` something finished, `no` refused */
+export type Touch = 'tick' | 'tap' | 'soft' | 'firm' | 'done' | 'no';
+const BUZZ: Record<Touch, number | number[]> = { tick: 4, tap: 10, soft: 8, firm: 18, done: [12, 70, 22], no: [20, 60, 20] };
 /**
- * A light tap. Android: Vibration API. iPhone has no Vibration API, but iOS 18+ plays the system
- * haptic when a native <input switch> is toggled from a user gesture, so we toggle a hidden one. The iPhone app
- * plays the real thing, and its success for something `done`.
+ * What the thumb feels. The iPhone app plays the real thing. Android: the Vibration API. Safari has none, but iOS 18+ plays
+ * the system haptic when a native <input switch> is toggled from a user gesture, so we toggle a hidden one; not for a
+ * stream of ticks, which would make a hundred of them.
  */
-export function haptic(kind: 'tap' | 'done' = 'tap') {
+export function haptic(kind: Touch = 'tap') {
   if (__NATIVE__) return native.haptic(kind);
   try {
-    if (navigator.vibrate?.(10)) return;
+    if (navigator.vibrate?.(BUZZ[kind])) return;
   } catch { /* unsupported */ }
-  if (!isIOS()) return;
+  if (kind === 'tick' || !isIOS()) return;
   const label = document.createElement('label');
   label.ariaHidden = 'true';
   label.style.display = 'none';

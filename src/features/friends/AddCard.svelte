@@ -1,4 +1,4 @@
-<!-- Adding a friend: find them by handle, or send them your link. -->
+<!-- Adding a friend: find them by username, or send them your link, which is always there. -->
 <script lang="ts">
   import Floating from '$ui/Floating.svelte';
   import Button from '$ui/Button.svelte';
@@ -45,8 +45,8 @@
   </label>
   <div class="mt-3 min-h-15" aria-live="polite" data-testid="search-results">
     {#if error}<p class="text-callout text-ink-2 pt-2" data-testid="search-message">{error === 'offline' ? t.social.offline : t.social.failed}</p>
-    {:else if !query}<Button full onclick={send} data-testid="send-link">{t.social.sendLink}</Button>
-    {:else if !found}<div class="flex items-center gap-3.5 py-1"><Skeleton class="size-13 rounded-full" /><Skeleton class="h-5 w-32 rounded-xs" /></div>
+    {:else if !query}<p class="text-callout text-ink-2 pt-2">{t.social.linkLine}</p>
+    {:else if !found}<div class="flex items-center gap-3 py-1.5"><Skeleton class="size-12 rounded-full" /><Skeleton class="h-5 w-32 rounded-xs" /></div>
     {:else}
       {#each found as p (p.id)}
         {@const is = friends.list.find((f) => f.id === p.id)?.status}
@@ -61,4 +61,5 @@
       {:else}<p class="text-callout text-ink-2 pt-2" data-testid="search-none">{t.social.noMatch(query)}</p>{/each}
     {/if}
   </div>
+  {#snippet footer()}<Button variant={query ? 'neutral' : 'primary'} size="lg" full onclick={send} data-testid="send-link">{t.social.sendLink}</Button>{/snippet}
 </Floating>

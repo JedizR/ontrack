@@ -158,6 +158,7 @@ test('deleting the account removes its data everywhere', async ({ browser }) => 
   await expect.poll(() => pending(page)).toBe(0);
 
   await page.getByTestId('avatar').click();
+  await page.getByTestId('set-data').click();
   await page.getByTestId('account-delete').click();
   await expect(page.getByTestId('delete-confirm-button')).toBeDisabled();
   await page.getByTestId('delete-confirm').fill(EMAIL);

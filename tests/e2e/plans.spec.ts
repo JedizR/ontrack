@@ -69,10 +69,21 @@ test('your profile on the free plan says what it has and offers Pro, and staying
   await seedAccount(page, { plan: 'free' });
   await page.goto('/');
   await page.getByTestId('avatar').click();
-  await expect(page.getByTestId('set-plan')).toContainText('5 photo reads a day and 10 coach answers a month');
+  await expect(page.getByTestId('set-plan')).toContainText('You are on Free');
   await page.getByTestId('set-plan').click();
   await expect(page.getByTestId('paywall-hero')).toContainText('Log every meal with one photo');
+  await expect(page.getByTestId('paywall')).toContainText('5 a day on Free');
+  await expect(page.getByTestId('paywall')).toContainText('10 a month on Free');
   await page.getByTestId('paywall-free').click();
   await expect(page.getByTestId('paywall')).toHaveCount(0);
-  await expect(page.getByTestId('set-plan')).toContainText('Ontrack Free');
+  await expect(page.getByTestId('set-plan')).toContainText('You are on Free');
+});
+
+test('Pro given without a period or a subscription still says that it is on, and what it adds', async ({ page }) => {
+  await openSeeded(page, 'raise');
+  await page.getByTestId('avatar').click();
+  await page.getByTestId('set-plan').click();
+  await expect(page.getByTestId('paywall-status')).toHaveText('Pro is on for your account.');
+  await expect(page.getByTestId('paywall')).toContainText('Unlimited');
+  await expect(page.getByTestId('set-plan-change')).toHaveCount(0); // nothing to cancel
 });

@@ -20,11 +20,14 @@ export const swipe: Action<HTMLElement, SwipeOpts> = (node, initial) => {
   let sy = 0;
   let mode: 'off' | 'pending' | 'h' | 'v' = 'off';
 
+  // under a card, or in onboarding: not this one's finger. A row in the card itself still answers
+  const covered = () => !!document.querySelector('[data-onboarding]') || (!node.closest('#float') && !!document.querySelector('#float > *'));
+
   const start = (e: TouchEvent) => {
     if (mode === 'h') opts.onCancel(); // a second finger mid-drag must not leave the page shifted
     mode = 'off';
     if (e.touches.length !== 1) return;
-    if (document.querySelector('#float > *, [data-onboarding]')) return;
+    if (covered()) return;
     // an element that owns its horizontal gesture blocks swipes on the ones around it, but not its own
     const owner = (e.target as Element | null)?.closest?.(BLOCKED);
     if (owner && owner !== node) return;
@@ -38,8 +41,8 @@ export const swipe: Action<HTMLElement, SwipeOpts> = (node, initial) => {
     const dy = e.touches[0].clientY - sy;
     if (mode === 'pending') {
       if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-      mode = Math.abs(dx) > Math.abs(dy) * 1.3 ? 'h' : 'v';
-      if (mode === 'v') return;
+      mode = covered() ? 'off' : Math.abs(dx) > Math.abs(dy) * 1.3 ? 'h' : 'v';   // held, it may have lifted into a card since
+      if (mode !== 'h') return;
     }
     opts.onDrag(dx);
   };

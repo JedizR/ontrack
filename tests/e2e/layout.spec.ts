@@ -50,11 +50,11 @@ const tap = (...ids: string[]): Go => async (page) => { for (const id of ids) { 
 /** What is opened from each place, and how. Each is closed again before the next. */
 const CARDS: Record<string, Record<string, Go>> = {
   'tab-0': {
-    add: tap('add'), write: tap('add', 'add-write'), again: tap('add', 'again-all'), meal: tap('meal'), how: tap('hero-open'),
-    me: tap('avatar'), 'me profile': tap('avatar', 'set-profile'), 'me goal': tap('avatar', 'set-goal-open'), 'me science': tap('avatar', 'set-science'), paywall: tap('avatar', 'set-plan'),
+    add: tap('add'), write: tap('add', 'add-write'), again: tap('add', 'again-open', 'again-all'), meal: tap('meal'), how: tap('hero-open'),
+    me: tap('avatar'), 'me profile': tap('avatar', 'set-profile'), 'me goal': tap('avatar', 'set-goal-open'), 'me food': tap('avatar', 'set-food'), 'me reminders': tap('avatar', 'set-reminders'), 'me look': tap('avatar', 'set-look'), 'me photos': tap('avatar', 'set-photos'), 'me data': tap('avatar', 'set-data'), 'me delete': tap('avatar', 'set-data', 'account-delete'), 'me about': tap('avatar', 'set-about'), paywall: tap('avatar', 'set-plan'),
   },
-  'tab-1': { week: tap('train-edit'), templates: tap('train-edit', 'train-change'), days: tap('train-edit', 'train-days'), 'by AI': tap('train-edit', 'program-ai-open'), session: tap('train-session') },
-  'tab-2': { badges: tap('days-kept'), 'check-in': tap('checkin-ready', 'checkin-skip'), goal: tap('progress-goal-row'), history: tap('progress-history'), ask: tap('ask-open') },
+  'tab-1': { week: tap('train-edit'), templates: tap('train-edit', 'train-change'), program: tap('train-edit', 'train-change', 'template-full-body-cardio-3'), days: tap('train-edit', 'train-days'), 'by AI': tap('train-edit', 'program-ai-open'), session: tap('train-session') },
+  'tab-2': { badges: tap('days-kept'), 'check-in': tap('checkin-ready', 'checkin-skip'), 'check-in, the end': tap('checkin-ready', 'checkin-skip', 'checkin-end'), food: tap('progress-food'), training: tap('progress-training'), goal: tap('progress-goal-row'), history: tap('progress-history'), ask: tap('ask-open') },
 };
 
 async function closeAll(page: Page) {

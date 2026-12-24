@@ -1,5 +1,5 @@
 // Which card is up. Any screen opens one by setting it; App.svelte mounts each once.
-import type { MealItem, Supplement } from '$core/records';
+import type { Meal, MealItem, Supplement } from '$core/records';
 
 export const cards = $state({
   /** the camera, where the plus lands */
@@ -14,6 +14,10 @@ export const cards = $state({
   supplement: null as { id: string | null; meal?: string; kind?: Supplement['kind'] } | null,
   /** a logged meal */
   meal: null as string | null,
+  /** a meal not on the day yet, from the ones eaten before: looked at, changed, then added. `saved`: the kept one it is */
+  plate: null as { title: string; items: Meal['items']; pic?: string; part?: number; mark?: string; saved?: string } | null,
+  /** a meal held down: lifted off the page, with what can be done to it */
+  lift: null as string | null,
   /** how today's number is worked out */
   how: false,
   /** the date an extra activity is added to */
@@ -38,4 +42,4 @@ export const cards = $state({
 export const noCards = () => { for (const k of Object.keys(cards) as (keyof typeof cards)[]) Object.assign(cards, { [k]: typeof cards[k] === 'boolean' ? false : null }); };
 
 /** The cards the logging flow owns, loaded together. */
-export const logOpen = () => cards.add || cards.again || cards.how || !!(cards.write || cards.product || cards.supplement || cards.meal || cards.activity || cards.session);
+export const logOpen = () => cards.add || cards.again || cards.how || !!(cards.write || cards.product || cards.supplement || cards.meal || cards.plate || cards.activity || cards.session || cards.lift);

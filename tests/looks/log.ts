@@ -27,6 +27,7 @@ const look: Look = async ({ page, shot }) => {
   await page.waitForTimeout(400);
   await page.getByTestId('add').click();
   await page.waitForTimeout(600);
+  await page.getByTestId('again-open').click();
   await page.getByTestId('again-all').click();
   await page.waitForTimeout(900);
   await shot('again');

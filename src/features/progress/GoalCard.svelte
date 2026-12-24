@@ -1,10 +1,13 @@
-<!-- Change the goal: the goal in words, the pace, the goal weight, and the target they give from tomorrow, saved together. -->
+<!-- Change the goal: the goal in words, the pace, the goal weight, whether every day has the same target, and the target
+     they give, saved together. -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import Floating from '$ui/Floating.svelte';
   import Button from '$ui/Button.svelte';
+  import Count from '$ui/Count.svelte';
   import Row from '$ui/Row.svelte';
   import Segmented from '$ui/Segmented.svelte';
+  import Switch from '$ui/Switch.svelte';
   import Words from '$ui/Words.svelte';
   import { cards } from '$ui/cards.svelte';
   import { view } from '$ui/view.svelte';
@@ -28,6 +31,7 @@
   let goal = $state<Goal>('maintain');
   let rate = $state(0);
   let goalKg = $state<number | undefined>();
+  let mode = $state<Profile['calorieMode']>('matched');
 
   $effect(() => {
     if (!cards.goal) return;
@@ -40,17 +44,20 @@
       goal = base.goal;
       rate = base.ratePctPerWeek;
       goalKg = base.goalWeightKg;
+      mode = profile.calorieMode;
     });
   });
 
+  const planChanged = $derived(!!was && (goal !== was.base.goal || rate !== was.base.ratePctPerWeek));
   const next = $derived.by(() => {
     if (!was) return null;
+    if (!planChanged) return was.base; // the same goal keeps its numbers, whatever a new formula would say
     const { goalWeightKg: _old, ...n } = nextPlan(was.base, was.profile, { profile: was.profile, goal, rate }, { weightKg: was.latest, sessions: was.sessions, year: yearOf(view.today), from: was.from });
     return goalKg && goal !== 'maintain' ? { ...n, goalWeightKg: goalKg } : n;
   });
-  const planChanged = $derived(!!was && (goal !== was.base.goal || rate !== was.base.ratePctPerWeek));
-  const changed = $derived(planChanged || (!!was && goalKg !== was.base.goalWeightKg));
-  const moved = $derived(changed && !!was && !!next && moves(was.base, next));
+  const evened = $derived(!!was && mode !== was.profile.calorieMode);
+  const changed = $derived(planChanged || evened || (!!was && goalKg !== was.base.goalWeightKg));
+  const moved = $derived(planChanged && !!was && !!next && moves(was.base, next));
 
   function pickGoal(g: Goal) {
     if (g === goal || !was) return;
@@ -73,24 +80,23 @@
   function save() {
     if (!changed || !was || !next) return;
     const { bodyFatPct, ...rest } = was.profile;
-    // a new goal or pace is saved as a plan even when its numbers round the same; a goal weight alone edits today's plan
-    const replan = moved || planChanged;
-    saveSettings({ ...rest, ...(bodyFatPct ? { bodyFatPct } : {}) }, replan ? next : undefined);
-    if (!replan) setGoalWeight(view.today, goalKg ?? null);
+    // a new goal or pace is saved as a plan even when its numbers round the same; a goal weight alone edits the plan it was read from
+    saveSettings({ ...rest, calorieMode: mode, ...(bodyFatPct ? { bodyFatPct } : {}) }, planChanged ? next : undefined);
+    if (!planChanged && goalKg !== was.base.goalWeightKg) setGoalWeight(was.from, goalKg ?? null);
     toast(moved ? t.goalSheet.saved : t.goalSheet.savedOnly);
     cards.goal = false;
   }
 </script>
 
 {#snippet footer()}
-  <Button variant="primary" size="lg" full disabled={!changed} onclick={save} data-testid="goal-save">{!changed || moved ? t.goalSheet.use : t.goalSheet.save}</Button>
+  <Button variant="primary" size="lg" full disabled={!changed} onclick={save} data-testid="goal-save">{!changed || moved || evened ? t.goalSheet.use : t.goalSheet.save}</Button>
 {/snippet}
 
 <Floating bind:open={cards.goal} title={t.goalSheet.title} {footer} testid="goal-sheet">
   {#if was && next}
     {@const { profile, base } = was}
     {@const paces = pacesFor(goal, profile, base.weightKg, { goal: base.goal, rate: base.ratePctPerWeek })}
-    {@const targets = targetsOf(next, profile.sex, profile.calorieMode)}
+    {@const targets = targetsOf(next, profile.sex, mode)}
     {#if base.flags.includes('maintainOnly')}
       <p class="text-body" data-testid="set-maintain-only">{t.goalSheet.maintainOnly}</p>
     {:else}
@@ -98,10 +104,10 @@
       {#if paces.length}
         <div class="mt-4" data-testid="set-pace">
           {#if paces.length > 1}<Segmented label={t.pace.q} value={rate} onchange={(v) => (rate = v)} options={paces.map((p) => ({ value: p.rate, label: t.pace[p.name] }))} />{/if}
-          <p class="text-callout text-ink-2 mt-2 text-center" data-testid="set-pace-line">{t.goalSheet.paceLine(weightText(kgPerWeek(next, profile.sex, profile.calorieMode), profile.units))}</p>
+          <p class="text-callout text-ink-2 mt-2" data-testid="set-pace-line">{t.goalSheet.paceLine(weightText(kgPerWeek(next, profile.sex, mode), profile.units))}</p>
           {#if goal === 'gain' && rate >= V.gainPaceFaster}
-            <p class="text-callout text-ink-2 mt-1 text-center">{t.pace.fasterGain}</p>
-            <p class="text-caption text-ink-3 mt-1 text-center" data-testid="set-provisional">{t.plan.provisional}</p>
+            <p class="text-callout text-ink-2 mt-1">{t.pace.fasterGain}</p>
+            <p class="text-caption text-ink-3 mt-1" data-testid="set-provisional">{t.plan.provisional}</p>
           {/if}
         </div>
       {/if}
@@ -109,14 +115,16 @@
         <div class="mt-2"><Row title={t.plan.goalWeight} caption={t.plan.goalWeightHint} value={goalKg ? weightText(goalKg, profile.units) : t.goalSheet.set} chevron onclick={askGoalWeight} testid="set-goal-weight" /></div>
       {/if}
     {/if}
+    <label class="block"><Row title={t.plan.even} caption={t.goalSheet.evenLine}>{#snippet trailing()}<Switch checked={mode === 'even'} label={t.plan.even} onchange={(on) => (mode = on ? 'even' : 'matched')} testid="set-even" />{/snippet}</Row></label>
     <div class="border-line mt-3 border-t pt-4" aria-live="polite" data-testid="set-target">
-      {#if moved}
-        <p class="text-caption text-ink-2">{t.goalSheet.from}</p>
-        <p class="text-display num">{num(targets.every ?? targets.training)}<span class="text-callout text-ink-3 font-normal tracking-normal">{' '}{targets.every === undefined ? t.after.kcalTraining : t.after.kcalDay}</span></p>
+      {#if moved || evened}
+        <p class="text-caption text-ink-2">{moved ? t.goalSheet.from : t.goalSheet.now}</p>
+        <p class="text-display num flex flex-wrap items-baseline gap-x-2"><Count value={targets.every ?? targets.training} /><span class="text-callout text-ink-3 font-normal tracking-normal">{targets.every === undefined ? t.after.kcalTraining : t.after.kcalDay}</span></p>
         {#if targets.every === undefined}<p class="text-callout text-ink-2 num">{t.plan.onRest(num(targets.rest))}</p>{/if}
       {:else}
         <p class="text-callout text-ink-2">{t.goalSheet.same}</p>
       {/if}
     </div>
+    <Row title={t.goalSheet.how} chevron onclick={() => (cards.how = true)} testid="set-how" />
   {/if}
 </Floating>

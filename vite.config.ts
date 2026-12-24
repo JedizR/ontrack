@@ -27,7 +27,7 @@ const preloadFonts = (): Plugin => ({
 
 // a first visit opens on the landing page, a chunk found only once the app has started: index.html preloads what is
 // listed here, on a first visit only
-const HERO_SHOT = 'src/features/landing/shots/plate.webp';
+const HERO_SHOT = 'src/ui/shots/plate.webp';
 const preloadLanding = (): Plugin => ({
   name: 'preload-landing',
   transformIndexHtml: {

@@ -1,7 +1,6 @@
-<!-- A list row that deletes on a swipe to the left, as iOS Mail does. The row follows the
-     finger over a red action that fills the space it leaves, full height and clipped by the card, so no edge shows. Let go
-     past a short swipe and it stays open on a Delete button; past half the row the action takes over, and letting go
-     deletes with a haptic: the row slides out, collapses, and ondelete offers Undo. A tap on an open row closes it.
+<!-- A list row that goes when it is swiped to the left. A red dot comes out of the edge and grows with the finger into a round
+     bin; let go there and it waits for a tap. Further, it leaps out into the word, with a knock, and letting go deletes: the row
+     slides out, its plate shrinks to nothing, the rest close up, and ondelete offers Undo. A tap on an open row closes it.
      Only one row is open at a time. -->
 <script lang="ts" module>
   let openRow = $state<symbol | null>(null);
@@ -10,6 +9,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Trash from '@lucide/svelte/icons/trash-2';
+  import { fade } from 'svelte/transition';
   import { swipe } from './swipe';
   import { collapse, dur, haptic } from './haptics';
   import * as t from '$words';
@@ -17,14 +17,16 @@
   let { ondelete, testid, children, surface = false }: { ondelete: () => void; testid?: string; children: Snippet; /** on a floating card, not the page */ surface?: boolean } = $props();
 
   const me = Symbol();
-  const ACTION = 88; // the open Delete button: wide enough for its word at the largest text
+  const OPEN = 68, SIZE = 44, LEAP = 148; // where an open row rests, the round bin, and how far the finger goes for the word
   let w = $state(0);
   let dx = $state(0);
-  let base = 0; // where a drag starts from: 0, or -ACTION when open
+  let base = 0; // where a drag starts from: 0, or -OPEN when open
   let dragging = $state(false);
   let gone = $state(false);
-  // past half the row a letting go deletes; the action shows it by jumping to the row's edge
-  const armed = $derived(-dx > w / 2);
+  // this far and letting go deletes
+  const armed = $derived(gone || -dx > Math.min(LEAP, w * 0.44));
+  $effect(() => { if (armed && dragging) haptic('firm'); });
+  const size = $derived(Math.max(0, Math.min(1, (-dx - 10) / (OPEN - 14))));
   // another row opening closes this one
   $effect(() => { if (openRow !== me && !dragging && !gone && dx !== 0) dx = 0; });
 
@@ -32,7 +34,7 @@
   // taking the touch) only snaps, never deletes
   function snap() {
     dragging = false;
-    dx = -dx > ACTION / 2 ? -ACTION : 0;
+    dx = -dx > OPEN / 2 ? -OPEN : 0;
     openRow = dx ? me : openRow === me ? null : openRow;
   }
   const settle = () => (armed ? remove() : snap());
@@ -40,7 +42,7 @@
   function remove() {
     if (gone) return; // a second swipe or tap while it slides out must not delete twice and spoil Undo
     dragging = false;
-    haptic();
+    if (!armed) haptic('firm');
     gone = true;
     dx = -w;
     openRow = null;
@@ -69,13 +71,12 @@
   };
 </script>
 
-<!-- the hairline between swipe rows sits on the wrapper, inset to where the row text starts (inset, tile, gap). No clip
-     here: the card's own clip and corners cut the action, and the first and last rows' action fills the card's padding -->
 <div
-  class="relative -mx-5 overflow-clip"
+  class="relative -mx-5 touch-pan-y overflow-clip"
   data-no-swipe
   data-testid={testid}
   data-open={dx < 0 || undefined}
+  data-gone={gone || undefined}
   bind:clientWidth={w}
   use:swipe={opts}
   in:collapse
@@ -90,24 +91,23 @@
   >
     {@render children()}
   </div>
-  <!-- the action fills exactly the space the row leaves, over the hairline and into the card's padding at the ends. It
-       stays drawn at no width when closed, so it shrinks with the row as it slides back, and comes after the row in the
-       document, so the row's own button is the first one there -->
-  <div
-    class="bg-alert text-canvas absolute inset-y-0 right-0 z-20 overflow-hidden"
-    style="width: {Math.max(0, -dx)}px; transition: {dragging ? 'none' : 'width var(--d-settle) var(--ease-out)'}"
-    inert={dx !== -ACTION}
-    aria-hidden={dx !== -ACTION}
-  >
-    <!-- only while open: closed, at no width, the button would sit past the screen's edge -->
-    {#if dx < 0}<button
-      type="button"
-      class="text-callout absolute inset-y-0 grid w-22 place-items-center content-center gap-0.5 font-medium transition-[left] duration-[var(--d-settle)] ease-[var(--ease-out)]"
-      style="left: {armed || gone ? 0 : Math.max(0, -dx - ACTION)}px"
-      onclick={remove}
-      data-testid="swipe-delete"
-    >
-      <Trash size={20} strokeWidth={2} aria-hidden="true" />{t.today.delete}
-    </button>{/if}
-  </div>
+  <!-- after the row in the document, so the row's own button is the first one there -->
+  {#if dx < 0}<button
+    type="button"
+    class="bin bg-alert text-canvas text-callout absolute top-1/2 right-4 flex h-11 items-center justify-center gap-1.5 overflow-hidden rounded-full font-medium"
+    class:dragging
+    style="width: {armed && !gone ? Math.max(SIZE, -dx - 22) : SIZE}px; scale: {gone ? 0 : 0.18 + 0.82 * size}; opacity: {Math.min(1, -dx / 12)}"
+    inert={dx !== -OPEN}
+    aria-hidden={dx !== -OPEN}
+    aria-label={t.today.delete}
+    onclick={remove}
+    data-testid="swipe-delete"
+  ><Trash size={20} strokeWidth={2} class="flex-none" aria-hidden="true" />{#if armed && !gone}<span in:fade={{ duration: 120 }}>{t.today.delete}</span>{/if}</button>{/if}
 </div>
+
+<style>
+  .bin { translate: 0 -50%; transform-origin: 100% 50%; transition: scale var(--d-settle) var(--ease-out), width 200ms var(--ease-land), opacity var(--d-press); }
+  .bin.dragging { transition: width 200ms var(--ease-land); }
+  /* its plate goes down to nothing where it stands */
+  [data-gone] :global([data-pic]) { scale: 0; transition: scale var(--d-settle) var(--ease-out); }
+</style>

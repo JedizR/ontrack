@@ -4,7 +4,7 @@
 
 | Step | Where | What happens |
 | --- | --- | --- |
-| Prepare | [`photo.ts`](../src/data/photo.ts) | 1024 px JPEG at 0.8 (drops location), 320 px thumbnail |
+| Prepare | [`photo.ts`](../src/data/photo.ts) | 1024 px JPEG at 0.8 (drops location), 640 px thumbnail |
 | Request | [`analyze.ts`](../server/handlers/analyze.ts) | Verify token, check size and schema, count the quota |
 | Model | [`gemini.ts`](../server/vision/gemini.ts), [`prompt.ts`](../server/vision/prompt.ts) | One call, JSON constrained by [`schema.ts`](../server/vision/schema.ts). 20 s timeout, one retry |
 | Resolve | [`resolve.ts`](../server/vision/resolve.ts), [`thai.ts`](../server/vision/thai.ts) | Match each item to the food table, check grams, compute nutrition |

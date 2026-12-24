@@ -13,6 +13,7 @@ async function type(page: Page, testid: string, value: string) {
 const WHEY = { collection: 'supplement', id: 'sup-whey', updatedAt: 1, data: { name: 'Whey protein', kind: 'whey', scoopG: 32, perScoop: { kcal: 120, protein: 24, carbs: 3, fat: 1.5 }, lastScoops: 2 } };
 async function fromPlus(page: Page, testid: string) {
   await page.getByTestId('add').click();
+  await page.getByTestId(testid === 'supplement' ? 'again-open' : 'add-more').click();
   await page.getByTestId(testid).click();
 }
 
@@ -83,14 +84,16 @@ test('mixed with milk, edited with its time, deleted and undone; the supplement 
 
   await row.getByRole('button').first().click();
   await page.getByTestId('supplement-delete').click();
-  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByTestId('meal')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).last().click();
   await expect(hero(page)).toContainText('337');
 
   await fromPlus(page, 'supplement');
   await page.getByTestId('supplement-edit').click();
   await page.getByTestId('supplement-remove').click();
   await expect(card(page)).toBeHidden();
-  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('button', { name: 'Undo' }).last().click();
   await page.getByTestId('add').click();
+  await page.getByTestId('again-open').click();
   await expect(page.getByTestId('supplement')).toContainText('Whey');
 });

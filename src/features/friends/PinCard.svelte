@@ -1,6 +1,5 @@
 <!-- Shared meals, one at a time: the photo, who and when, and that meal's own nutrition. Yours can stop being shared here. -->
 <script lang="ts">
-  import X from '@lucide/svelte/icons/x';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Floating from '$ui/Floating.svelte';
@@ -39,9 +38,8 @@
 
 <Floating bind:open={() => !!meals, (v) => { if (!v) meals = null; }} title={m?.title || t.social.sharedMeal} bare testid="pin-card">
   {#if m && who}
-    <div class="relative p-2.5 pb-0">
+    <div class="p-3 pb-0">
       {#key m.mealId}<Photo meal={m} alt={m.title} coming={t.social.photoComing} class="aspect-[4/3] w-full rounded-lg" />{/key}
-      <button type="button" class="press text-snow absolute top-4.5 right-4.5 grid size-11 place-items-center rounded-full bg-black/40" aria-label={t.sheet.close} onclick={() => (meals = null)} data-testid="card-close"><X size={22} strokeWidth={2} /></button>
     </div>
     <div class="px-5 pt-4 pb-5">
       <div class="flex items-center gap-3" data-testid="pin-who">

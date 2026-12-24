@@ -6,11 +6,10 @@
   import Chip from '$ui/Chip.svelte';
   import { dot } from '$ui/dot';
   import { collapse } from '$ui/haptics';
-  import { undoToast } from '$ui/toast.svelte';
   import { view } from '$ui/view.svelte';
   import { db } from '$data/store.svelte';
   import { prefs } from '$data/prefs.svelte';
-  import { changeProgram, saveSettings } from '$data/actions';
+  import { saveSettings } from '$data/actions';
   import { TEMPLATES, suggestTemplate, type TrainKind } from '$core/tables/templates';
   import { STRENGTH, type Experience, type Goal } from '$core/engine';
   import { planFor } from '$core/day';
@@ -18,7 +17,7 @@
   import { num } from '$core/format';
   import type { Profile, Session } from '$core/records';
   import * as t from '$words';
-  import { perDay } from './kcal';
+  import { freshKeys, perDay, use } from './program';
 
   let { sessions, goal, experience, weightKg }: { sessions: Session[]; goal: Goal; experience: Experience; weightKg: number } = $props();
 
@@ -32,7 +31,7 @@
   });
   // a gain week without lifting gets the strength sessions added to it; otherwise the template replaces the week
   const adds = $derived(kind === 'cardio');
-  const program = $derived(tpl && (adds ? { name: '', sessions: [...tpl.sessions, ...sessions] } : { name: tpl.name, sessions: tpl.sessions }));
+  const program = $derived(tpl && (adds ? { name: '', sessions: [...freshKeys(tpl.sessions), ...sessions] } : { name: tpl.name, sessions: freshKeys(tpl.sessions) }));
 
   // asked once per phone; a gain plan is asked in onboarding and Settings
   const profile = $derived(db.get('profile', 'profile'));
@@ -51,7 +50,7 @@
       <BoxHead eyebrow={t.suggest.title} title={tpl.name} line={adds ? t.suggest.gainLine : t.train.suits[tpl.id]} />
       <p class="text-callout num text-ink-2 mt-3">{t.train.adds(num(perDay(program.sessions, weightKg)))}</p>
       <div class="mt-2 flex flex-wrap gap-x-2">
-        <Button size="sm" onclick={() => undoToast(t.train.saved, changeProgram($state.snapshot(program)))} data-testid="suggest-use">{t.suggest.use}</Button>
+        <Button size="sm" onclick={() => use($state.snapshot(program), t.train.saved)} data-testid="suggest-use">{t.suggest.use}</Button>
         <Button variant="plain" size="sm" onclick={() => (prefs.suggestOff = true)} data-testid="suggest-later">{t.suggest.later}</Button>
       </div>
     </Box>

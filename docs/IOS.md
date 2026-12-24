@@ -1,6 +1,6 @@
 # The iPhone app
 
-The same pages as the website, inside a real iPhone app, plus what only an app can do: a widget, one lunch nudge a day, real haptics. A free Apple ID is enough to put it on your own iPhone.
+The same pages as the website, inside a real iPhone app, plus what only an app can do: widgets, a menu on its icon, a Control Center button, one lunch nudge a day, real haptics. A free Apple ID is enough to put it on your own iPhone.
 
 ## Put it on your iPhone, the first time
 
@@ -27,7 +27,7 @@ With the iPhone:
 
 Sign in with the code sent to your email. The app shares its data with the website through your account.
 
-**The widget:** hold the Home Screen, Edit, Add Widget, Ontrack. **The lunch nudge:** Profile, Reminders, Lunch nudge.
+**The widgets:** hold the Home Screen, Edit, Add Widget, Ontrack. On the Lock Screen: hold it, Customize. **The button:** open Control Center, hold it, Add a Control, Ontrack. **The lunch nudge:** Profile, Reminders, Lunch nudge.
 
 ## Every 7 days, and to update it
 
@@ -37,9 +37,17 @@ A free account's build stops opening after 7 days. Connect the iPhone and press 
 
 | | |
 | --- | --- |
-| Widget | Small, medium and lock screen: the meter, kcal of the target, the week. A tap opens the camera. It starts empty at midnight |
+| Today | Small, medium, large and Lock Screen: what is left on the ring, in green once the day is on track, and past the target what is over in violet, going round again; macros, today's training, weight and the next check-in as there is room |
+| Plates | Medium: today's meals as plates on a line, and the next photo at its end |
+| Week | Small: the days logged, Sunday to Saturday |
+| Icon menu | Hold the icon: Take a photo, Type a meal, Weigh in |
+| Control | "Add a meal" in Control Center, on the Lock Screen, in Shortcuts. It opens the camera |
 | Lunch nudge | "Lunch soon", 20 minutes before your usual first meal of midday, after 3 days of meals. Off until you turn it on |
-| Haptics | A light tap for a choice, a success when the day reaches its target |
+| Haptics | `tick` a value under the finger, `tap` a button, `soft` a card landing, `firm` a threshold, `done`, `no` |
+
+The widgets turn the day at the hour set in Settings, and know the next six days' targets and training, so they are right even when the app is not opened. Widgets keep their numbers in light, dark, clear and tinted.
+
+If nothing is felt: Settings, Sounds & Haptics, System Haptics, on.
 
 ## Without an iPhone, or without an account
 
@@ -50,7 +58,21 @@ A free account's build stops opening after 7 days. Connect the iPhone and press 
 
 - `scripts/ios-build.sh` builds the pages (`dist-ios`, no service worker) and copies them to `ios/App/App/public`, which git ignores.
 - `src/data/native.ts` is the one place the pages meet the app; `ios/App/App/Ontrack.swift` answers it.
-- `ios/App/Widget/Widget.swift` is the widget. The app hands it the day through an App Group.
+- `ios/App/Widget`: `Widget.swift` lists the widgets and the control, `Day.swift` is what they know, `Views.swift` draws them, `Shared.swift` is also in the app. The two fonts are `src/ui/fonts/google-sans.woff2` at 400 and 500.
+- `src/core/widget.ts` makes the day the widgets show. Its names are the ones in `Day.swift`: add fields, never change one, and make a new one optional in Swift.
+- The app hands the day over in a keychain group both are signed with (`ios/App/Ontrack.entitlements`). It is not an App Group because a free Apple ID cannot sign one: Xcode makes the profile, but with no group in it.
+- Every way in is a link: `ontrack://camera`, `write`, `weigh`, `train`, `progress`. `App.swift` turns the icon's menu and the control into the same links, `Ontrack.swift` tells the page, `src/main.ts` says what each opens.
+- Drawing for a widget: every colour is ink at some strength, and what sits on a filled shape is cut out of it. iOS repaints a tinted Home Screen from how solid a thing is, not its colour, so white on black would be one blot. That is also why the green lap steps back under the violet one there.
+- From the command line, with the iPhone connected and your team chosen once in Xcode:
+
+  ```sh
+  TEAM=$(defaults read com.apple.dt.Xcode | grep -m1 teamID | grep -oE "[A-Z0-9]{10}")
+  xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination id=<your iPhone> \
+    -derivedDataPath <a folder> -allowProvisioningUpdates DEVELOPMENT_TEAM=$TEAM build
+  xcrun devicectl device install app --device <your iPhone> <a folder>/Build/Products/Release-iphoneos/App.app
+  ```
+
+  `xcrun devicectl list devices` names the iPhone. The team id never goes into the project file.
 - Calls to `/api/` go to the live site, so what the AI answers comes from what is deployed.
 
 ## Known limits

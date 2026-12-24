@@ -56,7 +56,7 @@ test('theme and text size apply before the app runs', async ({ page }) => {
   await withPrefs(page, { theme: 'dark', fontSize: 'xl' });
   await page.goto('/', { waitUntil: 'commit' });
   await page.waitForFunction(() => document.documentElement.dataset.theme);
-  expect(await page.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.dataset.fs, getComputedStyle(document.documentElement).getPropertyValue('--fs')])).toEqual(['dark', 'xl', '1.3']);
+  expect(await page.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.dataset.fs, getComputedStyle(document.documentElement).getPropertyValue('--fs')])).toEqual(['dark', 'xl', '1.4']);
 });
 
 test('nothing on the page can be zoomed by an input, and pinch zoom stays', async ({ page }) => {

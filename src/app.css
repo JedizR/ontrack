@@ -25,6 +25,7 @@
   --color-line: var(--line); --color-line-strong: var(--line-strong); --color-edge: var(--edge); --color-track: var(--track);
   --color-action: var(--action); --color-action-press: var(--action-press); --color-on-action: var(--on-action);
   --color-done: var(--done); --color-done-ink: var(--done-ink); --color-done-soft: var(--done-soft); --color-on-done: var(--on-done);
+  --color-over: var(--over); --color-over-ink: var(--over-ink);
   --color-alert: var(--alert); --color-alert-soft: var(--alert-soft);
   --color-scrim: var(--scrim);
   --color-night: #0d0e10; --color-snow: #ffffff;   /* over a photo or the camera, the same in both themes */
@@ -53,21 +54,26 @@
   &::placeholder { color: var(--ink-3); }
   &:focus-visible { box-shadow: 0 0 0 2px var(--ink); }
 }
+/* the page behind a card, out of focus: depth, and nothing left to read */
+@utility veil { background: var(--scrim); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); }
 /* pressed: what a finger lands on gives a little */
 /* a control drawn smaller than a thumb still answers to one */
 @utility reach { position: relative; &::before { content: ''; position: absolute; inset: -4px; } }
 @utility press { transition: scale var(--d-press), background-color var(--d-press), opacity var(--d-press); &:active { scale: 0.97; } }
 /* comes in once, one after another by --i */
 @utility rise { animation: rise var(--d-move) var(--spring) backwards; animation-delay: calc(var(--i, 0) * 50ms); }
-@keyframes rise { from { opacity: 0; translate: 0 16px; } }
+@keyframes rise { from { opacity: 0; translate: 0 calc(var(--way, 1) * 16px); } }   /* --way: -1 on the way back */
 /* a bar from its foot, a fill from its left, a line from its start: Progress, on arriving */
 @utility grow-up { transform-box: fill-box; transform-origin: bottom; animation: grow-up var(--d-move) var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 30ms); }
+/* circles that stand on the plates' line on the left and end on the margin's on the right, however many there are */
+@utility todo { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin-inline: calc(24px - (100% - 48px) / (2 * (var(--n) - 1))); row-gap: 12px; }
 @keyframes grow-up { from { scale: 1 0; } }
 @utility draw-in { stroke-dasharray: 1; animation: draw-in var(--d-count) var(--ease-out) backwards; }
 @keyframes draw-in { from { stroke-dashoffset: 1; } }
 
-/* the travelling dot (ui/dot.ts): it starts at its group's corner and is moved to the middle of its place */
-.here { position: absolute; top: 0; left: 0; border-radius: var(--r-full); background: var(--ink); scale: 0; pointer-events: none; transition: translate var(--d-move) var(--spring), scale var(--d-leave) var(--ease-out), width var(--d-move) var(--spring), height var(--d-move) var(--spring); }
+/* the travelling dot (ui/dot.ts): it starts at its group's corner and is moved from place to place by dot.ts */
+.here { position: absolute; top: 0; left: 0; border-radius: var(--r-full); background: var(--ink); scale: 0; pointer-events: none; transform: translateX(var(--pull, 0px)); transition: scale var(--d-leave) var(--ease-out), transform var(--d-move) var(--ease-out); }
+  [data-pulling] > .here { transition: none; }   /* a finger has it */
 .here-under, .here-before { width: 10px; height: 10px; z-index: 1; }
 .here-before { width: 12px; height: 12px; }
 
