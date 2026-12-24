@@ -46,8 +46,19 @@ const preloadLanding = (): Plugin => ({
   },
 });
 
+// CI's machine has no graphics chip. The blur at a page's edges and the cross fade of the whole screen (a new look) leave it
+// no frames at all, and nothing that moves ever ends there
+const noGpu = (): Plugin => ({
+  name: 'no-gpu',
+  transformIndexHtml: () => [
+    { tag: 'style', children: '* { -webkit-backdrop-filter: none !important; backdrop-filter: none !important }', injectTo: 'head' },
+    { tag: 'script', children: 'delete Document.prototype.startViewTransition', injectTo: 'head' },
+  ],
+});
+
 export default defineConfig({
   plugins: [
+    process.env.NO_GPU === '1' && noGpu(),
     tailwindcss(),
     svelte(),
     preloadFonts(),

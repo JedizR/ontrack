@@ -13,6 +13,7 @@ test('three places from the dock or a swipe, and the last one is remembered', { 
   await expect(title(page)).toHaveText('Progress');
   await swipeAt(page, -30); // a short drag is not a swipe
   await expect(title(page)).toHaveText('Progress');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('ot-ui')!).tab)).toBe(2); // it has landed
   await page.reload();
   await expect(title(page)).toHaveText('Progress');
 });
@@ -29,7 +30,7 @@ test('a card takes the focus, closes with Escape, the backdrop or a drag, and gi
   await expect(row).toBeFocused();
 
   await row.click();
-  await page.getByTestId('scrim').click({ position: { x: 20, y: 20 } });
+  await page.getByTestId('scrim').click({ position: { x: 5, y: 300 } }); // beside the card, however tall it is
   await expect(card).toBeHidden();
 
   await row.click();

@@ -171,6 +171,7 @@ test('the board: off until you turn it on, dates only, and it follows your days'
 });
 
 test('the map: pins group and page; no photo, no place, no connection and no WebGL each say so', async ({ page, browser }) => {
+  test.slow(); // four phones, one after another
   await quietTiles(page);
   const s = await open(page, '/', [NAN]);
   const nan = await person(page, s!, EMAIL, null), rin = await person(page, s!, 'rin@example.com', { handle: 'rin', name: 'Rin' });

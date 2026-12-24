@@ -280,6 +280,7 @@ test('a number is what was typed, never what was passed, and one out of range is
   await page.getByTestId('back').click();
   await expect(page.getByTestId('step-height')).toBeVisible();
   expect(await at('ruler-height').getAttribute('aria-valuenow')).toBe(String((await draft(page))!.heightCm));
+  await rulerType(page, 'ruler-height', '160'); // the first may have run to the end of the ruler
   await page.waitForTimeout(400);
   await flick('ruler-height');
   const before = Number(await at('ruler-height').getAttribute('aria-valuenow'));

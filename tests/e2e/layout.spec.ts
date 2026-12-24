@@ -5,9 +5,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { MEALS, SUPPLEMENTS, openFresh, openSeeded, seedAccount, startPlan, withPrefs, TODAY } from './helpers';
 
-/** Every finite animation has ended: a lazy chunk that loads slowly is still moving after a fixed wait. */
-const settled = (page: Page) => page.evaluate(() =>
-  Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {}))));
+/** Nothing finite has moved, or waited to be drawn first, for 12 frames, however long this computer takes over one. */
+const settled = (page: Page) => page.evaluate(async () => {
+  for (let still = 0; still < 12; still++) {
+    await new Promise(requestAnimationFrame);
+    if (document.getAnimations().some((a) => (a.pending || a.playState === 'running') && a.effect?.getComputedTiming().endTime !== Infinity)) still = 0;
+  }
+});
 
 const faults = (page: Page) => page.evaluate(() => {
   const bad: string[] = [];

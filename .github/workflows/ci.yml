@@ -19,6 +19,7 @@ env:
   TZ: Asia/Bangkok
   VITE_BACKEND: mock
   VISION_PROVIDER: mock
+  NO_GPU: '1' # leaves out what this machine cannot draw in time (vite.config.ts)
   HOME: /root # GitHub gives a container another home; Playwright's image keeps root's
 jobs:
   verify:

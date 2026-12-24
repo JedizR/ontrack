@@ -36,6 +36,7 @@
     for (let n: HTMLElement | null = el; n && n !== host?.offsetParent; n = n.offsetParent as HTMLElement | null) { x += n.offsetLeft; y += n.offsetTop; }
     return { x, y, w: el.offsetWidth, h: el.offsetHeight };
   }
+  const name = (b: Box) => `${b.x} ${b.y} ${b.w} ${b.h}`;
   function paint(s: Shape) {
     const p = s.points, whole = s.ink !== undefined, cut = (whole ? s.at - Math.floor(s.at) : Math.max(0, Math.min(1, s.at))) * (N - 1), k = Math.min(N - 2, Math.floor(cut)), f = cut - k;
     const x = p[k * 2] + (p[k * 2 + 2] - p[k * 2]) * f, y = p[k * 2 + 1] + (p[k * 2 + 3] - p[k * 2 + 1]) * f;
@@ -52,7 +53,8 @@
   }
   function step(time: number) {
     const k = ms ? Math.min(1, Math.max(0, (time - t0) / ms)) : 1, e = spring(k), g = cubicInOut(k), mix = (a: number, b: number, u: number) => a + (b - a) * u;
-    if (k === 1) { frame = 0; paint((now = copy(next))); return onrest?.(); }
+    // a page that shrank and grew again between two frames told nobody (a keyboard going as the number is set)
+    if (k === 1) { frame = 0; paint((now = copy(next))); return stage && name(room(stage)) !== drawn ? go() : onrest?.(); }
     const s = now!;
     for (let i = 0; i < N; i++) {
       const u = to.round ? e : spring(Math.max(0, Math.min(1, k * (1 + LAG) - Math.abs(i / (N - 1) - to.at) * LAG)));
@@ -71,7 +73,7 @@
     const time = performance.now();
     const b = room(stage);
     next = draw(b);
-    drawn = `${b.x} ${b.y} ${b.w} ${b.h}`;
+    drawn = name(b);
     if (start !== began) { began = start; now = null; }   // begun again from the button
     if (!now) {
       if (start && !reducedMotion()) {
@@ -110,7 +112,7 @@
     const size = new ResizeObserver(() => {
       const b = room(el), all = page.offsetWidth !== w || page.offsetHeight !== h;
       [w, h] = [page.offsetWidth, page.offsetHeight];
-      if (`${b.x} ${b.y} ${b.w} ${b.h}` !== drawn) go(all && !frame);
+      if (name(b) !== drawn) go(all && !frame);
     });
     size.observe(page);
     size.observe(el);

@@ -79,7 +79,7 @@ Server and browser values are set in Vercel (`vercel env ls`). Anything starting
 
 Code defaults can be overridden in Vercel, so check there for the live value.
 
-Tests and tools only: `SUPABASE_TEST_EMAIL`, `E2E_BASE_URL`, `E2E_PORT`, `VERCEL_AUTOMATION_BYPASS_SECRET`, `LOOK_PORT`, `NO_HMR`.
+Tests and tools only: `SUPABASE_TEST_EMAIL`, `E2E_BASE_URL`, `E2E_PORT`, `VERCEL_AUTOMATION_BYPASS_SECRET`, `LOOK_PORT`, `NO_HMR`, `NO_GPU` (CI has no graphics chip: the blur and the cross fade of a new look are left out there).
 
 `vercel env add NAME <env> < file` takes the value from stdin. Confirm with `vercel env pull` into a scratch file, never into `.env.local`.
 
