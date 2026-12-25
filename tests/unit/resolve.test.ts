@@ -2,8 +2,8 @@ import { describe, expect, test } from 'vitest';
 import { estimate, resolveItems } from '../../server/vision/resolve';
 import { foodIdFor, parsePlate, plateOf, PLATES, FAMILIES } from '../../server/vision/thai';
 import { portionPrior } from '../../server/vision/serving';
-import { V } from '../../src/lib/model/engine/constants';
-import foods from '../../src/lib/data/foods.json';
+import { V } from '$core/engine/constants';
+import foods from '$core/tables/foods.json';
 import cases from '../fixtures/vision/thai-eval.json';
 
 const item = (o: Partial<Parameters<typeof resolveItems>[0][number]> = {}) => ({
@@ -64,7 +64,7 @@ describe('vision resolution', () => {
   });
 });
 
-describe('Thai plates (docs/AI-THAI.md)', () => {
+describe('Thai plates (docs/FOOD-AI.md)', () => {
   test('table names read as plates', () => {
     expect(plateOf('Pad kra pao chicken with rice and fried egg')).toEqual({ base: 'pad kra pao', protein: 'chicken', rice: true, egg: true });
     expect(plateOf('Pad kra pao minced pork')).toEqual({ base: 'pad kra pao', protein: 'minced pork', rice: false, egg: false });
@@ -121,7 +121,7 @@ describe('Thai plates (docs/AI-THAI.md)', () => {
     for (const c of named) expect(plate({ name: c.text }).foodId, c.text).toBe(c.expect);
   });
 
-  test('hidden fat: kept for an estimate; for a table entry only when the model\'s fat is well above the row\'s (R5)', () => {
+  test('hidden fat: kept for an estimate; for a table entry only when the model\'s fat is well above the row\'s', () => {
     // est fat 13 g per 100 g against a row with far less keeps the oil question; one close to the row's drops it
     expect(plate({ dish: 'Pad kra pao', protein: 'beef', extras: ['rice'], hidden_fat: true, est_per_100g: { kcal: 143, protein_g: 7, carbs_g: 20, fat_g: 4.5 } }).hiddenFat).toBe(false);
     expect(plate({ dish: 'Pad kra pao', protein: 'pork', extras: ['rice'], hidden_fat: true, est_per_100g: { kcal: 145, protein_g: 6.8, carbs_g: 19, fat_g: 11 } }).hiddenFat).toBe(true);
@@ -132,7 +132,7 @@ describe('Thai plates (docs/AI-THAI.md)', () => {
   });
 });
 
-// R5 (docs/AI-THAI.md): the reply checked against the table's own numbers
+// R5 (docs/FOOD-AI.md): the reply checked against the table's own numbers
 const est = (kcal: number, protein_g: number, carbs_g: number, fat_g: number) => ({ kcal, protein_g, carbs_g, fat_g });
 const krapao = (protein: 'pork' | 'minced pork' | 'crispy pork' | 'chicken', e: ReturnType<typeof est>, o: object = {}) =>
   plate({ name: `Kra pao ${protein}`, dish: 'Pad kra pao', protein, extras: ['rice'], est_per_100g: e, ...o });
@@ -249,7 +249,7 @@ describe('alternatives', () => {
   });
 });
 
-describe('a name no plate or whole name reached, matched by its words (R5)', () => {
+describe('a name no plate or whole name reached, matched by its words', () => {
   const id = (name: string) => foodIdFor({ ...item({ name }), food_id: null }, () => true);
   test('reordered, with fillers, or with a word the table leaves out', () => {
     expect(id('Tom yum shrimp soup')).toBe('tom-yum-kung');

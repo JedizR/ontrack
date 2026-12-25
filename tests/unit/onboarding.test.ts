@@ -1,12 +1,12 @@
 // The onboarding draft: which screens apply, the program it creates, the guardrails it applies, and the records it
-// becomes (SCREENS.md section 4, PRD section 7). Vector A of docs/SCIENCE.md is the hardgainer below.
+// becomes. Vector A of docs/SCIENCE.md is the hardgainer below.
 import { describe, expect, test } from 'vitest';
-import { SCHEMAS } from '../../shared/records';
-import { dayMacros, dayTarget, plan, type PlanNumbers } from '../../src/lib/model/engine';
-import { kgPerWeek, targetParts, targetWith, trainingDayEee } from '../../src/lib/model/day';
-import { cmToFtIn, ftInToCm, kgToLb, lbToKg } from '../../src/lib/model/units';
-import { weekdayOf } from '../../src/lib/model/dates';
-import { complete, goalWeightOf, inputOf, paceChoices, progress, programOf, route, sessionsFor, soFar, toRecords, upgrade, type Draft } from '../../src/flows/onboarding/draft';
+import { SCHEMAS } from '$core/records';
+import { dayMacros, dayTarget, plan, type PlanNumbers } from '$core/engine';
+import { kgPerWeek, targetParts, targetWith, trainingDayEee } from '$core/day';
+import { cmToFtIn, ftInToCm, kgToLb, lbToKg } from '$core/units';
+import { weekdayOf } from '$core/dates';
+import { complete, goalWeightOf, inputOf, paceChoices, progress, programOf, route, sessionsFor, soFar, toRecords, upgrade, type Draft } from '$core/draft';
 
 const YEAR = 2026;
 const A: Draft = {
@@ -16,9 +16,9 @@ const A: Draft = {
 };
 
 describe('route', () => {
-  test('a gaining lifter answers all ten questions (R2: the goal weight); the pace is chosen on Your plan', () => {
-    expect(route(A, YEAR)).toEqual(['welcome', 'goal', 'screening', 'sex', 'born', 'body', 'goalWeight', 'move', 'days', 'kind', 'experience', 'plan']);
-    expect(progress({ ...A, at: 'sex' }, YEAR)).toEqual({ n: 3, total: 10 });
+  test('a gaining lifter answers all eleven questions (R2: the goal weight); the pace is chosen on Your plan', () => {
+    expect(route(A, YEAR)).toEqual(['welcome', 'goal', 'screening', 'sex', 'born', 'height', 'weight', 'goalWeight', 'move', 'days', 'kind', 'experience', 'plan']);
+    expect(progress({ ...A, at: 'sex' }, YEAR)).toEqual({ n: 3, total: 11 });
     expect(progress({ ...A, at: 'plan' }, YEAR)).toBeNull();
   });
   test('experience is asked only of gaining lifters; cardio and Not yet skip it', () => {
@@ -26,19 +26,19 @@ describe('route', () => {
     expect(route({ ...A, goal: 'maintain' }, YEAR)).not.toContain('experience');
     expect(route({ ...A, kind: 'cardio' }, YEAR)).not.toContain('experience');
     expect(route({ ...A, kind: 'both' }, YEAR)).toContain('experience');
-    expect(progress({ ...A, goal: 'maintain', at: 'days' }, YEAR)).toEqual({ n: 7, total: 8 });
+    expect(progress({ ...A, goal: 'maintain', at: 'days' }, YEAR)).toEqual({ n: 8, total: 9 });
   });
   test('Not yet skips what is trained and the experience', () => {
     const r = route({ ...A, days: 0, kind: undefined }, YEAR);
     expect(r.slice(-3)).toEqual(['move', 'days', 'plan']);
-    expect(progress({ ...A, days: 0, at: 'days' }, YEAR)).toEqual({ n: 8, total: 8 });
+    expect(progress({ ...A, days: 0, at: 'days' }, YEAR)).toEqual({ n: 9, total: 9 });
   });
   test('the step count assumes the longest route until an answer shortens it, so it never grows', () => {
     const before: Draft = { at: 'goal', units: 'metric' };
-    expect(progress(before, YEAR)?.total).toBe(10);
-    expect(progress({ ...before, goal: 'gain' }, YEAR)?.total).toBe(10);
-    expect(progress({ ...before, goal: 'maintain' }, YEAR)?.total).toBe(8);
-    expect(progress({ ...before, goal: 'gain', at: 'days', days: 0 }, YEAR)?.total).toBe(8);
+    expect(progress(before, YEAR)?.total).toBe(11);
+    expect(progress({ ...before, goal: 'gain' }, YEAR)?.total).toBe(11);
+    expect(progress({ ...before, goal: 'maintain' }, YEAR)?.total).toBe(9);
+    expect(progress({ ...before, goal: 'gain', at: 'days', days: 0 }, YEAR)?.total).toBe(9);
   });
   test('a screening tick adds the advice screen and drops the experience question', () => {
     const r = route({ ...A, screening: { pregnant: true, medical: false, eatingDisorder: false } }, YEAR);
@@ -217,7 +217,7 @@ describe('plan breakdown', () => {
     expect(trainingDayEee(pA)).toBeCloseTo(240, 6);
     expect(targetWith(pA, 'male', trainingDayEee(pA))).toBe(2460);
     expect(targetWith(pA, 'male', 0)).toBe(2220);
-    expect(targetParts(pA, 'male', 240)).toEqual({ bmr: 1574, movement: 316, training: 240, goal: 330, floorLift: 0, total: 2460 });
+    expect(targetParts(pA, 'male', 240)).toEqual({ bmr: 1574, movement: 316, results: 0, training: 240, goal: 330, floorLift: 0, total: 2460 });
     expect(kgPerWeek(pA, 'male', 'matched')).toBeCloseTo(0.3, 1);
     expect(kgPerWeek(pA, 'male', 'even')).toBeCloseTo(0.3, 1);
   });
@@ -235,6 +235,10 @@ describe('plan breakdown', () => {
         const x = targetParts(p, sex, eee);
         expect(x.bmr + x.movement + x.training + x.goal + x.floorLift).toBe(x.total);
         if (x.floorLift) floored++;
+        // a check-in's correction is its own line, and the movement stays what the answers said
+        const y = targetParts({ ...p, baseline: p.baseline + 99, tdeeSource: 'measured' }, sex, eee, 'seated');
+        expect(y.bmr + y.movement + y.results + y.training + y.goal + y.floorLift).toBe(y.total);
+        expect(y.results).toBe(99);
       }
     }
     expect(floored).toBeGreaterThan(0);
@@ -249,7 +253,7 @@ test('units convert both ways', () => {
   expect(weekdayOf('2026-11-15')).toBe(6);
 });
 
-describe('"What do you train?" (O1, F20)', () => {
+describe('"What do you train?"', () => {
   const shape = (kind: 'lifting' | 'cardio' | 'both', days: number) => sessionsFor(kind, days).map((s) => [s.weekday, s.type, s.minutes]);
   test('lifting: an hour of strength on each day, spread over the week', () => {
     expect(shape('lifting', 3)).toEqual([[0, 'strength', 60], [2, 'strength', 60], [4, 'strength', 60]]);

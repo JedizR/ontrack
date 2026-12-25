@@ -1,8 +1,8 @@
-// Library and template validity (TECH-SPEC section 10).
+// Library and template validity (docs/ARCHITECTURE.md).
 import { describe, expect, test } from 'vitest';
-import { analyseProgram, MUSCLES, type Experience, type Goal } from '../../src/lib/model/engine';
-import { EXERCISES, LIBRARY } from '../../src/lib/data/exercises';
-import { suggestTemplate, TEMPLATES } from '../../src/lib/data/templates';
+import { analyseProgram, MUSCLES, type Experience, type Goal } from '$core/engine';
+import { EXERCISES, LIBRARY } from '$core/tables/exercises';
+import { suggestTemplate, TEMPLATES } from '$core/tables/templates';
 
 const EQUIPMENT = ['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'other'];
 
@@ -26,7 +26,7 @@ describe('exercise library', () => {
 });
 
 describe('templates', () => {
-  test('the four programs named in the PRD and two that mix strength and cardio (F20)', () => {
+  test('the four programs and two that mix strength and cardio', () => {
     expect(TEMPLATES.map((t) => t.name)).toEqual([
       'Full body 3 days', 'Upper lower 4 days', 'Push pull legs 6 days', 'Minimal 2 days',
       'Full body and cardio 3 days', 'Upper lower and cardio 5 days',
@@ -75,7 +75,7 @@ describe('templates', () => {
 });
 
 test('every template saves as a program record', async () => {
-  const { programSchema } = await import('../../shared/records');
+  const { programSchema } = await import('$core/records');
   for (const tpl of TEMPLATES) expect(programSchema.safeParse({ name: tpl.name, sessions: tpl.sessions }).success, tpl.id).toBe(true);
 });
 

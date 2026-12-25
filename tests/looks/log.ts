@@ -1,0 +1,43 @@
+import type { Look } from '../../scripts/look.ts';
+import { MEALS, open, vision } from '../e2e/helpers.ts';
+
+/** A photo read into Today, a typed meal, the number, the meals eaten before. */
+const look: Look = async ({ page, shot }) => {
+  const s = await open(page, '/', MEALS);
+  await vision(page, s, {});
+  await page.waitForTimeout(500);
+  await page.getByTestId('add').click();
+  await page.waitForTimeout(700);
+  await shot('camera');
+  await page.getByTestId('photo-input').setInputFiles('tests/fixtures/krapao.jpg');
+  await page.waitForTimeout(500);
+  await shot('photo leaves');
+  await page.waitForTimeout(600);
+  await shot('reading');
+  await page.waitForTimeout(2600);
+  await shot('landed');
+  await page.waitForTimeout(1600);
+  await shot('badge');
+  if (await page.getByTestId('moment-done').isVisible()) await page.getByTestId('moment-done').click();
+  await page.waitForTimeout(500);
+  await page.getByTestId('meals').locator('button').first().click();
+  await page.waitForTimeout(900);
+  await shot('the meal');
+  await page.getByTestId('card-close').last().click();
+  await page.waitForTimeout(400);
+  await page.getByTestId('add').click();
+  await page.waitForTimeout(600);
+  await page.getByTestId('again-open').click();
+  await page.getByTestId('again-all').click();
+  await page.waitForTimeout(900);
+  await shot('again');
+  await page.getByTestId('card-close').last().click();
+  await page.waitForTimeout(400);
+  await page.getByTestId('add').click();
+  await page.waitForTimeout(600);
+  await page.getByTestId('add-write').click();
+  await page.getByTestId('write-field').fill('450');
+  await page.waitForTimeout(700);
+  await shot('a number');
+};
+export default look;

@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { analyze, type Deps } from '../../server/handlers/analyze';
 import { fixture, mockProvider } from '../../server/vision/mock';
 import type { VisionProvider } from '../../server/vision/provider';
-import { MAX_BODY_BYTES } from '../../shared/analysis';
+import { MAX_BODY_BYTES } from '$core/analysis';
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString('base64');
 const photo = { kind: 'photo', image: JPEG, localDate: new Date().toISOString().slice(0, 10), locale: 'en' };
@@ -25,7 +25,7 @@ const post = (body: unknown, d = deps(), auth = 'Bearer good') =>
 const read = async (r: Response) => ({ status: r.status, body: await r.json() });
 
 describe('POST /api/analyze', () => {
-  test('voice (R7): a WAV comes back as words, uncounted; anything else is refused', async () => {
+  test('voice: a WAV comes back as words, uncounted; anything else is refused', async () => {
     const bump = vi.fn();
     const clip = (samples: number, fill = 1) => { const b = Buffer.alloc(44 + samples * 2, fill); b.write('RIFF', 0); b.write('WAVE', 8); return b.toString('base64'); };
     const voice = (audio: string) => ({ kind: 'voice', audio, locale: 'en' });
@@ -75,7 +75,7 @@ describe('POST /api/analyze', () => {
     expect((await read(await post(text, deps({ cap: 0 })))).body.error).toBe('busy');
   });
 
-  test('the free plan (R5) has its own daily limit, and says which plan it was', async () => {
+  test('the free plan has its own daily limit, and says which plan it was', async () => {
     const d = deps({ caller: async () => ({ id: 'u1', billing: { tier: 'free' } }), freeLimit: 2 });
     await post(text, d);
     await post(text, d);

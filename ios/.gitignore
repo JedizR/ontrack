@@ -1,0 +1,12 @@
+# made by `pnpm ios:build` (docs/IOS.md)
+App/App/public
+App/App/capacitor.config.json
+App/App/config.xml
+App/App/Assets.xcassets/AppIcon.appiconset/icon.png
+App/CapApp-SPM/symlinks
+capacitor-cordova-ios-plugins
+
+# made by Xcode
+xcuserdata
+DerivedData
+*.xcodeproj/project.xcworkspace/xcshareddata/swiftpm

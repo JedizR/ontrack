@@ -1,4 +1,4 @@
-// Helpers for friends and the food map (S1b): people in one mock space, friendships made on the server, shared meals
+// Helpers for friends and the food map: people in one mock space, friendships made on the server, shared meals
 // with their photos, and OpenFreeMap answered by a plain style so tests never reach the tile server.
 import { existsSync, readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
@@ -35,10 +35,13 @@ export async function befriend(page: Page, a: Who, b: Who) {
   expect((await page.request.post('/__mock/social/accept', { headers: b.headers, data: { id: a.userId } })).ok()).toBe(true);
 }
 
+/** The days this week they show on the board. */
+export const showDays = async (page: Page, who: Who, days: string[]) => expect((await page.request.post('/__mock/social/showWeek', { headers: who.headers, data: { days } })).ok()).toBe(true);
+
 const at = (date: string, time: string) => new Date(`${date}T${time}:00+07:00`).toISOString();
 const PLATE = readFileSync('tests/fixtures/meal.jpg').toString('base64');
 /** The test plate as a 320 px thumbnail turned round the colour wheel by `hue` degrees, so pins look like different meals.
- *  The landing page's shots (L2) show the owner's pad kra pao on every pin instead, or with LANDING_PHOTOS=<dir> a photo
+ *  The landing page's shots show the owner's pad kra pao on every pin instead, or with LANDING_PHOTOS=<dir> a photo
  *  per pin named by its hue (`0.jpg`, `260.jpg`, ...), kept out of the repo; a pin without one keeps the pad kra pao. */
 async function plate(page: Page, hue: number) {
   if (process.env.LANDING_SHOTS) {
@@ -97,25 +100,27 @@ export async function scene(page: Page) {
   await shareAt(page, rin, { id: 'r3', title: 'Mango sticky rice', kcal: 380, lat: 13.746, lng: 100.535, time: '15:00', date: '2026-11-09', hue: 40 });
   await shareAt(page, kai, { id: 'k1', title: 'Pad kra pao with egg', kcal: 712, lat: 13.725, lng: 100.53, time: '09:15', hue: 320 });
   await shareAt(page, mai, { id: 'm1', title: 'Tom yum noodles', kcal: 455, lat: 13.758, lng: 100.548, time: '20:05', date: '2026-11-10', hue: 260 });
+  await showDays(page, rin, ['2026-11-08', '2026-11-09', '2026-11-10', TODAY]);
+  await showDays(page, kai, ['2026-11-08', '2026-11-10', TODAY]);
+  await showDays(page, mai, ['2026-11-08', '2026-11-09', '2026-11-10']);
   // the badge asks when the app starts
   await page.reload();
-  await expect(page.getByTestId('dock')).toBeVisible();
+  await expect(page.locator('#app').getByTestId('dock')).toBeVisible();   // beside the last picture of it, which a build paints first
   return s;
 }
 
 /** Sends what this phone has waiting, now. */
 export const flush = (page: Page) => page.evaluate(() => (window as unknown as { ontrack: { sync: { run(): Promise<void> } } }).ontrack.sync.run());
 
-/** Opens the food map from the header and waits for it to draw. */
-export async function openMap(page: Page) {
+/** The friends place, from the header. */
+export async function openFriends(page: Page) {
   await page.getByTestId('friends').click();
-  await expect(page.getByTestId('food-map')).toBeVisible();
-  await expect(page.getByTestId('map-fit').or(page.getByTestId('map-message')).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId('friends-place')).toBeVisible({ timeout: 15_000 });
 }
 
-/** The friends panel raised, by its grabber. */
-export async function raise(page: Page) {
-  const panel = page.getByTestId('friends-panel');
-  if ((await panel.getAttribute('data-raised')) !== 'true') await page.getByTestId('panel-grabber').click();
-  await expect(panel).toHaveAttribute('data-raised', 'true');
+/** The food map inside it, drawn (or saying why it is not). */
+export async function openMap(page: Page) {
+  await openFriends(page);
+  await page.getByTestId('open-map').click();
+  await expect(page.getByTestId('map-fit').or(page.getByTestId('map-message')).first()).toBeVisible({ timeout: 15_000 });
 }

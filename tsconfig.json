@@ -24,12 +24,16 @@
       "node"
     ],
     "paths": {
-      "$lib": [
-        "./src/lib"
-      ],
-      "$lib/*": [
-        "./src/lib/*"
-      ]
+      "$core": ["./src/core"],
+      "$core/*": ["./src/core/*"],
+      "$data": ["./src/data"],
+      "$data/*": ["./src/data/*"],
+      "$ui": ["./src/ui"],
+      "$ui/*": ["./src/ui/*"],
+      "$words": ["./src/words"],
+      "$words/*": ["./src/words/*"],
+      "$features": ["./src/features"],
+      "$features/*": ["./src/features/*"]
     }
   },
   "include": [
@@ -39,7 +43,6 @@
     "api/**/*.ts",
     "dev/**/*.ts",
     "tests/**/*.ts",
-    "shared/**/*.ts",
     "scripts/**/*.ts",
     "vite.config.ts",
     "playwright.config.ts"

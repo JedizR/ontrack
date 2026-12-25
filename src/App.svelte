@@ -1,227 +1,217 @@
 <script lang="ts">
+  // The shell: which place is on screen, which cards can come up, and what a first visit sees instead. Everything but
+  // Today is its own chunk, fetched once the first screen is up.
   import { onMount, tick, type Component } from 'svelte';
-  import { toast } from 'svelte-sonner';
-  import { prefs, applyTheme, applyLook, applyFontSize, type Tab } from '$lib/prefs.svelte';
-  import { dur } from '$lib/haptics';
-  import { swipe } from '$lib/swipe';
-  import { t } from '$lib/i18n';
-  import Header from '$lib/components/Header.svelte';
-  import Dock from '$lib/components/Dock.svelte';
-  import Toasts from '$lib/components/Toasts.svelte';
-  import Today from './tabs/Today.svelte';
-  import { session } from '$lib/session.svelte';
-  import { sync } from '$lib/sync/engine.svelte';
-  import { logOpen, sheets } from '$lib/sheets.svelte';
-  import { trackKeyboard } from '$lib/keyboard';
-  import { view } from '$lib/view.svelte';
-  import { dayTitleShort } from '$lib/model/dates';
-  import { checkinDueOn } from '$lib/model/progress';
-  import { ids } from '../shared/records';
-  import { picker } from '$lib/picker.svelte';
-  import { db } from '$lib/db/store.svelte';
-  import { refreshFriends, waiting } from '$lib/friends.svelte';
-  import { membership } from '$lib/billing.svelte';
-  import type { SyncState } from '$lib/components/SyncMark.svelte';
+  import { toast } from '$ui/toast.svelte';
+  import { applyFontSize, applyTheme, prefs, type Tab } from '$data/prefs.svelte';
+  import { dur, haptic } from '$ui/haptics';
+  import { swipe } from '$ui/swipe';
+  import * as t from '$words';
+  import Header from '$ui/Header.svelte';
+  import Dock from '$ui/Dock.svelte';
+  import Toasts from '$ui/Toasts.svelte';
+  import { cards, logOpen, noCards } from '$ui/cards.svelte';
+  import { stack } from '$ui/stage.svelte';
+  import { trackKeyboard } from '$ui/keyboard';
+  import { view } from '$ui/view.svelte';
+  import { forget, keep, swap } from '$ui/snap';
+  import { picker } from '$ui/picker.svelte';
+  import type { SyncState } from '$ui/SyncMark.svelte';
+  import { session } from '$data/session.svelte';
+  import { sync } from '$data/sync.svelte';
+  import { reads } from '$data/reads.svelte';
+  import { db } from '$data/store.svelte';
+  import { friends, refreshFriends, waiting } from '$data/friends.svelte';
+  import { membership } from '$data/membership.svelte';
+  import { dayTitleShort } from '$core/dates';
+  import { checkinWhen } from '$core/checkin-when';
+  import { ids } from '$core/records';
+  import Today from '$features/today/Today.svelte';
 
-  const TITLES = [t.tabs.today, t.tabs.train, t.tabs.progress];
+  // ----- what loads, and when: a part is fetched the first time it is needed, and quietly ahead of that -----
+  type Part = keyof typeof PARTS;
+  const PARTS = {
+    train: () => import('$features/train/Train.svelte'),
+    progress: () => import('$features/progress/Progress.svelte'),
+    log: () => import('$features/log/LogCards.svelte'),
+    ruler: () => import('$ui/RulerCard.svelte'),
+    me: () => import('$features/profile/Me.svelte'),
+    friends: () => import('$features/friends/Friends.svelte'),
+    signin: () => import('$features/signin/SignInCard.svelte'),
+    checkin: () => import('$features/progress/CheckinCard.svelte'),
+    goal: () => import('$features/progress/GoalCard.svelte'),
+    paywall: () => import('$features/plans/PaywallCard.svelte'),
+    onboarding: () => import('$features/onboarding/Onboarding.svelte'),
+    landing: () => import('$features/landing/Landing.svelte'),
+  };
 
-  // Today ships in the first bundle; the other tabs load once, early, so switching never shows an empty frame
-  let Train = $state<Component | null>(null);
-  let Progress = $state<Component | null>(null);
-  async function loadTab(i: number) {
-    if (i === 1 && !Train) Train = (await import('./tabs/Train.svelte')).default;
-    if (i === 2 && !Progress) Progress = (await import('./tabs/Progress.svelte')).default;
+  let loaded = $state.raw<Partial<Record<Part, Component>>>({});
+  async function load(part: Part, ahead = false) {
+    if (loaded[part]) return true;
+    try { const m = (await PARTS[part]()) as { default: Component }; loaded = { ...loaded, [part]: m.default }; return true; }
+    catch (e) {
+      console.error(`${part} did not load`, e);
+      if (!ahead) { noCards(); picker.finish(null); toast(t.toast.notLoaded); }
+      return false;
+    }
   }
-  $effect(() => { void loadTab(prefs.tab); });
+  $effect(() => { if (prefs.tab) void load(prefs.tab === 1 ? 'train' : 'progress'); });
+  $effect(() => { if (logOpen()) void load('log'); });
+  $effect(() => { if (picker.open) void load('ruler'); });
+  $effect(() => { if (cards.me || cards.account || cards.profile) void load('me'); });
+  $effect(() => { if (cards.friends) void load('friends'); });
+  $effect(() => { if (cards.signin) void load('signin'); });
+  $effect(() => { if (cards.checkin) void load('checkin'); });
+  $effect(() => { if (cards.goal) void load('goal'); });
+  $effect(() => { if (cards.paywall) void load('paywall'); });
 
-  // the sign in, account and wheel sheets (and the drawer code under them) load after the first paint, like the tabs
-  let SignIn = $state<Component<{ open: boolean; title?: string }> | null>(null);
-  let Account = $state<Component<{ open: boolean }> | null>(null);
-  let Wheel = $state<Component | null>(null);
-  // the Profile page (the person button), which also holds the one Edit profile sheet the food map opens
-  let Me = $state<Component | null>(null);
-  async function loadSheets() {
-    const [s, a, k, m] = await Promise.all([import('./flows/signin/SignInSheet.svelte'), import('./settings/SettingsSheet.svelte'), import('$lib/components/WheelSheet.svelte'), import('./flows/social/MeSheet.svelte')]);
-    [SignIn, Account, Wheel, Me] = [s.default, a.default, k.default, m.default];
-  }
-  $effect(() => { if ((sheets.signin || sheets.account || sheets.me || sheets.profile || picker.open) && !SignIn) void loadSheets(); });
-  // the logging sheets: Add, Search, Quick add, Meal, How it is calculated and the session menu
-  let Log = $state<Component | null>(null);
-  const loadLog = async () => { Log ??= (await import('./flows/log/LogSheets.svelte')).default; };
-  $effect(() => { if (logOpen() && !Log) void loadLog(); });
-  // the check-in sheet, from Today's card or Progress
-  let Checkin = $state<Component | null>(null);
-  const loadCheckin = async () => { Checkin ??= (await import('./flows/checkin/CheckinSheet.svelte')).default; };
-  $effect(() => { if (sheets.checkin && !Checkin) void loadCheckin(); });
-  // back from Stripe's Checkout: `?checkout=<session>` is confirmed once signed in, then the address is clean again
+  // ----- a first visit: the landing page, then the questions. A returning visitor never sees either flash by -----
+  const onboarded = $derived(db.ready && !!db.get('profile', 'profile'));
+  const pulled = $derived(sync.pulled || (db.ready && db.meta.cursor !== null));
+  const onboarding = $derived(db.ready ? !onboarded && pulled && !prefs.draft?.saved : !prefs.lastUser);
+  // the installed app, from Xcode or added to the Home Screen, has no landing page: it opens on a welcome of its own
+  // (?welcome shows it in a browser)
+  const welcome = __NATIVE__ || matchMedia('(display-mode: standalone)').matches || new URLSearchParams(location.search).has('welcome');
+  const landing = $derived(onboarding && !welcome && (prefs.draft?.at ?? 'welcome') === 'welcome');
+  $effect(() => { if (landing) void load('landing'); });
+  $effect(() => { if (onboarding) void load('onboarding'); });
+  // answers given before signing in meet the account: they become the plan, or the account's own plan wins
+  $effect(() => { if (db.ready && sync.pulledNow && prefs.draft) import('$features/onboarding/settle').then((m) => m.settle(), (e) => console.error('the plan could not be saved', e)); });
+
+  // ----- the plan this account is on -----
+  $effect(() => { if (session.user?.userId) void membership.load(!!returned && returned !== 'cancel'); });
+  // back from Checkout: confirmed once signed in, then the address is clean again
   const back = new URLSearchParams(location.search).get('checkout');
   if (back) history.replaceState(history.state, '', location.pathname);
   let returned = back;
-  // R5 freemium: the account's plan, read again at each sign in (the confirmation reads it on the way back from
-  // Checkout), and when the app comes back after its period ended; the plans sheet, its own chunk
-  $effect(() => { if (session.user?.userId) void membership.load(!!returned && returned !== 'cancel'); });
-  let Paywall = $state<Component | null>(null);
-  $effect(() => { if (sheets.paywall && !Paywall) void import('./flows/plans/PaywallSheet.svelte').then((m) => (Paywall = m.default)); });
   $effect(() => {
     if (!returned || !session.user || !db.ready) return;
     const id = returned;
     returned = null;
-    if (id !== 'cancel') void membership.confirm(id).then((ok) => {
-      if (ok) sheets.paywall = { from: 'welcome' };
-      else toast(t.paywall.failed);
-    });
+    if (id !== 'cancel') void membership.confirm(id).then((ok) => { if (ok) cards.paywall = { from: 'welcome' }; else toast(t.paywall.failed); });
   });
-  // the owner: the plans after Save the plan, once, on the phone that saved it (never over a Pro account)
   $effect(() => {
     if (!onboarded || !prefs.paywallDue || onboarding) return;
     prefs.paywallDue = false;
-    if (!membership.pro) sheets.paywall = { from: 'onboarding' };
+    if (!membership.pro) cards.paywall = { from: 'onboarding' };
   });
-  // R5: the goal sheet, from Progress and Profile
-  let Goal = $state<Component | null>(null);
-  $effect(() => { if (sheets.goal && !Goal) void import('./flows/progress/GoalSheet.svelte').then((m) => (Goal = m.default)); });
-  const add = () => (db.ready ? (sheets.add = true) : (sheets.signin = true));
-  // R2: the check-in waiting is a dot on Progress, where it lives (the bell is gone)
+
+  // ----- places -----
+  const TITLES = [t.tabs.today, t.tabs.train, t.tabs.progress];
   const checkinDue = $derived.by(() => {
     const p = db.ready ? db.get('profile', 'profile') : undefined;
-    return !!p && checkinDueOn(db.live('plan'), p.checkinWeekday, view.today) && !db.get('checkin', ids.checkin(view.today));
+    return !!p && checkinWhen(db.live('plan'), p.checkinWeekday, view.today, db.live('checkin').map((r) => r.data.date)).due;
   });
-  // the food map and friends (S1b): a full screen layer over the shell, its own chunk; MapLibre loads inside it
-  let FoodMap = $state<Component | null>(null);
-  const loadMap = async () => { FoodMap ??= (await import('./flows/social/FoodMap.svelte')).default; };
-  $effect(() => { if (sheets.friends && !FoodMap) loadMap().catch(() => { sheets.friends = false; toast(t.social.mapOffline); }); });
-  // the badge: requests waiting, asked once the account has a profile for friends, and again whenever the tab returns
   const social = $derived(db.ready && !!db.get('social', 'social'));
-  $effect(() => { if (social && session.user) void refreshFriends(); });
+  $effect(() => { if (social && session.user) { void refreshFriends(); void load('friends', true); } });
+  // a friend's link opens the friends place, once, after whatever is up already
+  let shown = false;
+  $effect(() => { if (friends.invited && onboarded && !onboarding && session.user && !stack.open && !shown) { shown = true; cards.friends = true; } });
+  // Today as it was left is what the next start paints first (snap.ts)
+  $effect(() => { if (db.ready || session.ready || onboarding) void tick().then(swap); });
+  $effect(() => { if (session.ready && !db.ready) forget(); });
+  // plates that were waiting when the app last closed
+  $effect(() => { if (session.ready && db.ready) { void reads.resume(); return () => reads.clear(); } });
 
-  // First run, and a signed in account with no profile yet, go through onboarding (SCREENS.md section 1). A phone that
-  // is signed in but has never pulled shows Today's first load state: the account may already have a plan.
-  // While the last user's store opens, the shell: a returning user never sees the landing page flash by.
-  const onboarded = $derived(db.ready && !!db.get('profile', 'profile'));
-  const pulledOnce = $derived(sync.pulled || (db.ready && db.meta.cursor !== null));
-  const onboarding = $derived(db.ready ? !onboarded && pulledOnce && !prefs.draft?.saved : !prefs.lastUser);
-  let Onboarding = $state<Component | null>(null);
-  $effect(() => {
-    if (onboarding && !Onboarding) import('./flows/onboarding/Onboarding.svelte').then((m) => (Onboarding = m.default), (e) => console.error('onboarding failed to load', e));
-  });
-  // L1: before the first question comes the landing page, its own chunk (it replaced Welcome): a signed-out visitor with
-  // no draft, one who came back from the first question, or an account with no plan yet. Onboarding loads beside it
-  const landing = $derived(onboarding && (prefs.draft?.at ?? 'welcome') === 'welcome');
-  let Landing = $state<Component | null>(null);
-  $effect(() => {
-    if (landing && !Landing) import('./flows/landing/Landing.svelte').then((m) => (Landing = m.default), (e) => console.error('the landing page failed to load', e));
-  });
-  // a draft meets the account after sign in: it becomes the plan, or the account's own plan wins
-  $effect(() => {
-    if (db.ready && sync.pulledNow && prefs.draft) import('./flows/onboarding/settle').then((m) => m.settle(), (e) => console.error('the plan could not be saved', e));
-  });
-
-  // U2: a tab stays mounted once opened, so coming back is instant and its arrival motion (Progress's line and bars,
-  // the counts) does not replay (DESIGN.md section 10 rule 7). The others wait hidden, out of layout and of reach
+  // a place stays once opened, so coming back is instant; the others wait out of layout and out of reach
   const seen = $state([false, false, false]);
   $effect.pre(() => { seen[prefs.tab] = true; });
   const panes: HTMLElement[] = $state([]);
-  // tab changes slide in from the side the finger came from; swiping wraps around
+  /** come back to, a place stands as it was left: what came in one by one the first time does not come in again */
+  const asLeft = (i: number) => { for (const a of panes[i]?.getAnimations({ subtree: true }) ?? []) if (a instanceof CSSAnimation && a.effect?.getTiming().iterations === 1) a.finish(); };
   async function go(i: Tab, d?: 1 | -1) {
-    if (i === prefs.tab) return;
-    await loadTab(i);
-    const dir = d ?? (i > prefs.tab ? 1 : -1);
+    if (rest) await arrive();   // a swipe still on its way lands first
+    if (i === prefs.tab) return void scrollTo({ top: 0, behavior: 'smooth' });
+    if (i && !(await load(i === 1 ? 'train' : 'progress'))) return;
+    const dir = d ?? (i > prefs.tab ? 1 : -1), before = !!panes[i];
     prefs.tab = i;
-    view.date = view.today; // a past day is a Today view; elsewhere the plus logs to today
+    view.date = view.today; // a past day is a view of Today; everywhere else the plus logs to today
     scrollTo({ top: 0 });
     await tick();
-    const ms = dur('--d-settle');
-    if (ms) panes[i]?.animate([{ translate: `${40 * dir}px 0`, opacity: 0.2 }, { translate: '0 0', opacity: 1 }], { duration: ms, easing: getComputedStyle(document.documentElement).getPropertyValue('--ease-out') });
+    if (before) asLeft(i);
+    panes[i]?.animate([{ transform: `translateX(${32 * dir}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: dur('--d-settle'), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
   }
-  let dragX = $state(0);
-  let dragging = $state(false);
+  // under a finger the next place comes in beside this one, and the dock's dot goes along; there is nothing past the ends
+  let dragX = $state(0), dragging = $state(false), width = $state(390), top = $state(0);
+  let beside = $state<Tab | null>(null), going = $state<Tab | null>(null);
+  let track = $state<HTMLElement>(), rest: ReturnType<typeof setTimeout> | undefined;
+  async function arrive() {
+    clearTimeout(rest);
+    rest = undefined;
+    dragging = true;
+    if (going !== null) { prefs.tab = going; view.date = view.today; scrollTo({ top: 0 }); }
+    [dragX, beside, going] = [0, null, null];
+    await tick();
+    void track?.offsetWidth;   // seen where it is, so that it does not travel there
+    dragging = false;
+  }
   const swipeOpts = {
-    onDrag: (dx: number) => { dragging = true; dragX = dx * 0.4; },
-    onSwipe: (d: 1 | -1) => { dragging = false; dragX = 0; void go(((prefs.tab + d + 3) % 3) as Tab, d); },
-    onCancel: () => { dragging = false; dragX = 0; },
+    onDrag: (dx: number) => {
+      if (rest) void arrive();
+      const to = prefs.tab + (dx < 0 ? 1 : -1), there = to === 0 || (to === 1 && !!loaded.train) || (to === 2 && !!loaded.progress);
+      if (there && beside !== to) { const before = !!panes[to]; [beside, top] = [to as Tab, scrollY]; seen[to] = true; if (before) void tick().then(() => asLeft(to)); }
+      if (!there) beside = null;
+      dragging = true;
+      dragX = there ? Math.max(-width, Math.min(width, dx)) : dx * 0.18;
+    },
+    onSwipe: (d: 1 | -1) => {
+      if (beside === null) {   // past an end, or a place that has not loaded yet
+        const to = prefs.tab + d;
+        swipeOpts.onCancel();
+        return void (to in TITLES && go(to as Tab, d));
+      }
+      haptic('tick');
+      [dragging, going, dragX] = [false, beside, -d * width];
+      rest = setTimeout(arrive, dur('--d-move'));
+    },
+    onCancel: () => { dragging = false; dragX = 0; rest = setTimeout(arrive, dur('--d-move')); },
   };
-
-  // the header's dot: an expired session and a failing sync both need attention
   const MARK: Record<typeof sync.status, SyncState> = { idle: 'idle', syncing: 'syncing', offline: 'offline', error: 'attention', auth: 'attention' };
 
-  // the iOS keyboard covers the bottom of the page: sheets and the onboarding bar lift by it (R1)
   onMount(() => trackKeyboard());
   onMount(() => {
     applyTheme();
-    applyLook();
     applyFontSize();
     void session.boot();
-    const preload = setTimeout(() => { void loadTab(1); void loadTab(2); loadSheets().catch(() => undefined); loadLog().catch(() => undefined); }, 800); // a failed preload retries on first open
-    // a tab can stay open past midnight: Today follows the calendar when it comes back
-    const tick = () => { if (document.visibilityState === 'visible') view.tick(); };
-    const back = () => {
-      if (document.visibilityState !== 'visible' || !session.user) return;
+    const ahead = setTimeout(() => { for (const p of ['log', 'ruler', 'train', 'progress', 'me'] as const) void load(p, true); }, 700);
+    // a tab can stay open past midnight, and a friend's answer can arrive without a reload
+    const wake = () => {
+      if (document.visibilityState !== 'visible') { if (onboarded && !onboarding && !prefs.tab && !stack.open && !view.past) keep(view.today); return; }
+      view.tick();
+      if (!session.user) return;
       if (social) void refreshFriends();
       if (membership.stale) void membership.load();
     };
-    document.addEventListener('visibilitychange', tick);
-    document.addEventListener('visibilitychange', back);
-    const clock = setInterval(() => { tick(); back(); }, 60_000); // a request or an answer from a friend arrives without a reload
-
-    if (import.meta.env.PROD) {
-      // U2: a new version has taken over this page (vite.config.ts): the next load is the new one, so Update just reloads.
-      // Until then a lazy chunk this page asks for may be gone from the deploy, and a reload fixes that too
-      let stale = false;
-      window.addEventListener('vite:preloadError', () => { if (stale) location.reload(); });
-      import('virtual:pwa-register').then(({ registerSW }) => {
-        registerSW({
-          onNeedReload() {
-            stale = true;
-            toast(t.update.ready, { id: 'update', duration: Infinity, action: { label: t.update.action, onClick: () => location.reload() } });
-          },
-        });
-      });
-    }
-    return () => { clearTimeout(preload); clearInterval(clock); document.removeEventListener('visibilitychange', tick); document.removeEventListener('visibilitychange', back); };
+    document.addEventListener('visibilitychange', wake);
+    const clock = setInterval(wake, 60_000);
+    if (import.meta.env.PROD && !__NATIVE__) void import('$data/update').then((m) => m.watch(() => toast(t.update.ready, { id: 'update', duration: Infinity, action: { label: t.update.action, onClick: () => location.reload() } })));
+    return () => { clearTimeout(ahead); clearInterval(clock); document.removeEventListener('visibilitychange', wake); };
   });
 </script>
 
 {#if landing}
-  {#if Landing}<Landing />{/if}
+  {#if loaded.landing}{@const Landing = loaded.landing}<Landing />{/if}
 {:else if onboarding}
-  {#if Onboarding}<Onboarding />{/if}
+  {#if loaded.onboarding}{@const Onboarding = loaded.onboarding}<Onboarding />{/if}
 {:else}
-<!-- svh: the height with Safari's toolbars showing, so nothing reflows when they collapse -->
-<!-- inert under the food map, a modal layer over the shell -->
-<div class="bg-canvas relative mx-auto flex min-h-svh w-full max-w-[480px] flex-col overflow-x-clip" inert={!!FoodMap && sheets.friends}>
-  <Header
-    title={prefs.tab === 0 && view.past ? dayTitleShort(view.date) : TITLES[prefs.tab]}
-    sync={MARK[sync.status]}
-    signedIn={!!session.user}
-    onaccount={() => (session.user ? (sheets.me = true) : (sheets.signin = true))}
-    onfriends={session.user && db.ready ? () => (sheets.friends = true) : undefined}
-    requests={waiting()}
-  />
-
-  <!-- flex-1: the whole area between header and dock takes swipes, not just the content -->
-  <!-- the content ends clear of the dock, which floats 12 above the safe area -->
-  <main class="flex-1 px-4 pb-[calc(var(--dock-h)+12px+env(safe-area-inset-bottom)+24px)]" use:swipe={swipeOpts}>
-    <div style="transform: translateX({dragX}px); transition: {dragging ? 'none' : 'transform var(--d-settle) var(--ease-out)'}">
-      {#each [Today, Train, Progress] as Pane, i (i)}
-        {#if seen[i] && Pane}
-          {@const on = prefs.tab === i}
-          <div bind:this={panes[i]} hidden={!on}><Pane /></div>
-        {/if}
-      {/each}
-    </div>
-  </main>
-
-  <Dock tab={prefs.tab} onselect={(i) => void go(i)} onadd={add} {swipeOpts} dots={[false, false, checkinDue && prefs.tab !== 2]} />
-</div>
+  <!-- svh: the height with Safari's bars showing, so nothing moves when they go -->
+  <div class="bg-canvas relative mx-auto flex min-h-svh w-full max-w-[480px] flex-col overflow-x-clip" inert={stack.open} data-testid="shell">
+    <Header title={(going ?? prefs.tab) === 0 && view.past ? dayTitleShort(view.date) : TITLES[going ?? prefs.tab]} sync={MARK[sync.status]} signedIn={!!session.user} onaccount={() => (session.user ? (cards.me = true) : (cards.signin = true))} onfriends={session.user && db.ready ? () => (cards.friends = true) : undefined} requests={waiting()} />
+    <main class="flex-1 px-5 pb-[calc(var(--dock-h)+env(safe-area-inset-bottom)+40px)]" use:swipe={swipeOpts}>
+      <div class="relative" bind:this={track} bind:clientWidth={null, (w: number) => (width = w + 40)} style:transform={dragX ? `translateX(${dragX}px)` : undefined} style:transition={dragging ? 'none' : 'transform var(--d-move) var(--ease-out)'}>
+        {#each [Today, loaded.train, loaded.progress] as Pane, i (i)}
+          {#if seen[i] && Pane}<div bind:this={panes[i]} hidden={prefs.tab !== i && beside !== i} class={beside === i ? 'absolute inset-x-0' : ''} style={beside === i ? `top: ${top}px; transform: translateX(${i > prefs.tab ? width : -width}px)` : ''}><Pane /></div>{/if}
+        {/each}
+      </div>
+    </main>
+    <Dock tab={going ?? prefs.tab} pull={going === null && beside !== null ? -dragX / width : 0} pulling={dragging} onselect={(i) => void go(i)} onadd={() => (db.ready ? (cards.add = true) : (cards.signin = true))} {swipeOpts} dots={[false, false, checkinDue && prefs.tab !== 2]} away={stack.open} />
+  </div>
 {/if}
 
-{#if SignIn}<SignIn bind:open={sheets.signin} title={onboarding && prefs.draft?.at === 'plan' ? t.signin.save : t.signin.welcomeBack} />{/if}
-{#if Account}<Account bind:open={sheets.account} />{/if}
-{#if Me}<Me />{/if}
-{#if Log}<Log />{/if}
-{#if Wheel}<Wheel />{/if}
-{#if Checkin}<Checkin />{/if}
-{#if Goal}<Goal />{/if}
-{#if Paywall}<Paywall />{/if}
-{#if FoodMap && sheets.friends}<FoodMap />{/if}
+{#if loaded.signin}{@const SignIn = loaded.signin as Component<{ open: boolean; saving: boolean }>}<SignIn bind:open={cards.signin} saving={onboarding && prefs.draft?.at === 'plan'} />{/if}
+{#each ['me', 'friends', 'log', 'checkin', 'goal', 'paywall', 'ruler'] as const as part (part)}
+  {#if loaded[part]}{@const Part = loaded[part]}<Part />{/if}
+{/each}
+<!-- the table every card lies on, one for all of them, so going from card to card never shows the page -->
+<div class="veil pointer-events-none fixed inset-0 z-40 transition-opacity duration-[var(--d-settle)] {stack.open ? '' : 'opacity-0 delay-150'}" aria-hidden="true" data-testid="veil"></div>
 <Toasts />

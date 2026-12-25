@@ -1,28 +1,28 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+// Gemini over REST with a stubbed fetch: the request's shape, the fallback, thinking, usage and what a failure or a block gives.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { geminiProvider } from '../../server/vision/gemini';
 
-const calls = vi.hoisted(() => [] as { model: string; level: string }[]);
-// `blip` answers 503 once and then well; `busy` and `spent` never do
-const seen = vi.hoisted(() => ({ blip: 0 }));
-vi.mock('@google/genai', () => ({
-  ThinkingLevel: { MINIMAL: 'MINIMAL', LOW: 'LOW', MEDIUM: 'MEDIUM' },
-  GoogleGenAI: class {
-    models = {
-      generateContent: async ({ model, config }: { model: string; config: { thinkingConfig: { thinkingLevel: string } } }) => {
-        calls.push({ model, level: config.thinkingConfig.thinkingLevel });
-        const status = { spent: 429, busy: 503, bad: 400 }[model] ?? (model === 'blip' && seen.blip++ === 0 ? 503 : 0);
-        if (status) throw Object.assign(new Error(model), { status });
-        const text = model === 'lite' ? '{"items":[{"confidence":"high"},{"confidence":"low"}]}' : '{"ok":true}';
-        return { text, usageMetadata: { promptTokenCount: 7000, cachedContentTokenCount: 6500, thoughtsTokenCount: 0, candidatesTokenCount: 240 } };
-      },
-    };
-  },
-}));
-const { geminiProvider } = await import('../../server/vision/gemini');
+type Body = { contents: unknown[]; systemInstruction?: unknown; generationConfig: { responseMimeType: string; responseJsonSchema: object; thinkingConfig: { thinkingLevel: string } } };
+const calls: { model: string; url: string; key: string; signal?: AbortSignal | null; body: Body }[] = [];
+// `blip` answers 503 once and then well; `busy` and `spent` never do; `blocked` has no candidates
+let blips = 0;
+const usage = { promptTokenCount: 7000, cachedContentTokenCount: 6500, thoughtsTokenCount: 0, candidatesTokenCount: 240 };
+beforeEach(() => {
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    const model = /models\/(.+):generateContent$/.exec(url)![1];
+    calls.push({ model, url, key: (init.headers as Record<string, string>)['x-goog-api-key'], signal: init.signal, body: JSON.parse(init.body as string) });
+    const status = { spent: 429, busy: 503, bad: 400 }[model] ?? (model === 'blip' && blips++ === 0 ? 503 : 0);
+    if (status) return new Response('{"error":{}}', { status });
+    if (model === 'blocked') return Response.json({ promptFeedback: { blockReason: 'SAFETY' } });
+    const text = model === 'lite' ? '{"items":[{"confidence":"high"},{"confidence":"low"}]}' : '{"ok":true}';
+    return Response.json({ candidates: [{ content: { parts: [{ text: 'weighing it up', thought: true }, { text }] } }], usageMetadata: usage });
+  });
+});
 const models = () => calls.map((c) => c.model);
 // the retry waits 700 ms: run it on a fake clock
 const answer = async <T>(p: Promise<T>) => { await vi.advanceTimersByTimeAsync(700); return p; };
 
-afterEach(() => { vi.useRealTimers(); calls.length = 0; seen.blip = 0; });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); calls.length = 0; blips = 0; });
 
 describe('gemini fallback', () => {
   it('a spent model hands the photo straight to the fallback, which is recorded', async () => {
@@ -66,7 +66,7 @@ describe('gemini fallback', () => {
 describe('thinking and usage', () => {
   it.each([['', 'MINIMAL'], ['minimal', 'MINIMAL'], ['low', 'LOW'], [' Medium ', 'MEDIUM'], ['high', 'MINIMAL'], ['nonsense', 'MINIMAL']])('GEMINI_THINKING "%s" asks for %s', async (value, level) => {
     await geminiProvider('key', 'm', '', value).analyze({ text: 'rice', locale: 'en' });
-    expect(calls[0].level).toBe(level);
+    expect(calls[0].body.generationConfig.thinkingConfig.thinkingLevel).toBe(level);
   });
 
   it('logs the token counts the provider reports, in its own line', async () => {
@@ -74,5 +74,30 @@ describe('thinking and usage', () => {
     await geminiProvider('key', 'm', '', 'low').analyze({ text: 'rice', locale: 'en' });
     expect(info).toHaveBeenCalledWith('gemini', { model: 'm', thinking: 'low', prompt: 7000, cached: 6500, thoughts: 0, out: 240 });
     info.mockRestore();
+  });
+});
+
+describe('the request and its failures', () => {
+  it('posts the photo inline with the prompt, the schema and the key in a header, and can be aborted', async () => {
+    const ac = new AbortController();
+    await geminiProvider('secret', 'm').analyze({ image: new Uint8Array([0xff, 0xd8]), locale: 'en', signal: ac.signal });
+    const [c] = calls;
+    expect(c.url).toBe('https://generativelanguage.googleapis.com/v1beta/models/m:generateContent');
+    expect([c.key, c.signal]).toEqual(['secret', ac.signal]);
+    expect(c.body.contents).toEqual([{ role: 'user', parts: [{ inlineData: { mimeType: 'image/jpeg', data: '/9g=' } }, { text: 'A photo of the meal.' }] }]);
+    expect(c.body.systemInstruction).toMatchObject({ parts: [{ text: expect.stringContaining('nutrition log') }] });
+    expect(c.body.generationConfig).toMatchObject({ responseMimeType: 'application/json', responseJsonSchema: { type: 'object' } });
+    expect(c.body.generationConfig.responseJsonSchema).not.toHaveProperty('$schema');
+  });
+
+  it('a blocked prompt is no answer, which the handler reports as a provider error', async () => {
+    expect(await geminiProvider('key', 'blocked').analyze({ text: 'rice', locale: 'en' })).toBeNull();
+    expect(await geminiProvider('key', 'blocked').transcribe(new Uint8Array(1))).toBe('');
+  });
+
+  it('a missing key or model never calls out', async () => {
+    await expect(geminiProvider('', 'm').analyze({ text: 'rice', locale: 'en' })).rejects.toMatchObject({ status: 500 });
+    await expect(geminiProvider('key', '').transcribe(new Uint8Array(1))).rejects.toMatchObject({ status: 500 });
+    expect(calls).toEqual([]);
   });
 });

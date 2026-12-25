@@ -1,7 +1,6 @@
-// The coach's system prompt and the shape of its reply (TECH-SPEC section 7b). The same schema validates the reply and,
-// as JSON Schema, constrains it. The prompt asks for what validate.ts then checks.
+// The coach's prompts and reply schema, which validates the reply and, as JSON Schema, constrains it.
 import * as z from 'zod/mini';
-import type { CoachKind } from '../../shared/coach.js';
+import type { CoachKind } from '../../src/core/coach-api.js';
 import type { CoachInput } from './provider.js';
 
 /** Every kind answers with all three fields; the ones its kind does not use are empty. */
@@ -36,7 +35,6 @@ Limits
 const SHAPE: Record<CoachKind, string> = {
   week: 'Recap the week. headline: at most 6 words. lines: 2 or 3 short sentences. picks: an empty array.',
   checkin: 'Say why the weekly check-in leaves the target where it is, or moves it. headline: an empty string. lines: exactly 2 sentences in all. picks: an empty array.',
-  session: 'Say one thing about the strength session that just finished: stronger than last time, a new best, or a lighter day. headline: one short line of at most 8 words. lines: an empty array, or one sentence. picks: an empty array.',
   gap: 'Choose exactly 3 of the candidate foods that best close the protein gap without passing the calories left. picks: 3 objects, each with a different candidate id and a reason of at most 8 words with no numbers. headline: an empty string. lines: an empty array.',
   ask: "Answer the user's question. lines: 1 or 2 short sentences, at most 40 words in all; one sentence whenever it can be. headline: an empty string. picks: an empty array.",
 };

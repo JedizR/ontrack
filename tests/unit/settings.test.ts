@@ -1,18 +1,18 @@
-// M9a: Settings' plan edits, the exports and gain mode's easy adds, pure.
+// Settings' plan edits, the exports and gain mode's easy adds, pure.
 import { describe, expect, test } from 'vitest';
-import { moves, nextPlan, pacesFor, targetsOf } from '../../src/lib/model/replan';
-import { allJson, mealsCsv } from '../../src/lib/model/export';
-import { easyAdds, easyDue } from '../../src/lib/model/easy';
-import type { Food } from '../../src/lib/data/foods';
-import FOODS from '../../src/lib/data/foods.json';
-import type { Meal, Plan, Profile } from '../../shared/records';
+import { moves, nextPlan, pacesFor, targetsOf } from '$core/replan';
+import { allJson, mealsCsv } from '$core/export';
+import { easyAdds, easyDue } from '$core/easy';
+import type { Food } from '$core/tables/foods';
+import FOODS from '$core/tables/foods.json';
+import type { Meal, Plan, Profile } from '$core/records';
 
 // vector A, the hardgainer, as the e2e seed: 2,460 kcal on training days, 2,220 on rest days
 const profile: Profile = { sex: 'male', birthYear: 2001, heightCm: 175, neat: 'seated', experience: 'beginner', units: 'metric', calorieMode: 'matched', checkinWeekday: 2, screening: { pregnant: false, medical: false, eatingDisorder: false, at: 'x' }, onboardedAt: 'x' };
 const base: Plan = { effectiveFrom: '2026-11-11', goal: 'gain', ratePctPerWeek: 0.5, weightKg: 60, bmr: 1573.75, baseline: 1888.5, eeeByWeekday: [240, 0, 240, 0, 240, 240, 0], delta: 330, proteinG: 108, fatG: 66, flags: [], tdeeSource: 'measured', engineVersion: 1, source: 'onboarding' };
 const o = { weightKg: 62, sessions: [], year: 2026, from: '2026-11-12' };
 
-describe('a Settings plan edit (M9a)', () => {
+describe('a Settings plan edit', () => {
   test('a pace change keeps the baseline, measured too, and starts tomorrow', () => {
     const n = nextPlan(base, profile, { profile, goal: 'gain', rate: 0.25 }, o);
     expect(n).toMatchObject({ effectiveFrom: '2026-11-12', source: 'edit', tdeeSource: 'measured', baseline: 1888.5, weightKg: 60, ratePctPerWeek: 0.25 });

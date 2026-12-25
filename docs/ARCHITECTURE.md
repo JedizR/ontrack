@@ -1,91 +1,192 @@
-# Ontrack: architecture decisions
+# Ontrack: architecture
 
-Every decision here is settled. "Instead of" names what was weighed, so nobody proposes it again without new information.
+A calorie and training tracker for the phone browser. Local first: the phone holds the data, the server holds a copy.
 
-## 1. The system
+Related: [OPERATIONS.md](OPERATIONS.md), [FOOD-AI.md](FOOD-AI.md), [SCIENCE.md](SCIENCE.md).
 
-~~~
-iPhone browser (Safari)                        Vercel                       Supabase
-+--------------------------------+   HTTPS   +----------------------+    +---------------------+
-| Svelte 5 SPA + service worker  |---------->| static assets (CDN)  |    | Auth: Google, code  |
-|  tabs, sheets, flows           |           | /api/analyze         |--->| Postgres: records,  |
-|  actions.ts -> store ($state)  |  /api/*   | /api/coach           |    |   ai_usage, friends |
-|               |                |---------->| /api/account         |    | Storage: thumbnails |
-|  IndexedDB: records, outbox,   |           | /api/cron/keepalive  |    +----------^----------+
-|  blobs, meta                   |           +----------+-----------+               |
-|               |                |                      | Gemini API                |
-|  sync engine ------------------+------ supabase-js, user JWT, row level security -+
-+--------------------------------+
-~~~
+## What runs where
 
-The phone holds the truth for the person using it. Supabase is the replica that makes a second device and a cleared browser safe. Four server functions exist, only for work that needs a secret: reading a photo or a sentence (`/api/analyze`), writing coach words (`/api/coach`), deleting an account (`/api/account`), and a daily keep-alive query (`/api/cron/keepalive`).
+| Where | What | Code |
+| --- | --- | --- |
+| Phone browser | Svelte 5 single page app, IndexedDB, service worker | [`src/`](../src) |
+| Vercel (`sin1`) | Static files and five functions | [`api/`](../api), [`server/`](../server) |
+| Supabase | Sign in (Google, emailed code), Postgres, photo storage | [`supabase/`](../supabase) |
+| Gemini | Reads photos, labels, text and voice; writes coach words | called from `server/` only |
+| Outside | Open Food Facts (barcodes, from the browser), Stripe (from the server) | [`off.ts`](../src/core/tables/off.ts), [`stripe.ts`](../server/stripe.ts) |
 
-## 2. Decisions
+| Function | Does |
+| --- | --- |
+| `POST /api/analyze` | Photo, label, text or voice. See [FOOD-AI.md](FOOD-AI.md) |
+| `POST /api/coach` | Short coaching text and program changes. The model names numbers as `{{slot}}`; the app fills them |
+| `POST /api/billing` | Plan status, Stripe Checkout, confirm, cancel, resume |
+| `DELETE /api/account` | Deletes shared rows, photos, records, then the user |
+| `GET /api/cron/keepalive` | Daily query so the free Supabase project is not paused. Needs `CRON_SECRET` |
 
-**A1. A web app in the phone's browser, iPhone first.** One codebase, no store review, free to host. Everyone uses it in a browser tab: Safari on iPhone first, Chrome on Android too, and nothing asks anyone to install it (D1). The app is designed for Safari at 390 by 844 with its toolbars showing (a 390 by 664 viewport) and sits in a centred 480 px column on larger screens. Instead of: native Swift, React Native, Capacitor (a wrapper can come later if push or Health data is needed).
+Each file in `api/` is a few lines around a handler in `server/handlers/` that takes a `Request` and returns a `Response`. Every function but the cron verifies the caller's Supabase token first.
 
-**A2. Svelte 5 single page app on plain Vite.** Ontrack is entirely client rendered and local first, so server rendering and a file router add nothing. Instead of: SvelteKit (its one real benefit here, typed server endpoints, is covered by A8), Astro (a content site framework), Next.
+## Layers
 
-**A3. Tailwind 4 on design tokens, the shadcn Drawer, Lucide icons.** Colours, radii, spacing and type sizes come from `design/tokens.css` through Tailwind theme variables. Every sheet is the shadcn Drawer on vaul-svelte (`src/lib/components/ui/drawer`, wrapped by `Sheet.svelte`); every other component is Ontrack's own in `src/lib/components/`. `cn()` is plain `clsx` with no tailwind-merge. svelte-sonner is used directly for toasts. Instead of: a component library, Skeleton, daisyUI.
+| Layer | Holds | May import |
+| --- | --- | --- |
+| [`src/words`](../src/words) | Every UI string, one file a feature | nothing |
+| [`src/core`](../src/core) | Pure logic: engine, food and exercise tables, record schemas | words |
+| [`src/data`](../src/data) | Store, sync, actions, prefs, backend | core, words |
+| [`src/ui`](../src/ui) | Shared parts, tokens, motion | core, data, words |
+| [`src/features/<area>`](../src/features) | Screens and cards | core, data, ui, words |
 
-**A4. Local first.** The reactive store backed by IndexedDB is the source of truth on the device. Every screen reads from memory. Every write lands locally first and joins an outbox. This is what makes logging instant and offline. Instead of: fetching per screen with a cache, which makes every tap wait on the network.
+The one rule: imports point down this table only (aliases `$core`, `$data`, `$ui`, `$words`, `$features`). [`invariants.test.ts`](../tests/unit/invariants.test.ts) enforces it.
 
-**A5. Supabase for auth, sync, thumbnails and friends.** Free tier, real Postgres, row level security, a good CLI. Instead of: Firebase (weaker exit path), a custom server, Google Sheets (right for one shop, wrong for public sign-in).
+`server/` and `api/` share `src/core`. Nothing in `src/` imports them, so secrets cannot reach the browser.
 
-**A6. One generic `records` table.** Each row is a JSON document: `(user_id, collection, id, data, updated_at, deleted, server_ts)`. One policy protects everything, and a new collection needs only a wider check constraint and a device migration (`docs/TECH-SPEC.md` section 4). Validation happens in the client with zod (`zod/mini`, in `shared/records.ts`, so `actions.ts` stays small in the first chunk) and in the database with size and collection checks. Instead of: a table per entity. Relational tables hold only what the server must read across users (A21).
+## One meal, from shutter to synced record
 
-**A7. Last write wins per record, with tombstones and deterministic ids.** A device stamps `updated_at` when it edits, always later than anything the device already holds. The database ignores a write that is not newer than what it holds. Deletes are records with `deleted: true`. Records that represent one thing per day or one thing per user have ids derived from that fact (`weight:2026-11-11`, `profile`), so two devices converge instead of duplicating. Instead of: CRDTs or operational transforms, which solve a collaboration problem a single user does not have.
+1. The dock's plus sets `cards.add`. [`Camera.svelte`](../src/features/log/Camera.svelte) opens with a live lens. A barcode in view opens the product card instead.
+2. The shutter takes a frame (or a photo is picked). `take()` makes an id, calls `reads.photo()`, and flies the picture to its row on Today. Nobody waits.
+3. [`reads.svelte.ts`](../src/data/reads.svelte.ts) makes a 1024 px JPEG and a 640 px thumbnail ([`photo.ts`](../src/data/photo.ts)). It keeps both on the phone (`db.keep`), so a closed tab or lost network costs nothing.
+4. `analyzeMeal()` in [`actions.ts`](../src/data/actions.ts) posts to `/api/analyze` with the session token.
+5. The reply becomes meal items. The user's own numbers for a food win. An item with hidden oil adds 1 tsp of vegetable oil.
+6. `logReviewed()` stores the thumbnail, then `saveMeal()` validates with zod and calls `db.put()`. The row keeps the same id, so it turns into the meal in place.
+7. [`store.svelte.ts`](../src/data/store.svelte.ts) stamps `updatedAt`, writes memory, adds the key to the outbox and writes IndexedDB.
+8. [`sync.svelte.ts`](../src/data/sync.svelte.ts) pushes 1.5 s later, then uploads the thumbnail.
 
-**A8. Four server functions on Vercel, written as portable handlers.** Each handler in `server/handlers/` takes a standard `Request` and returns a `Response`. Files in `api/` are thin wrappers that export `POST`, `DELETE` or `GET`. A Vite middleware in `dev/` mounts the same handlers locally (the mock backend serves them on `pnpm dev`, `dev/api-middleware.ts` on `pnpm dev:live`). Nothing uses a Vercel only API, so moving to Cloudflare Workers is a wrapper change. Instead of: Supabase Edge Functions (a second runtime and deploy path), a long running server.
+A failed read stays on the row with its reason and a retry. An offline one retries when the network returns. A plate still waiting when the app closed is read on the next start (`reads.resume`).
 
-**A9. Sign-in is Google (redirect flow with PKCE) and email 6 digit code.** Both complete in the tab that started them. Magic links are excluded because they open wherever the mail app chooses, which may be another browser or device. Popups are excluded because mobile Safari handles them badly. The session lives in the app's local storage through supabase-js. Instead of: passwords, magic links, Apple sign-in (needs a paid developer account, on the later list).
+Only actions write user records. The sync engine merges and acknowledges through the store's own methods. Components never touch the backend or IndexedDB.
 
-**A10. Photo and text analysis by Gemini Flash behind a provider interface.** `server/vision/` defines `VisionProvider` with two implementations, `gemini` and `mock`; `VISION_PROVIDER` picks both this and the coach's provider. The model comes from `GEMINI_MODEL` (`gemini-3.6-flash` today), never from code. `GEMINI_FALLBACK_MODEL` (`gemini-3.5-flash-lite` in `scripts/live-env.sh`) answers when the main model returns 429 or 503, and the analysis records the model that answered. Thinking is set to minimal, which the newest Flash refuses, and output is constrained by a JSON schema. Instead of: a self hosted 2B model (far weaker at dishes and portions, no cheaper at this scale), on device WebGPU models (a 1 GB download).
+## Data model
 
-**A11. The model describes, the table decides.** The model returns components, grams and an optional match to the bundled food table, plus a Thai dish's parts (dish, protein, extras) that the server resolves to the table's variant (`docs/AI-THAI.md`). Nutrition per 100 g comes from the table when matched. Otherwise the model's own estimate is used and the item is labelled Estimate. A pack's label is read, never estimated. The model never sees or sets a target. Instead of: asking the model for total calories, which hides its reasoning and cannot be corrected item by item.
+Everything a user owns is a record `{ collection, id, updatedAt, deleted?, data }`. Schemas are in [`records.ts`](../src/core/records.ts).
 
-**A12. Foods and exercises ship inside the app.** A food table of 983 foods (USDA, SG FoodID, the Thai Food Composition Database, and Thai dishes computed from sourced ingredients), built by script, and an exercise library of 71 movements are bundled as lazy loaded data. Search works offline and costs no database calls. Instead of: a live USDA API dependency, database tables. Packaged foods are the exception: a barcode asks Open Food Facts from the browser, and the result is kept as a record.
+| Collection | Key (`id`) | Holds |
+| --- | --- | --- |
+| `profile` | `profile` | Sex, birth year, height, movement level, experience, units, calorie mode, check-in day, screening |
+| `plan` | uuid | Goal, pace, baseline, exercise kcal per weekday, delta, protein, fat, `effectiveFrom`. Never edited into a new plan: the newest on or before a date applies |
+| `weight` | `weight:<date>` | One weigh-in, kg |
+| `meal` | uuid | Date, time, title, method, up to 30 items, thumbnail flag, the model's reply, map position. A repeat names the meal whose photo it shows (`pic`); `part` is how much of it was eaten, `mark` the drawing picked for it |
+| `saved` | uuid | A meal to log again, with its use count |
+| `program` | `program` | The training week, up to 28 sessions |
+| `slog` | `slog:<date>:<session key>` | Done or skipped, sets lifted, or an extra activity for that day |
+| `checkin` | `checkin:<date>` | Weekly stats, proposal, decision, new plan id |
+| `day` | `day:<date>` | "Finish day" |
+| `food` | food table id, or `name:<name>` | The user's corrected values per 100 g |
+| `supplement` | uuid | A tub's label, last scoops and mix |
+| `product` | barcode | A packaged food per 100 g or ml |
+| `social` | `social` | Handle, name, photo, whether friends see the program |
 
-**A13. The science engine is a pure TypeScript module with a version number.** `src/lib/model/engine/` has no imports from the UI or the store. Every constant carries a source id and a status. Plans record the engine version that produced them. Instead of: formulas scattered through components, or any calculation delegated to an AI model.
+An id is 1 to 80 characters. A record's data is at most 32 KB. Weekdays are 0 (Monday) to 6 (Sunday). Stored units are kg, cm and kcal.
 
-**A14. Only a thumbnail is kept.** The capture is resized to 1024 px for analysis and never stored. A 320 px JPEG thumbnail is saved locally and uploaded to a private bucket under the user's id; it is also the photo a friend sees on a shared meal. Photos leave storage when their meal is deleted. Instead of: storing originals (privacy cost, and the free tier holds 1 GB).
+Totals, targets, trends and status are never stored. They are computed in `src/core`.
 
-**A15. Three tabs held in state, sheets for everything else.** Today, Train, Progress. Add, edit, Profile, settings, the weekly check-in and onboarding are sheets or full height flows; the food map is a full screen layer. There is no URL router. The last tab is remembered per device. Instead of: page navigation, which feels like a website.
+### On the device
 
-**A16. Strings in a typed catalog, English only.** `src/lib/i18n/en.ts` exports message functions. No i18n library.
+One IndexedDB per user, `ontrack-<userId>`:
 
-**A17. Charts are hand built SVG with d3-scale and d3-shape, lazy loaded.** A few small charts do not justify a chart library. The food map is the one exception: MapLibre GL in its own chunk, outside the offline precache.
+| Key | Holds |
+| --- | --- |
+| `r:<collection>:<id>` | A record |
+| `outbox` | Keys not yet accepted by the server |
+| `meta` | `schemaVersion`, pull cursor, `lastSyncAt` |
+| `blob:<mealId>`, `blobq`, `dropq` | Thumbnails, uploads waiting, deletes waiting |
+| `keep:<id>` | A plate still being read. Never synced |
 
-**A18. Tests: Vitest for logic, Playwright for flows and screenshots, a mock backend for both.** End to end tests and screenshots run against the mock backend so they need no network or accounts. One conformance suite runs against the mock and, when credentials exist, against real Supabase, so the two implementations of the sync rules cannot drift. CI runs a quick pass on every pull request and the full suite on a release, a label or a manual run (`docs/TECH-SPEC.md` section 13). Instead of: running Supabase locally in Docker.
+Schema changes are numbered in [`migrations.ts`](../src/data/migrations.ts). Adding a collection needs one that resets the cursor to the epoch, because an older app moves its cursor past records it does not know.
 
-**A19. Exact pins.** Every dependency is pinned to an exact version in `package.json` and installed with `--frozen-lockfile`. TypeScript stays on the major that svelte-check supports. Prettier formats; svelte-check and strict TypeScript catch errors. There is no ESLint.
+Settings that are not records live in `localStorage` ([`prefs.svelte.ts`](../src/data/prefs.svelte.ts)) and never sync. Two pictures live there too, and signing out removes both: Today as it was left, which the next start paints first (`ot-snap`), and the camera's last view, tiny and out of focus, which its next opening starts from (`ot-glimpse`), both in [`snap.ts`](../src/ui/snap.ts).
 
-**A20. One Supabase project and one Vercel project for now.** Preview deployments and production share the project until there are real users. A second project is created before public launch. Vercel Hobby is for personal, non commercial use, so hosting moves to Pro or Cloudflare before any charge is made. Functions run in `sin1` (Singapore).
+## Sync protocol
 
-**A21. Sharing is published by the database, not written by clients.** Friends and the food map need other people's data, so the `records` table stays private and a trigger copies what a user chose to share (profile, program, a meal's place and nutrition) into three tables clients may only read. Friendships are the one table users write. Row level security through `private.sees(owner)` limits reads to the owner and accepted friends. Instead of: letting friends query `records`, or a social API server.
+[`sync-conformance.test.ts`](../tests/unit/sync-conformance.test.ts) holds every backend to these rules.
 
-**A22. The coach writes words, the engine owns numbers.** The model never writes a digit: it names a number as a slot (`{{id}}`) from facts the app computed, the server refuses any reply that breaks the rule, and the app fills the slots. A failed or offline call falls back to a template from the same facts. Instead of: letting the model quote numbers, which would let it change a target.
+1. **Push** up to 100 outbox records. Drop a key only if it was not edited while in flight. A refused batch is resent one by one; a refused record leaves the outbox and is logged.
+2. **Server merge.** A write wins only if `updated_at` is newer. Each accepted write gets a new `server_ts`.
+3. **Pull** rows with `server_ts` after the cursor minus 30 seconds, 500 a page.
+4. **Device merge.** Take a pulled record if there is no local copy, it is newer, or it is equal and not in the outbox.
+5. **Order** is push, then pull.
+6. **When:** 1.5 s after a change, at start, on return to the app or the network, every 5 minutes while visible. Failures back off from 2 s to 5 minutes.
+7. **Auth failure** stops sync and keeps the data. The app asks the user to sign in.
+8. **Deletes** are tombstones. A dropped thumbnail waits 5 minutes (past the last Undo of a long run) before it leaves storage.
+9. **Sign out** pushes first, warns if it cannot, then deletes the local database.
 
-## 3. Watermelon
+`updatedAt` always moves forward, past every stamp the store holds, even if the clock steps back.
 
-Ontrack began from the watermelon shop app (a sibling Svelte, Vite and local first project): its toolchain pins, store and outbox, sync engine, `actions.ts` pattern, mock backend, PWA setup, iOS keyboard fix for sheets, tab shell and chart pattern. Each was adapted, and Ontrack's code is now the truth. The file by file map is history, kept in `docs/archive/PORT-NOTES.md`. Not taken: Apps Script and Sheets code, invite codes, multi shop logic, the old font and colour blocks.
+## Database
 
-## 4. Security model
+Migrations are in [`supabase/migrations/`](../supabase/migrations). Every table has row level security.
 
-- The browser holds only the publishable Supabase key and the user's session. Row level security restricts every query on `records` to `user_id = auth.uid()`, and friends' tables to `private.sees(owner)`.
-- The Supabase secret key and the Gemini key exist only in Vercel environment variables and the owner's `.env.local`. Claude is denied read access to `.env` files and never needs their contents. Nothing under `src/` imports from `server/` or `api/`, and `pnpm bundle` scans the build for secrets.
-- `/api/analyze`, `/api/coach` and `/api/account` verify the caller's token with Supabase before doing anything. `/api/cron/keepalive` requires `CRON_SECRET` and is closed when it is unset.
-- Photo analysis and coach text share one daily quota per user, plus a global daily cap, counted in Postgres on the server's UTC day.
-- Thumbnails live in a private bucket under a folder named by the user id, with policies that match the folder to `auth.uid()`. A shared meal's photo is readable as its `shared_meals` row is.
-- Model output is untrusted input: validated against a schema, clamped to sane ranges, never executed or rendered as HTML. The coach's reply passes the slot rule, and a requested program is clamped and checked against `programSchema`.
-- A meal's place on the map is rounded to 0.001 degree (about 100 m) on the phone and again by the database. The photo's own location is dropped by the canvas redraw.
-- `vercel.json` sets `nosniff`, a strict referrer policy and `Permissions-Policy: camera=(self), microphone=(), geolocation=(self)`.
-- After each migration, run Supabase's security advisors and confirm no table is exposed without a policy.
+| Table | Holds | Who can do what |
+| --- | --- | --- |
+| `records` | All user records, key `(user_id, collection, id)` | Owner selects, inserts, updates. No client delete. A trigger refuses stale writes |
+| `ai_usage`, `ai_advice` | AI calls per day; free advice per month | Server only |
+| `profiles` | Published from `social` | Any signed in user reads |
+| `shared_programs`, `shared_meals` | Published from `program` and meals with `share` | Owner and accepted friends read |
+| `friendships` | Requester, addressee, status | Both people read and delete; requester inserts; addressee accepts |
+| `barcodes` | Products added from labels, shared by all | Signed in users read and insert. Nobody updates or deletes |
 
-## 5. Known limits, accepted
+Clients never write the published tables. A trigger on `records` (`private.publish`) does, so sharing works offline and takes effect on sync. "Friend" is decided by `private.sees(owner)`.
 
-- Last write wins can drop one of two edits to the same record made offline on two devices. Acceptable for one person's log.
-- The whole record set loads into memory at start. Fine for years of one person's data. If start time passes the bar, move to an indexed store that loads the last 60 days first.
-- A device with a wrong clock can win or lose merges incorrectly. The server never trusts the client clock for ordering pulls, only for merge order.
-- Email codes go out over the product's own SMTP mailbox (`docs/USER-INPUTS.md`), so sending volume is that mailbox's.
-- What a friend could reach, they may keep: a photo already downloaded stays on their phone, and Supabase's CDN serves an object a token already fetched until it expires (`docs/DECISIONS.md`, S1a).
+The private bucket `meal-photos` uses one folder per user. Others can read an object only if a `shared_meals` row they may see, or a profile, names it. Map positions are rounded to about 100 m on the phone and again in the database.
+
+## Local days
+
+A day is the device's calendar date as `YYYY-MM-DD`, captured when the record is written. Never derive it from a UTC timestamp. Date maths lives in [`dates.ts`](../src/core/dates.ts). The one exception is the server's AI quota, counted by UTC day so a phone cannot choose it.
+
+A day ends at midnight, or at 2, 3 or 4 when Settings says so (`dayEnds`, kept on the phone). Only `dates.ts` knows: `today()` and `localDayOf()` still answer the day before at 01:30, and `clock()` says 25:30, so the evening goes on. What was written keeps its day.
+
+## The calorie engine
+
+[`src/core/engine`](../src/core/engine) is pure and imports nothing outside itself. Constants and their sources are in `constants.ts`; the rules are in [SCIENCE.md](SCIENCE.md). The AI never sets a target.
+
+| Caller | Uses |
+| --- | --- |
+| Onboarding ([`draft.ts`](../src/core/draft.ts)) | `plan()` for each pace offered |
+| Settings edits ([`replan.ts`](../src/core/replan.ts)) | `plan()` or `planFromBaseline()`, effective tomorrow |
+| Program change (`changeProgram`) | `eeeByWeekday()` and `planFromBaseline()`, effective today |
+| Check-in ([`progress.ts`](../src/core/progress.ts)) | `checkin()`, then a new plan if accepted |
+| A day on screen ([`day.ts`](../src/core/day.ts)) | `dayView()`: target, band, macros, status |
+
+A plan freezes its numbers and records `ENGINE_VERSION`, so past days keep their targets.
+
+## What makes it fast
+
+- **Local first.** Screens read memory. Writes land locally first.
+- **One request to open the store.** `getAll` over the record keys, not one read each.
+- **A counter per collection.** Records are plain objects, not deep reactive proxies. A screen watches one number per collection, and `live()` caches its list. Records are replaced, never changed in place.
+- **Lazy parts.** [`App.svelte`](../src/App.svelte) ships the shell and Today. `PARTS` loads the rest on first need, and the common ones 700 ms after start. A visited tab stays mounted.
+- **Snapshot start.** [`snap.ts`](../src/ui/snap.ts) saves Today's HTML when the app is hidden. `index.html` paints it before any script, for the same day and build only. A tap on it is replayed once live.
+- **Service worker.** The app is precached and works offline. The map chunk is left out; the barcode reader's WebAssembly is cached on first use. See [`vite.config.ts`](../vite.config.ts).
+- **Budget.** `pnpm bundle` caps initial JavaScript at 130 KB gzipped and scans the build for secrets.
+
+## How a card opens
+
+1. A screen sets a field in [`cards.svelte.ts`](../src/ui/cards.svelte.ts), for example `cards.meal = id`.
+2. `App.svelte` sees it and loads that part.
+3. The card renders [`Floating.svelte`](../src/ui/Floating.svelte) with `bind:open`. It moves itself into `#float`, joins the stack in [`stage.svelte.ts`](../src/ui/stage.svelte.ts), and grows out of the last tap.
+4. While any card is open the page behind steps back and is inert. The top card takes Escape and Android's back. Dragging down closes it.
+
+`full` fills the screen (camera, profile). There is no URL router.
+
+## Tests
+
+| Kind | Command | Covers |
+| --- | --- | --- |
+| Types | `pnpm check` | Strict TypeScript and Svelte |
+| Unit | `pnpm test` | Engine against SCIENCE.md vectors, actions, store, server handlers, resolvers, contrast and code rules |
+| Sync conformance | `pnpm test` (mock), `pnpm test:live` (Supabase) | The rules above, and who can see what |
+| End to end | `pnpm test:e2e` | Flows on an iPhone viewport with the mock backend; also the camera, every screen at the edges (`layout`), and the production build (`pwa`) |
+| Offline | Playwright project `offline` | A production build in airplane mode, and updates |
+| Production | `pnpm smoke:prod` | The deployed site. See [OPERATIONS.md](OPERATIONS.md) |
+
+`VITE_BACKEND=mock` swaps in an in-memory backend ([`dev/mock-backend.ts`](../dev/mock-backend.ts)) that runs the real server handlers.
+
+## Decisions that shape the rest
+
+| Decision | Instead of |
+| --- | --- |
+| Web app, not native | Swift, React Native |
+| Plain Vite SPA | SvelteKit, Next: nothing to render on a server |
+| One generic `records` table | A table per entity |
+| Last write wins per record | CRDTs: one person's log has no collaboration |
+| Food and exercise tables ship in the app | A nutrition API |
+| Only a thumbnail of a photo is kept | Storing originals |
+
+Accepted limits: two offline edits to one record keep only one; a device with a wrong clock can win a merge; all records load into memory.

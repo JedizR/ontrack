@@ -1,4 +1,4 @@
-// GET /api/cron/keepalive: one trivial query a day so the free Supabase project is not paused for inactivity.
+// GET /api/cron/keepalive: one trivial query a day so the free Supabase project is not paused.
 import { timingSafeEqual } from 'node:crypto';
 import { admin } from '../auth.js';
 import { env } from '../env.js';

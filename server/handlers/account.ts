@@ -1,4 +1,4 @@
-// DELETE /api/account: the caller's social rows, thumbnails, records, then the auth user (TECH-SPEC section 7).
+// DELETE /api/account: the caller's social rows, thumbnails and records, then the auth user.
 import { admin, caller } from '../auth.js';
 import { json } from '../http.js';
 

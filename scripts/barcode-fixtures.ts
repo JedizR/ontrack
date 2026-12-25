@@ -1,4 +1,4 @@
-// Barcode fixtures for the scanner's tests (B1): one PNG per format for the decoder's unit test, and a Y4M clip of the
+// Barcode fixtures for the scanner's tests: one PNG per format for the decoder's unit test, and a Y4M clip of the
 // Mama tom yum barcode that Chromium plays as a fake camera in tests/e2e/scan.spec.ts. Run with `pnpm exec tsx
 // scripts/barcode-fixtures.ts`; the outputs are committed, so this runs only when a fixture changes.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';

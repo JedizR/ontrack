@@ -2,7 +2,7 @@
 // Rin, Kai and Mai say yes a few seconds after you ask, and Ploy asks you once you have a profile. Test spaces stay empty.
 import { afterEach, expect, test, vi } from 'vitest';
 import { createMockServer, MOCK_CODE } from '../../dev/mock-backend';
-import { createMockBackend } from '../../src/lib/backend/mock';
+import { createMockBackend } from '$data/backend/mock';
 
 afterEach(() => vi.useRealTimers());
 

@@ -1,6 +1,6 @@
 // docs/SCIENCE.md section 11.
 import { describe, expect, test } from 'vitest';
-import { analyseProgram, type Library, type ProgramSession } from '../../src/lib/model/engine';
+import { analyseProgram, type Library, type ProgramSession } from '$core/engine';
 
 const library: Library = {
   row: { primary: ['back'], secondary: ['biceps'] },
@@ -35,7 +35,7 @@ describe('muscle volume', () => {
     expect(band(20)).toBe('inRange');
     expect(band(21)).toBe('high');
   });
-  test('the PRD example: back gets 6 sets, add 4', () => {
+  test('back gets 6 sets, add 4', () => {
     const a = run([lift(0, [{ exerciseId: 'row', sets: 3 }]), lift(3, [{ exerciseId: 'row', sets: 3 }])]);
     expect(a.recommendations).toContainEqual({ kind: 'addSets', muscle: 'back', value: 6, change: 4, source: 'S11' });
   });

@@ -1,5 +1,4 @@
-// Stripe's REST API with fetch, no SDK: Checkout for Pro, then the subscription it made (R5). The key is test mode for
-// the course, and a 100 percent preview coupon makes every bill 0 THB with no card asked for.
+// Stripe's REST API with fetch, no SDK (test mode: a 100 percent coupon makes every bill 0 THB).
 import { env } from './env.js';
 
 export type StripeCall = <T = Record<string, unknown>>(method: 'GET' | 'POST', path: string, params?: Record<string, string>) => Promise<T>;

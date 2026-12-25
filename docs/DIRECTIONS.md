@@ -1,12 +1,12 @@
 # The owner's directions
 
-Everything the owner has asked for that still holds, gathered from every session from 11 to 23 November 2026, grouped by topic. Where a later call replaced an earlier one, only the later one is here. The owner's words in chat always win over this file. When you get a new standing direction, add it here in the same form.
+Everything the owner has asked for that still holds, gathered from every session from 11 November to 24 December 2026, grouped by topic. Where a later call replaced an earlier one, only the later one is here. The owner's words in chat always win over this file. When you get a new standing direction, add it here in the same form.
 
 ## 1. What Ontrack is
 
 - **A course product built like a real one.** Ontrack is the owner's project for a product management class. It is a proof of concept that will not launch publicly, but the owner wants it "closest to the real thing". Course deliverables (MoSCoW, RICE, user stories, revenue model) live in `/Users/admin/destination/assignment/`. Keep them lean, plain and human sounding, and only what the assignment asks for.
 - **Claude owns the code and the product.** Decide scope and order yourself, record why in `docs/DECISIONS.md`, and tell the owner in one line. The owner's explicit calls win. Taste calls on a screen the owner is directing are theirs.
-- **A phone browser app.** Safari on iPhone first, Chrome on Android too. Do not promote "Add to Home Screen" in the UI; everyone uses it in the browser. Nothing that needs a paid Apple developer account or the OS: no push notifications, no Apple Health, no Watch. Reminders are in-app only.
+- **A phone browser app, and the same app on the iPhone** (23 Dec). Safari on iPhone first, Chrome on Android too. The iPhone app is built from the same pages and signed with the owner's own Apple ID, so nothing may need a paid Apple developer account yet: no push, no HealthKit, no Watch. Do not promote "Add to Home Screen" in the interface.
 - **English only,** for the class.
 - **Spend nothing** without asking: no paid plan, trial or billing change. Gemini runs on the owner's Google Cloud credits (a 150 baht prepayment is on the billing account).
 - **Hard limits** (from the first run's rules, still in force): never change billing or plans, never change account security, never send email or messages to anyone, never make the repo public or publish the Google consent screen, never delete, rename or reconfigure existing infrastructure. Do not route around a refused permission (merging before the owner says so, reading `.env.local`, downloading private storage with the server key); ask the owner to supply what is needed.
@@ -16,12 +16,13 @@ Everything the owner has asked for that still holds, gathered from every session
 - **Thai food is the main reason the app exists** (17 Nov). Least friction and the most accurate analysis. Every protein variant of a dish is its own row (pad kra pao with chicken, pork, beef, duck, shrimp, and with rice, and with rice and egg). Oil is counted by default, because most Thai cooking uses it. Nutrition comes from the food table; the AI names the dish and estimates the portion, and calibrates, never invents.
 - **Remembered corrections.** When a user fixes a food's nutrition, the same food later uses their numbers. Fixing a result should be by typing what is wrong and letting the AI recalculate, not by editing a name while the numbers stay.
 - **Supplements are one tap.** Whey sits at the very top of the plus. Creatine is not a preset there (25 Nov): it is added and logged from the plus beside it. Brands differ, so setup encourages the user to set it from their own tub (per scoop), with a default.
-- **The plus is camera first** (18 Nov). One in-app camera: Meal and Label, and a barcode is read in any mode. No guide frames; a small chip says barcodes are read. Typing a barcode number only when the camera cannot open.
+- **The plus is camera first** (18 Nov). One in-app camera: Meal and Label, and a barcode is read in any mode. No guide frames. Typing a barcode number only when the camera cannot open.
+- **The camera page follows the iPhone's own camera** (24 Dec): its layout and button positions, in our identity, and more refined than Apple's. The shutter must not sit low.
 - **The camera works like the iPhone's** (25 Nov): a macro toggle for phones whose main camera cannot focus close (the owner's iPhone 14 Pro), zoom chips with a slider for phones without macro, a white shutter, and a white light button with a black line icon.
 - **Speaking is multilingual** (25 Nov): the mic in Describe takes Thai, English or both, not English only.
 - **Recent shows five, then all** (25 Nov): a way under Recent to every meal ever logged.
 - **Pills hug their content** (25 Nov): the Whey chip is as wide as its name, not stretched.
-- **Training reads as a habit grid** (25 Nov; centred on its squares, the dates to their left, 27 Nov): Progress's Train chart is four weeks of seven rounded squares, Sunday to Saturday, rows named by their Sunday ("1 NOV"), green with a workout, grey without, an outline on a rest day, the days to come faint, and as tall as the other charts. The other charts stay as they are.
+- **Training needs a better picture than dots or a habit grid** (24 Dec, replacing the grid of 25 Nov): "not good enough, I need better visualization". The weekly check-in and editing the program must be in reach.
 - **The week starts on Sunday** on Train (25 Nov): Your week runs Sunday to Saturday.
 - **The business is priced on a Chinese model** (25 Nov): the financial model and the deck use Qwen3.8-Omni-Flash's price for the AI, not Gemini's. The app still runs on Gemini until the switch is built and tested.
 - **Training is marked, not logged** (18 Nov). No set by set logging and no workout timer: every session, lifting or cardio, is marked Done. The focus is calorie tracking. Editing the schedule must be easy and update the calorie target at once. Cardio has a setup (machine, speed, incline, time). The owner's own program: a 4 day upper and lower split, 60 minutes, then 30 minutes of cardio.
@@ -41,7 +42,14 @@ Everything the owner has asked for that still holds, gathered from every session
 - **The free plan is usable, with real AI** (27 Nov): 5 AI meal logs a day and 10 AI answers a month (Ask Ontrack and Adjust with AI together), generous in general; Pro takes the limits off.
 - **Ask Ontrack is a personal advisor** (27 Nov): it knows everything about the user, stays on their food, weight and training (no jailbreaks, nothing off topic), and answers super concisely.
 - **Users fill in missing barcodes** (27 Nov): a barcode we do not know opens a drawer asking for a label photo, and what they confirm goes into the shared database so the next scan finds it.
-- **Two styles** (21 Nov): Tray is the default, Bento is the flat option, and the user picks on Today's one-time card or in Profile, Settings. The landing page is always Tray with its full glass.
+- **A real iPhone app** (23 Dec): the owner wants to use Ontrack as an app on their own iPhone.
+- **The ring shows what is over** (24 Dec): past the target, how much, on the bar itself. Over must not look like calories still missing: the ring stays green and the part that is over is the brand violet.
+- **What the day asks for besides food stands above the meals** (24 Dec, the owner's question): weigh-in, supplements, training, finishing. One line, so a new meal still lands in sight.
+- **A food without a photo gets a drawing** (24 Dec), picked from its words: snack, drink, curry, cake and so on.
+- **The installed app has no landing page** (24 Dec): it opens on a good welcome and then onboarding.
+- **Widgets must be as good as the ones in the class deck** (24 Dec): "bad design widget" was the verdict on the first ones.
+- **The first milestone is to impress the owner** (24 Dec), who is the app's main user.
+- **More engaging** (23 Dec): the owner wants the app "100x more addicted to use". We do it with ease, payoff and friends, never with streaks, guilt or urgency.
 
 ## 3. Onboarding
 
@@ -53,23 +61,37 @@ Everything the owner has asked for that still holds, gathered from every session
 - The first goal reads "Lose weight", not "Lose fat" (27 Nov).
 - Your plan keeps only the target, the pace, the goal weight and "Same target every day" (27 Nov): no Your training, no How your target is calculated, no Body fat.
 - Use the fewest words that carry the message; tuck what is not essential behind a chevron.
+- Said on 25 December, page by page:
+  - Nothing on the welcome is blurred until Continue is pressed. Then it blurs as it goes off the screen.
+  - Things appear by fading in where they stand, not by floating up from below.
+  - The ring is never squeezed into a line. It breaks at its top and opens.
+  - The main button stays in the same place on every page. Anything extra goes above it.
+  - Female and Male draw different heartbeats, neither one favoured.
+  - Swiping is smooth on every page, above all when it is fast.
 
 ## 4. Look
 
-- **Identity from OneFin** (https://creative-hands-463340.framer.app/), through the owner's curated picks in `/Users/admin/destination/ontrack-design/onefin/owner-picks/`, not the whole template. Clean and flat: no 3D, bevel or glow on buttons. Glass and gradients only on some elements.
-- **Brand colours** `#381ac9` and `#bebeff`, plus the wider palette for occasional use.
-- **Gradients** are made on https://photogradient.com/ (or `scripts/gradients.sh`), each one unique, grainy, calm and fresh: salmon and pink as the main colours, white and light purple as support, only a little blue, never dark colours. Dark mode uses the same light gradients. One gradient per screen, except Progress's two hero boxes. Settings never has a gradient.
-- **Glass** follows iOS 26 Liquid Glass and callstack/liquid-glass. The Add sheet's glass is the one that rendered right on the iPhone and is the material everywhere. The dock is glass; the header becomes the landing's glass capsule when scrolled, and its title moves in to 24 px.
-- **Tray layout:** each page leads with one white card holding small grey boxes, compact, so the main content fits one screen height. Bento keeps the grouping without the shell.
-- **No fades** at the top or bottom of a page, header or sheet (18 Nov). In Tray, no drop shadow on the header capsule, the dock or its plus either (25 Nov): the glass keeps only its rim. The week strip keeps its soft edge before today, except when yesterday is picked (19 Nov). In Safari, no coloured band above or below the page.
-- **Corners:** one consistent system, nested corners concentric.
-- **Feel:** the owner judges by feel on the iPhone (13 Nov: "UI 70%, UX 30%"). Every in-page change gets a small, good transition; numbers count; Done spreads ink from the button with a green burst, and Undo plays it back; light and dark changes ease.
+The owner's brief of 23 December 2026 replaced the OneFin look, the two styles, the violet and the gradients.
+
+- **The theme is "the most quiet calories tracking app".** Everything simple, and simply seductive to use. More minimal, while everything stays easy.
+- **No gradients inside the app.** Plain colours: white and grey for most of it, black for text, colour only for some important things.
+- **Fewer sliders.** The app leaned too much on bottom drawers; cards that float, more cinematic, take their place.
+- **The inspiration** is https://fastwork.com/selling. The font, identity and every element were open to change.
+- **Blur, used well** (24 Dec, replacing "no fades"): the top edge blurs so the page feels wider, and a blur behind the dock keeps the list from competing with it. Everywhere from the landing page to the cards, never as decoration.
+- **Corners** are one consistent system, nested corners concentric.
+- **Feel:** the owner judges by feel on the iPhone ("UI 70%, UX 30%"). Every change gets a small, good transition; numbers count.
 - **Selected states are obvious,** in dark mode too.
-- **Toasts** (22 and 23 Nov): small pills that hug their words, in the theme's colours; in Tray they use the dock's glass.
-- **The landing page may be louder than the app** (22 Nov): more wow motion for the first impression; the app itself stays precise.
-- **Small calls still in force:** the week strip's chips show one letter, the big day title three letters; the weigh-in action's icon sits above its text; the sheet colour runs behind the keyboard, with no gap.
+- **The landing page may be louder than the app**, and its animation must be completely smooth.
 - **No emoji anywhere.** Use a real icon.
-- **The app icon is frozen** as `design/brand/app-icon.svg`; the wordmark uses the mark as its O.
+- **Quieter still** (24 Dec, after trying v3.0.0 on the preview): the owner likes the new look and wants the quietness and the simplicity of use taken much further. Every function easy to reach and obvious. No old format left in any button or choice.
+- **Onboarding more cinematic** (24 Dec): feeling and minimalism first.
+- **Cards float at the middle of the screen** (24 Dec), never stuck to its bottom, with the way to close under them. They can lie in a pile, a few turned some degrees, and are swiped out of the way. In and out are both made with care.
+- **Things open out of what was touched** (24 Dec) and go back into it: "slide animation is boring".
+- **The motion of adding a meal is the one to follow** (24 Dec): other things should land where they belong in the same way.
+- **The dock's dot slides** from place to place (24 Dec), it never vanishes and turns up elsewhere. A name that is not picked stands in the middle of the dock; it moves up only as the dot comes under it.
+- **Haptics** (24 Dec) on what is done with a finger, in the iPhone app.
+- **Read it frame by frame on the phone** (24 Dec): "DO IT FOR EVERY EXPERIENCE ON APP". The owner allows driving their phone for it, with a test copy of the app, never the real one with real data.
+- **More animation, and every one proved** (24 Dec): "EVERY animation you include must be tested or somehow proved to be working by you, and include more animation I like it."
 
 ## 5. Words
 
@@ -77,11 +99,8 @@ Everything the owner has asked for that still holds, gathered from every session
 
 ## 6. The landing page
 
-- Sources cards turn over (27 Nov): a tap flips a card horizontally to a short summary of what the source found, centred; another tap flips it back.
-- Glass throughout, the hero's calm sky gradient (keep it), the check-in section's gradient (keep it).
-- Every phone is the whole iPhone 16 at its real 71.6 by 147.6 mm ratio. Demo screens are real app screens (`landing-shots.spec.ts`), Tray, made from the owner's own account and real food photos.
-- The ink Sign in (black, white words). The bar's parent has 36 px side padding; the bar's glass appears on scroll.
-- The footer (14 Nov, the L5 session): "Keep your calories" over the Ontrack wordmark, solid and centred at equal width, then a minimal footer: the wellness line ("general wellness guidance, not medical advice") centred, mail, privacy and terms with faint dividers, the year at the far left and the version at the far right. The owner tried a "You are what you eat" quote there and removed it; no moving lines, numbers or blob.
+- Rebuilt in December 2026 from the quiet brief. It uses real parts of the app and real food photos.
+- General wellness guidance, not medical advice, stays in the footer with privacy and terms.
 
 ## 7. How the owner wants to work
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { slope, smooth } from '../../src/lib/model/engine';
+import { slope, smooth } from '$core/engine';
 
 test('trend starts at the first weigh-in and closes 10 percent of each gap', () => {
   const t = smooth([60, 61, 59]);

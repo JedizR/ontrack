@@ -12,7 +12,7 @@ import {
   type PlanInput,
   type PlanNumbers,
   type WeighIn,
-} from '../../src/lib/model/engine';
+} from '$core/engine';
 
 const A: PlanInput = {
   sex: 'male', age: 25, heightCm: 175, weightKg: 60, neat: 'seated',

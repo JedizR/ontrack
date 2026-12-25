@@ -1,19 +1,21 @@
-// The food table and its build (TECH-SPEC section 9).
-import { describe, expect, test } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { buildFoods, complete, csvLine, readInmuPage, readOwner, readRecipes, readSg, recipeProblem, recipeValues, sha256, type InmuPages, type Recipe, type SgExtract, type Table } from '../../scripts/build-foods';
-import { V } from '../../src/lib/model/engine/constants';
-import { itemFor, searchFoods, type Food } from '../../src/lib/data/foods';
-import FOODS from '../../src/lib/data/foods.json';
+// The food table and its build.
+import { afterAll, describe, expect, test } from 'vitest';
+import { readFileSync, rmSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { buildFoods, complete, csvLine, readInmuPage, readOwner, readRecipes, readSg, recipeProblem, recipeValues, sha256, unpackSources, type InmuPages, type Recipe, type SgExtract, type Table } from '../../scripts/build-foods';
+import { V } from '$core/engine/constants';
+import { itemFor, searchFoods, type Food } from '$core/tables/foods';
+import FOODS from '$core/tables/foods.json';
 
 const HEADER = 'id,name,aliases,source_id,portions,tags';
 const usda = (values: Record<string, Table['values'] extends Map<string, infer V> ? V : never>): Table[] => [
   { set: 'usda-sr-legacy', name: 'SR Legacy', ids: new Set(['1', '2', '3']), values: new Map(Object.entries(values)) },
 ];
 const FULL = { kcal: 130, protein: 2.7, fat: 0.3, carbs: 28.2, fiber: 0.4 };
-const SG_FILE = new URL('../../data/sgfoodid/foods.json', import.meta.url);
-const THAI = new URL('../../data/thai/', import.meta.url);
+const SOURCES = unpackSources(fileURLToPath(new URL('../..', import.meta.url)));
+afterAll(() => rmSync(SOURCES, { recursive: true, force: true }));
+const SG_FILE = pathToFileURL(`${SOURCES}/sgfoodid/foods.json`);
+const THAI = pathToFileURL(`${SOURCES}/thai/`);
 const OWNER = readFileSync(new URL('owner/nutrition_dataset.csv', THAI), 'utf8');
 
 describe('foods:build', () => {
@@ -143,7 +145,7 @@ describe('recipes', () => {
     expect(() => buildFoods(rows('a b'), t, loop)).toThrow(/wait on each other/);
   });
   test('every recipe file is valid, and every recipe food carries what its ingredients give', () => {
-    const recipes = readRecipes(fileURLToPath(new URL('recipes', THAI)));
+    const recipes = readRecipes(fileURLToPath(new URL('../../data/thai/recipes', import.meta.url)));
     expect(recipes.size).toBeGreaterThanOrEqual(90);
     const foods = FOODS as Food[];
     const byId = new Map(foods.map((f) => [f.id, f.per100]));
@@ -175,7 +177,7 @@ describe('foods.json', () => {
   });
   test('the SG FoodID extract is unedited and every SG food carries its values exactly', () => {
     const text = readFileSync(SG_FILE, 'utf8');
-    expect(sha256(text)).toBe(readFileSync(new URL('../../data/sgfoodid/foods.json.sha256', import.meta.url), 'utf8').trim());
+    expect(sha256(text)).toBe(readFileSync(`${SOURCES}/sgfoodid/foods.json.sha256`, 'utf8').trim());
     const extract = JSON.parse(text) as SgExtract;
     const sg = foods.filter((f) => f.source.set === 'sg-foodid');
     expect(sg.length).toBeGreaterThan(0);
@@ -231,7 +233,7 @@ describe('search', () => {
     expect(searchFoods([food('Khao tom mat', ['ข้าวต้มมัด']), food('Plain rice soup', ['ข้าวต้ม'])], 'ข้าวต้ม').map((f) => f.name)).toEqual(['Plain rice soup', 'Khao tom mat']);
     expect(searchFoods(list, '  ')).toEqual([]);
   });
-  test('a phone that reads Thai (O1) puts Thai dishes first among equal matches, never above a better match', () => {
+  test('a phone that reads Thai puts Thai dishes first among equal matches, never above a better match', () => {
     const thai = (name: string, aliases: string[] = []): Food => ({ ...food(name, aliases), tags: ['thai'] });
     const mixed = [food('Fried rice'), thai('Khao pad sapparot', ['pineapple fried rice']), food('Rice'), thai('Rice soup')];
     expect(searchFoods(mixed, 'rice').map((f) => f.name)).toEqual(['Rice', 'Rice soup', 'Fried rice', 'Khao pad sapparot']);
@@ -258,7 +260,7 @@ describe('search', () => {
     expect(top('ข้าวมันไก่')).toBe('Khao man kai');
     expect(top('ผัดกะเพรา')).toMatch(/kra pao/i);
     expect(top('กะเพรา')).toBe('Basil');
-    // N3: dishes from the Thai FCD
+    // dishes from the Thai FCD
     expect(top('ข้าวซอย')).toBe('Khao soi with chicken');
     expect(top('ส้มตำ')).toBe('Som tam');
     expect(top('khao kha moo')).toBe('Khao kha moo');
@@ -271,7 +273,7 @@ describe('search', () => {
 
 test('a portion becomes a database item with whole kcal and macros to one decimal', () => {
   const rice = (FOODS as Food[]).find((f) => f.id === 'rice-white')!;
-  // INMU's cooked rice (N3): 136 kcal, 2.28 g protein, 31.1 g carbohydrate, 0.24 g fat in 100 g
+  // INMU's cooked rice: 136 kcal, 2.28 g protein, 31.1 g carbohydrate, 0.24 g fat in 100 g
   expect(itemFor(rice, 158)).toEqual({ name: 'White rice', grams: 158, kcal: 215, protein: 3.6, carbs: 49.1, fat: 0.4, source: 'db', foodId: 'rice-white' });
 });
 
@@ -284,7 +286,7 @@ test('a plural or spelling fold does not rank unrelated foods by prefix', () => 
 });
 
 test('a portion label at another count reads in the plural', async () => {
-  const { t } = await import('../../src/lib/i18n');
+  const t = await import('$words');
   expect(t.search.times('1.5', '1 plate')).toBe('1.5 plates');
   expect(t.search.times('2', '1 tbsp')).toBe('2 tbsp');
   expect(t.search.times('2', '1 glass')).toBe('2 glasses');

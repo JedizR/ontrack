@@ -1,18 +1,14 @@
-// POST /api/coach (TECH-SPEC section 7b): token, body, quota, the provider with a timeout, the reply checked against the
-// slot rule (server/coach/validate.ts), or for a program against the program rules (server/coach/program.ts), and tried
-// once more when it fails. Logs duration, model and kind, never the
-// facts or the question. The dependencies are passed in so the mock backend and the unit tests run this same handler.
+// POST /api/coach: token, body, quota or free allowance, the provider with a timeout, the reply checked and tried once more.
 import { admin, caller } from '../auth.js';
-import { json } from '../http.js';
+import { fail, json, readPost } from '../http.js';
 import { envInt } from '../env.js';
 import { adviceUsed, bumpAdvice, bumpUsage, type Usage } from '../quota.js';
-import { Timeout, within } from '../call.js';
+import { failure, within } from '../call.js';
 import { coachProvider, type CoachProvider } from '../coach/provider.js';
 import { validate } from '../coach/validate.js';
 import { validateProgram } from '../coach/program.js';
-import type { AnalyzeError } from '../../shared/analysis.js';
-import { coachBody, MAX_BODY_BYTES, type CoachUsage } from '../../shared/coach.js';
-import { ADVICE_KINDS, FREE_ADVICE_PER_MONTH, isPro, PRO_AI_PER_DAY, type Billing } from '../../shared/plans.js';
+import { coachBody, MAX_BODY_BYTES, type CoachUsage } from '../../src/core/coach-api.js';
+import { ADVICE_KINDS, FREE_ADVICE_PER_MONTH, isPro, PRO_AI_PER_DAY, type Billing } from '../../src/core/plans.js';
 
 export type Deps = {
   caller(request: Request): Promise<{ id: string; billing?: Billing } | null>;
@@ -28,11 +24,9 @@ export type Deps = {
   timeoutMs?: number;
 };
 
-const STATUS: Record<AnalyzeError, number> = { bad_request: 400, unauthorized: 401, too_large: 413, not_food: 422, daily_limit: 429, busy: 429, provider_error: 502, timeout: 504, pro_only: 402, month_limit: 429 };
-const fail = (error: AnalyzeError, extra: object = {}) => json(STATUS[error], { ok: false, error, ...extra });
-// the app waits 25 s (src/lib/coach.ts): two tries must fit inside it
+// the app waits 25 s (src/data/coach.ts): two tries must fit inside it
 const TIMEOUT_MS = 10_000;
-/** a whole week of sessions takes the model longer than a few sentences (R2) */
+/** a whole week of sessions takes the model longer than a few sentences */
 const PROGRAM_TIMEOUT_MS = 25_000;
 
 export const liveDeps = (): Deps => {
@@ -50,22 +44,18 @@ export const liveDeps = (): Deps => {
   };
 };
 
+// the dependencies are passed in so the mock backend and the unit tests run this same handler; no facts or question is logged
 export async function coach(request: Request, deps: Deps = liveDeps()): Promise<Response> {
-  if (request.method !== 'POST') return fail('bad_request');
-  const user = await deps.caller(request);
-  if (!user) return fail('unauthorized');
-  if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY_BYTES) return fail('too_large');
-  const text = await request.text();
-  if (Buffer.byteLength(text) > MAX_BODY_BYTES) return fail('too_large');
-  let parsed;
-  try { parsed = coachBody.safeParse(JSON.parse(text)); } catch { return fail('bad_request'); }
-  if (!parsed.success) return fail('bad_request');
-  const req = parsed.data;
-  // R5, and the owner on 27 Nov: on the free plan, Ask and Adjust with AI within the month's allowance; the automatic
+  const read = await readPost(request, deps.caller, MAX_BODY_BYTES, coachBody);
+  if (read.res) return read.res;
+  const { user, body: req } = read;
+  // The owner, 27 Nov: on the free plan, Ask and Adjust with AI within the month's allowance; the automatic
   // words (the week recap, the check-in, a session, the protein picks) stay the app's own from the engine's facts
   const pro = isPro(user.billing);
   if (!pro && !(ADVICE_KINDS as readonly string[]).includes(req.kind)) return fail('pro_only');
 
+  const loading = deps.provider(); // loads while the quota is read
+  loading.catch(() => {}); // awaited below; a refusal never gets there
   // the server's UTC day and month, so a phone cannot pick dates to multiply its quota
   const now = new Date().toISOString();
   const month = `${now.slice(0, 7)}-01`;
@@ -86,7 +76,7 @@ export async function coach(request: Request, deps: Deps = liveDeps()): Promise<
     if (used >= deps.freeAdvice) return fail('month_limit', { usage: quota });
   }
 
-  const provider = await deps.provider();
+  const provider = await loading;
   const started = Date.now();
   // one try: the provider's reply, checked, as the fields the response carries
   type Done = { ok: true; fields: object } | { ok: false; why: string };
@@ -107,12 +97,10 @@ export async function coach(request: Request, deps: Deps = liveDeps()): Promise<
       if (checked.ok) { answer = checked; break; }
       why = checked.why;
     } catch (e) {
-      const timedOut = e instanceof Timeout;
-      const status = (e as { status?: number }).status ?? 0;
-      if (attempt === 1 && (timedOut || status >= 500)) continue;
-      console.error('coach provider failed', { kind: req.kind, model: provider.model, attempt, status, timedOut, ms: Date.now() - started });
-      // the provider's own rate limit reads as busy, not broken
-      return fail(timedOut ? 'timeout' : status === 429 ? 'busy' : 'provider_error');
+      const f = failure(e);
+      if (attempt === 1 && f.retry) continue;
+      console.error('coach provider failed', { kind: req.kind, model: provider.model, attempt, status: f.status, timedOut: f.timedOut, ms: Date.now() - started });
+      return fail(f.error);
     }
     // a reply that broke a rule: one more try, then the app shows its own template (a program: its error)
     if (attempt === 2) {

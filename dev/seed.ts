@@ -1,11 +1,11 @@
-// Development only: an account with four weeks of realistic logs whose check-in today reaches a chosen outcome
-// (BUILD-PLAN M8). The account is plan A of docs/SCIENCE.md, the hardgainer, with the check-in due today. 'raise' is
+// Development only: an account with four weeks of realistic logs whose check-in today reaches a chosen outcome.
+// The account is plan A of docs/SCIENCE.md, the hardgainer, with the check-in due today. 'raise' is
 // vector F and 'adherence' vector G: 12 complete days in the 21 day window at a mean of 2,300 or 2,050 kcal, and
 // weigh-ins on a line rising 0.010 kg a day. Their noise is symmetric about the window's middle, which leaves the
 // slope exact. The mock backend fills an account signed in as <outcome>@seed.test; end to end tests push it themselves.
-import { plan, type PlanInput } from '../src/lib/model/engine/index.ts';
-import { addDays, atTime, weekdayOf, yearOf } from '../src/lib/model/dates.ts';
-import { ids, type Rec } from '../shared/records.ts';
+import { plan, type PlanInput } from '../src/core/engine/index.ts';
+import { addDays, atTime, weekdayOf, yearOf } from '../src/core/dates.ts';
+import { ids, type Rec } from '../src/core/records.ts';
 
 export const OUTCOMES = ['raise', 'lower', 'on_track', 'adherence', 'need_data'] as const;
 export type Outcome = (typeof OUTCOMES)[number];

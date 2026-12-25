@@ -1,5 +1,4 @@
-// The daily analysis quota in Postgres (TECH-SPEC section 7): bump_ai_usage counts and checks the user's limit in one
-// statement; the day's rows then give the user's count and the total across users for the global cap.
+// The AI counts in Postgres: the daily quota (with the global cap) and the free plan's monthly advice.
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export type Usage = { allowed: boolean; used: number; total: number };

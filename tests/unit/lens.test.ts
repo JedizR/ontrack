@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { ultraWide } from '../../src/lib/scanner';
+import { ultraWide } from '$data/lens';
 
 const cam = (label: string, deviceId = label) => ({ kind: 'videoinput', label, deviceId, groupId: '' }) as MediaDeviceInfo;
 

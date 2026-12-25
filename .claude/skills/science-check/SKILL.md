@@ -1,6 +1,6 @@
 ---
 name: science-check
-description: Verify a scientific constant, equation or training rule against its primary source before it enters the engine. Use in M2, and whenever docs/SCIENCE.md or constants.ts changes.
+description: Verify a scientific constant, equation or training rule against its primary source before it enters the engine. Use whenever docs/SCIENCE.md or constants.ts changes.
 ---
 # Science check
 

@@ -1,8 +1,7 @@
-// Reading a pack's nutrition label (B1, F22, TECH-SPEC section 8): the prompt, the schema the model answers in, and the
-// answer turned into what the app shows. It copies printed values and never estimates; a column the label lacks is null.
+// Reading a nutrition label: the prompt, the reply schema (printed values only) and what the app shows of it.
 import * as z from 'zod/mini';
-import { V } from '../../src/lib/model/engine/constants.js';
-import type { LabelMacros, LabelRead } from '../../shared/analysis.js';
+import { V } from '../../src/core/engine/constants.js';
+import type { LabelMacros, LabelRead } from '../../src/core/analysis.js';
 
 export const LABEL_PROMPT = `You read the nutrition facts panel on a food or supplement package for a nutrition log. Reply with JSON only, matching the schema.
 
@@ -39,7 +38,7 @@ export const LABEL_JSON_SCHEMA = jsonSchema;
 const r1 = (x: number) => Math.round(x * 10) / 10;
 const grams = (x: number | null) => (x == null ? null : r1(Math.min(1000, Math.max(0, x))));
 /** A column as the app takes it: kcal from kilojoules when only those are printed, a macro not printed (or cut off in
- * the photo) as null, so the app asks for it rather than logging 0 (M9a, the SunnyD read in docs/EVAL-NOTES.md). */
+ * the photo) as null, so the app asks for it rather than logging 0 (M9a, the SunnyD read in docs/FOOD-AI.md). */
 function columnOf(c: z.infer<typeof column>): LabelMacros | null {
   const kcal = c?.kcal ?? (c?.kj != null ? c.kj / V.kjPerKcal : null);
   if (!c || kcal == null || kcal < 0 || kcal > 5000) return null;

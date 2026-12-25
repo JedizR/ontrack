@@ -1,8 +1,8 @@
 # Ontrack: the science
 
-This file is the specification for `src/lib/model/engine/`. Engine version 1.
+This file is the specification for `src/core/engine/`. Engine version 1.
 
-**Status of the numbers.** Every source was checked in M2 by the `science-check` skill. `docs/SOURCES.md` holds each verdict and `src/lib/model/engine/constants.ts` each value's status. Values marked "assumption" are engineering choices, not findings, and the app labels them Working assumption. Corrections the check made, and choices kept against a source, are listed under M2 in `docs/DECISIONS.md`.
+**Status of the numbers.** Every source was checked by the `science-check` skill. `docs/SOURCES.md` holds each verdict and `src/core/engine/constants.ts` each value's status. Values marked "assumption" are engineering choices, not findings, and the app labels them Working assumption. Corrections the check made, and choices kept against a source, are in git: `git show v2.7.0:docs/DECISIONS.md`, under M2.
 
 **Stance.** Equations give a starting estimate. Mifflin-St Jeor predicted resting energy within 10 percent of measured in more people than any other equation, but one person's error can be larger (S18). The weekly check-in in section 10 is what makes a target accurate for one person. The app says so.
 
@@ -61,16 +61,16 @@ Intensity bands (S5, S13): light 1.6 to 2.9 METs, moderate 3.0 to 5.9, vigorous 
 
 Sources for the bands: S7 for gaining, S9 for losing.
 
-**Goals as asked (U1a).** Onboarding offers five goals; the engine still has three, and the two behind "Not what you're looking for?" each add one rule in the onboarding draft (`AIMS` in `src/flows/onboarding/draft.ts`), no constant and no stored field:
+**Goals as asked (U1a).** Onboarding offers five goals; the engine still has three, and the two behind "Not what you're looking for?" each add one rule in the onboarding draft (`AIMS` in `src/core/draft.ts`), no constant and no stored field:
 - **Gain weight** (for lean people) is `gain` leading with the faster gain pace (0.75, provisional, S20) wherever `paceOptions` offers it: under BMI 20 and not to advanced lifters. Elsewhere it is the gain goal's own default with the line saying why. The other paces stay on Your plan, and the surplus cap still applies (vector J).
 - **Lose fat and build muscle** is `lose` held at the gentle pace (0.25), the smallest deficit the engine has (about 10 percent under maintenance), with the cut's protein, 2.0 g per kg (S8, S9, S10). No pace is offered. A meta-regression found that lean mass gains from resistance training stopped at a deficit of about 500 kcal a day (S26); the gentle pace stays under it up to about 180 kg of body weight, and above that the plan is a slow cut. Recomposition was seen in studies both under and over maintenance, with protein above 2.0 g per kg (S26). Below BMI 18.5 it keeps the weight steady, as Lose fat does (vector K). Stored as a `lose` plan, so the check-in steers it like any cut.
 
-**The faster gain pace (T1, PRD F19).** No source recommends gaining faster than 0.5 percent a week, for lean people or anyone (S7, read again in T1; a search for a rate for underweight adults without an eating disorder found none, see `docs/DECISIONS.md` under T1a). So the pace is **provisional** and the app labels it so. Its rate, 0.75, is the middle of the 0.7 to 0.8 percent a week that the large surplus group of a trial aimed for (S20). That trial and another (S20) found the extra gain was mostly fat, which is what the pace's words say. Who may choose it: BMI under 20 (an assumption: thin people put 60 to 70 percent of an overfeeding gain into lean tissue against 30 to 40 percent in obese people, S21, but no source gives a cut), and not advanced lifters (S7 gives novice and intermediate lifters the 10 to 20 percent surplus band and says larger surpluses may suit novices; advanced lifters get 5 to 10 percent). The 20 percent surplus cap below still applies and binds first for most lean, seated people (vector H); the protein target and the strength recommendation of PRD F10 are unchanged.
+**The faster gain pace.** No source recommends gaining faster than 0.5 percent a week, for lean people or anyone (S7, read again in T1; a search for a rate for underweight adults without an eating disorder found none, `git show v2.7.0:docs/DECISIONS.md`, T1a). So the pace is **provisional** and the app labels it so. Its rate, 0.75, is the middle of the 0.7 to 0.8 percent a week that the large surplus group of a trial aimed for (S20). That trial and another (S20) found the extra gain was mostly fat, which is what the pace's words say. Who may choose it: BMI under 20 (an assumption: thin people put 60 to 70 percent of an overfeeding gain into lean tissue against 30 to 40 percent in obese people, S21, but no source gives a cut), and not advanced lifters (S7 gives novice and intermediate lifters the 10 to 20 percent surplus band and says larger surpluses may suit novices; advanced lifters get 5 to 10 percent). The 20 percent surplus cap below still applies and binds first for most lean, seated people (vector H); the protein target and the strength recommendation of PRD F10 are unchanged.
 
 - `lose`: `delta = -min(wanted, 0.25 * tdeeAvg)`. Flag `deficitCap` if the cap applied.
 - `gain`: `delta = +min(wanted, 0.20 * tdeeAvg)`, or `0.10 * tdeeAvg` for advanced lifters (S7). Flag `surplusCap` if the cap applied.
 - `maintain`: `delta = 0`.
-- The rate is never faster than the paces offered at the current BMI (section 12), so a plan recomputed at a new weight keeps the guardrails. A lose goal under BMI 18.5 gets no deficit. Gain paces are limited by experience only: the faster gain pace's BMI limit decides who may choose it, and once chosen it holds as weight rises, so the check-in measures against it (PRD F19) and never reads the step down as "gaining faster than planned".
+- The rate is never faster than the paces offered at the current BMI (section 12), so a plan recomputed at a new weight keeps the guardrails. A lose goal under BMI 18.5 gets no deficit. Gain paces are limited by experience only: the faster gain pace's BMI limit decides who may choose it, and once chosen it holds as weight rises, so the check-in measures against it and never reads the step down as "gaining faster than planned".
 
 ## 7. Daily targets
 
@@ -109,7 +109,7 @@ These bands are assumptions for feedback, not science. The 10 percent under the 
 
 **Complete day.** A day is complete when the user closed it, or when it has at least two logged items and at least 50 percent of that day's target. A supplement taken with no calories (creatine, N2) is not a logged item.
 
-**The check-in** runs on the user's chosen weekday when at least 14 days have passed since the plan started or last changed.
+**The check-in** runs on the user's chosen weekday when at least 14 days have passed since the plan started or last changed. One nobody opened on its day stays due until the next would come, unless a new plan restarts the count.
 
 1. Not enough weigh-ins: reason `need_data`, no change.
 2. Fewer than 10 complete days in the window: compute the rate only. `change = (targetRate - observedRate) / 100 * W * 7700 / 7`, where `targetRate` is the plan's effective rate signed for the goal, clamped to plus or minus 100. Reason `on_track` when the change is under 50. Otherwise the change moves the baseline and the plan is recomputed as in step 3, reason `raise` or `lower`.
@@ -119,6 +119,14 @@ These bands are assumptions for feedback, not science. The 10 percent under the 
    - Else `tdeeNew = 0.5 * tdeeAvg + 0.5 * tdeeObserved`, clamped to within 10 percent of `tdeeAvg`. The new baseline is `tdeeNew - weeklyEEE / 7`. Recompute the plan from sections 6 to 8 with the current trend weight, keeping the plan's exercise energy per weekday and resting energy.
    - If the even mode target moves by less than 50 kcal, reason `on_track`. Otherwise `raise` or `lower`. A move over 200 shifts the baseline back so the even target moves 200. The proposal is the move rounded to 10.
 4. Accepting creates a new plan with `source: 'checkin'`, `tdeeSource: 'measured'`, effective from the next day. Keeping records the decision and changes nothing.
+
+**Maintenance on Progress** is one number everywhere: `tdeeObserved` when the last three weeks can measure it, else `tdeeAvg` of the plan, and the card says which.
+
+**When the goal weight is reached** (OT): the kilograms left on the trend line, divided by the rate for decisions, one standard error of that rate faster and one slower. It is a range, never one day. None is shown when there are too few weigh-ins for a rate, when the slow end holds still or moves the other way, or when it is over 730 days ahead.
+
+**Where a new target takes you**: once a proposed target is accepted, the trend line is drawn on four weeks at the new plan's own pace after caps and floors (`kgPerWeek`, the number the goal card says), and level on maintain. It assumes the target is eaten and says "around".
+
+**A finding about eating** (OT): over the last four weeks, full days with a workout done against the others, and Saturdays and Sundays against weekdays. The clearer one is said, and only with at least 4 full days on each side, a difference of at least 100 kcal, and a difference of at least 2 standard errors. The number is rounded to 50.
 
 ## 11. Training analysis
 
@@ -138,13 +146,13 @@ Computed from the program. One set counts 1 for each primary muscle and 0.5 for 
 
 The last three are arrangement points, not recommendations: the analysis returns them only when a day has both (walks and sport do not count as cardio here), each with the weekdays it applies to. Overall, lifting and cardio together do not hold back muscle size or maximal strength; explosive strength gains are smaller within one session and not when 3 hours or more apart (S24). S24 found that independent of cycling or running, for explosive strength; S25 found running, not cycling, held back leg size and strength. The two disagree on the mode, so the more conservative advice, cycling on leg days, stands.
 
-**Training on Progress (PRD F20).** For each seven-day block, from the day's sessions as Today shows them and their marks: sessions planned, done and skipped; strength or circuit sessions done, against 2 a week (S13); and moderate-equivalent minutes of cardio, walk and sport sessions done, counted as in the aerobic row above, against 150 to 300 (S13). A session without a mark is not done. Days before the account's first day plan nothing.
+**Training on Progress.** For each seven-day block, from the day's sessions as Today shows them and their marks: sessions planned, done and skipped; strength or circuit sessions done, against 2 a week (S13); and moderate-equivalent minutes of cardio, walk and sport sessions done, counted as in the aerobic row above, against 150 to 300 (S13). A session without a mark is not done. Days before the account's first day plan nothing.
 
 When a program has no exercises listed, only the session level checks run and the Train tab invites the user to add exercises for the muscle analysis.
 
 ## 12. Guardrail thresholds
 
-Age under 18 blocks use. BMI under 18.5 removes the lose goal (S15). BMI 18.5 to 20 limits lose to gentle. BMI 20 or more, or advanced lifting, removes the faster gain pace from the choice; a pace already chosen holds. A goal weight below BMI 18.5 is refused. BMI under 16 shows the doctor card. Any screening answer sets the `maintainOnly` flag or ends onboarding, as the PRD describes.
+Age under 18 blocks use. BMI under 18.5 removes the lose goal (S15). BMI 18.5 to 20 limits lose to gentle. BMI 20 or more, or advanced lifting, removes the faster gain pace from the choice; a pace already chosen holds. A goal weight below BMI 18.5 is refused. BMI under 16 shows the doctor card. Any screening answer sets the `maintainOnly` flag or ends onboarding.
 
 ## 13. Test vectors
 

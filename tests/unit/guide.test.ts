@@ -1,8 +1,8 @@
-// R6: the first-week guide is read from the account's records: its span, each step, the finished day and the check-in date.
+// the first-week guide is read from the account's records: its span, each step, the finished day and the check-in date.
 import { expect, test } from 'vitest';
-import { firstWeek, type GuideInput } from '../../src/lib/model/guide';
-import { checkinDueOn } from '../../src/lib/model/progress';
-import type { Plan, Session, SessionLog } from '../../shared/records';
+import { firstWeek, type GuideInput } from '$core/guide';
+import { checkinDueOn } from '$core/checkin-when';
+import type { Plan, Session, SessionLog } from '$core/records';
 
 const s = (key: string, weekday: number, name = 'Upper'): Session => ({ key, weekday, name, type: 'strength', minutes: 60, intensity: 'moderate' });
 // 23 Nov 2026 is a Monday; sessions on Tuesday and Thursday; the check-in on Mondays
@@ -17,9 +17,15 @@ test('the plan’s first 7 days only', () => {
   expect(firstWeek({ ...base, today: '2026-11-30' })).toBeNull();
 });
 
+test('someone back after a while is not new: meals from before the plan', () => {
+  expect(firstWeek({ ...base, meals: ['2026-10-02'] })).toBeNull();
+  expect(firstWeek({ ...base, meals: ['2026-11-22'] })).not.toBeNull(); // yesterday's dinner, put in on the first day
+});
+
 test('day one: the onboarding weigh-in does not count, the next weigh-in is tomorrow, the next session is named', () => {
   const g = firstWeek(base)!;
-  expect(g).toMatchObject({ meal: false, weigh: { done: false, tomorrow: true }, train: { done: false, step: { kind: 'next', date: '2026-11-24' } }, done: 0, finished: false });
+  expect(g).toMatchObject({ meal: false, weigh: { done: false, tomorrow: true }, train: { done: false, step: { kind: 'next', date: '2026-11-24' } }, done: 0, finished: false, next: 'meal' });
+  expect(firstWeek({ ...base, meals: [base.today] })!.next).toBe('tomorrow');
   // 14 days from Monday 23 Nov, the first counted, end on Sunday 6 Dec: the first Monday after is the 7th
   expect(g.checkin).toBe('2026-12-07');
   expect(firstWeek({ ...base, today: '2026-11-24', weights: ['2026-11-23', '2026-11-24'] })!.weigh).toEqual({ done: true, tomorrow: false });

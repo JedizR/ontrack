@@ -1,5 +1,4 @@
-// The mock provider for dev and tests: fixtures from tests/fixtures/vision/, chosen by a hash of the input. A
-// description that says "not food" or "fail" picks those cases; the mock backend can also name the next fixture.
+// The mock vision provider: fixtures from tests/fixtures/vision/, chosen by name or by a hash of the input.
 import { createHash } from 'node:crypto';
 import type { VisionProvider } from './provider.js';
 import basilPork from '../../tests/fixtures/vision/basil-pork.json' with { type: 'json' };
@@ -14,8 +13,8 @@ import labelWhey from '../../tests/fixtures/vision/label-whey.json' with { type:
 import labelDrink from '../../tests/fixtures/vision/label-drink.json' with { type: 'json' };
 import notLabel from '../../tests/fixtures/vision/not-label.json' with { type: 'json' };
 
-// pad-thai (N1, a Thai dish from the table) and kra-pao-crispy (R5: a plate whose protein may be another, so the review offers alternatives) are chosen by name only, so the hash below picks what it always did
-// the labels (B1) answer label reads: rice crackers by default, whey, a drink whose photo cuts off protein and carbs (M9a) and not a label by name
+// pad-thai (a Thai dish from the table) and kra-pao-crispy (a plate whose protein may be another, so the review offers alternatives) are chosen by name only, so the hash below picks what it always did
+// the labels answer label reads: rice crackers by default, whey, a drink whose photo cuts off protein and carbs and not a label by name
 const FIXTURES: Record<string, object> = { 'basil-pork': basilPork, 'chicken-rice': chickenRice, 'oats-banana': oatsBanana, 'not-food': notFood, fail, 'pad-thai': padThai, 'kra-pao-crispy': krapaoCrispy, 'label-snack': labelSnack, 'label-whey': labelWhey, 'label-drink': labelDrink, 'not-label': notLabel };
 const FOOD = ['basil-pork', 'chicken-rice', 'oats-banana'];
 export const isFixture = (name: unknown): name is string => typeof name === 'string' && Object.hasOwn(FIXTURES, name);
@@ -41,7 +40,7 @@ export const mockProvider: VisionProvider = {
     const h = createHash('sha256').update(i.image ?? said).digest();
     return fixture(FOOD[h[0] % FOOD.length]);
   },
-  // R7: a mixed Thai and English sentence, as the owner speaks; a clip of silence (all zero samples) says nothing
+  // a mixed Thai and English sentence, as the owner speaks; a clip of silence (all zero samples) says nothing
   async transcribe(audio) {
     return audio.subarray(44).some((b) => b !== 0) ? 'ข้าวมันไก่ with soup' : '';
   },

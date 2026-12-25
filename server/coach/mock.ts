@@ -1,6 +1,5 @@
-// The mock coach for dev and tests: answers built from the facts and candidates, every number a slot, so the same
-// validator that checks Gemini checks these. They read like the real thing, which is the point of seeing the screens.
-import type { CoachFacts } from '../../shared/coach.js';
+// The mock coach: answers built from the facts and candidates, checked by the same validator as Gemini's.
+import type { CoachFacts } from '../../src/core/coach-api.js';
 import type { CoachProvider, CoachInput } from './provider.js';
 import type { ModelOutput } from './prompt.js';
 import { mockProgram } from './mock-program.js';
@@ -14,15 +13,14 @@ const INTAKE = (f: CoachFacts) => !!f.avg_kcal && !!f.target_kcal && `You averag
 const PROTEIN = (f: CoachFacts) => !!f.protein_days && `Protein was on track on ${slot('protein_days')} days.`;
 const SESSIONS = (f: CoachFacts) => !!f.sessions && `You finished ${slot('sessions')} sessions.`;
 const WEIGHT = (f: CoachFacts) => !!f.weight_change && `Your weight trend moved ${slot('weight_change')} this week.`;
-const BESTS = (f: CoachFacts) => !!f.new_bests && `You set new bests on ${slot('new_bests')}.`;
 
 function week(f: CoachFacts) {
-  const lines = some([INTAKE(f), PROTEIN(f), SESSIONS(f), WEIGHT(f), BESTS(f)]).slice(0, 3);
+  const lines = some([INTAKE(f), PROTEIN(f), SESSIONS(f), WEIGHT(f)]).slice(0, 3);
   // too little to say: two lines are still due
   lines.push(...['Log a few more days and this recap fills in.', 'Each day you log makes the next recap sharper.'].slice(0, Math.max(0, 2 - lines.length)));
   // a week with a session done reads as training; none done yet is a week still to build on
   const trained = !!f.sessions && !/^0\b/.test(f.sessions.value);
-  return reply({ headline: f.new_bests ? 'A week of new bests' : trained ? 'Training showed up' : 'A week you can build on', lines });
+  return reply({ headline: trained ? 'Training showed up' : 'A week you can build on', lines });
 }
 
 function checkin(f: CoachFacts) {
@@ -34,12 +32,6 @@ function checkin(f: CoachFacts) {
     : outcome.includes('weigh-ins') ? 'A few more weigh-ins and your next check-in can read your trend.'
     : 'So your target stays where it is.';
   return reply({ lines: [first, second] });
-}
-
-function session(f: CoachFacts) {
-  const change = f.volume_change?.value ?? '';
-  const headline = f.new_bests ? 'A new best on the bar' : change.startsWith('+') ? 'Stronger than last time' : change.startsWith('-') ? 'A lighter session' : 'Session logged';
-  return reply({ headline, lines: f.volume && f.sets ? [`You lifted ${slot('volume')} across ${slot('sets')} sets.`] : [] });
 }
 
 /** The 3 candidates with the most protein per kcal, each with a reason by rank */
@@ -58,7 +50,7 @@ function ask({ facts: f, question = '' }: CoachInput) {
     [/protein/, [PROTEIN(f)]],
     [/weight|trend|scale|kg|lb/, [WEIGHT(f)]],
     [/calor|kcal|intake|eat|food/, [INTAKE(f)]],
-    [/train|session|workout|lift|gym|best/, [SESSIONS(f), BESTS(f)]],
+    [/train|session|workout|lift|gym|best/, [SESSIONS(f)]],
   ];
   const matched = topics.filter(([re]) => re.test(q));
   const lines = some(matched.flatMap(([, l]) => l)).slice(0, 2);
@@ -70,6 +62,6 @@ export const mockCoach: CoachProvider = {
   model: 'mock',
   async write(i) {
     if (i.kind === 'program') return mockProgram(i);
-    return i.kind === 'week' ? week(i.facts) : i.kind === 'checkin' ? checkin(i.facts) : i.kind === 'session' ? session(i.facts) : i.kind === 'gap' ? gap(i) : ask(i);
+    return i.kind === 'week' ? week(i.facts) : i.kind === 'checkin' ? checkin(i.facts) : i.kind === 'gap' ? gap(i) : ask(i);
   },
 };

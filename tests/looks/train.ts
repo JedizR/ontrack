@@ -1,0 +1,40 @@
+import type { Look } from '../../scripts/look.ts';
+import { open } from '../e2e/helpers.ts';
+import { trained } from './trained.ts';
+
+const look: Look = async ({ page, shot }) => {
+  await open(page, '/', trained(9));
+  await page.getByTestId('tab-1').click();
+  await page.waitForTimeout(1600);
+  await shot('train');
+  await page.getByTestId('train-session-done').first().click();
+  await page.waitForTimeout(1000);
+  await shot('one done');
+  await page.getByTestId('train-session-done').nth(1).click();
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => scrollTo(0, 260));
+  await shot('both done');
+  await page.getByTestId('train-day-3').click();
+  await page.waitForTimeout(700);
+  await page.getByTestId('train-move').click();
+  await page.waitForTimeout(600);
+  await shot('thursday, move');
+  await page.getByTestId('train-day-3').click();
+  await page.waitForTimeout(600);
+  await page.getByTestId('train-day-4').evaluate((el) => scrollBy(0, el.getBoundingClientRect().top - innerHeight / 2));
+  await page.waitForTimeout(200);
+  // held and carried over Friday
+  const b = (await page.getByTestId('train-day-5').boundingBox())!;
+  await page.mouse.move(b.x + 60, b.y + 24); await page.mouse.down(); await page.waitForTimeout(450);
+  await page.mouse.move(b.x + 60, b.y - 20, { steps: 5 }); await page.mouse.move(b.x + 62, b.y - 74, { steps: 8 }); await page.waitForTimeout(450);
+  await shot('carried');
+  await page.mouse.up(); await page.waitForTimeout(900);
+  await shot('dropped');
+  await page.getByTestId('train-day-1').click();
+  await page.waitForTimeout(700);
+  await shot('a rest day');
+  await page.evaluate(() => scrollTo(0, 9999));
+  await page.waitForTimeout(500);
+  await shot('bottom');
+};
+export default look;

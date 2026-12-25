@@ -1,8 +1,7 @@
-// Thai dishes and their variants (docs/AI-THAI.md). The model reports a dish, its protein and what came with it; this
-// finds the food table's entry for that plate, deterministically, from the names and aliases the table already has.
-import foods from '../../src/lib/data/foods.json' with { type: 'json' };
-import { V } from '../../src/lib/model/engine/constants.js';
-import { compact, fold, norm } from '../../shared/text.js';
+// Thai dishes and variants: from dish, protein and extras to the food table's plate, deterministically (docs/FOOD-AI.md).
+import foods from '../../src/core/tables/foods.json' with { type: 'json' };
+import { V } from '../../src/core/engine/constants.js';
+import { compact, fold, norm } from '../../src/core/text.js';
 import { EXTRAS, PROTEINS, type ModelItem } from './schema.js';
 
 type Protein = Exclude<(typeof PROTEINS)[number], 'none'>;

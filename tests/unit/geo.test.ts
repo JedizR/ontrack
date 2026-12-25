@@ -1,7 +1,7 @@
 // The food map's positions (S1, F17): GPS read from a photo's Exif, rounded to about 100 m, pins grouped by zoom.
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { clusterPins, currentPosition, photoPosition, roundPosition, wrapBox, type Position } from '../../src/lib/geo';
+import { clusterPins, currentPosition, photoPosition, roundPosition, wrapBox, type Position } from '$data/geo';
 
 /** A JPEG's start, an APP1 Exif segment whose TIFF block has a GPS directory, and its end. dms: degrees, minutes, seconds. */
 function jpegWithGps(lat: number[], latRef: string, lng: number[], lngRef: string, le: boolean) {

@@ -1,14 +1,14 @@
-// Photo and text analysis behind one interface (ARCHITECTURE A10): `gemini` in production, `mock` for dev and tests.
+// The vision model behind one interface: `gemini` in production, `mock` for dev and tests.
 import { env } from '../env.js';
 
-/** `label`: read a nutrition label (B1) instead of naming a meal's food */
+/** `label`: read a nutrition label instead of naming a meal's food */
 export type VisionInput = { image?: Uint8Array; text?: string; locale: string; hint?: string; label?: true; signal?: AbortSignal };
 export interface VisionProvider {
   /** the model id recorded with each analysis */
   model: string;
   /** the model's reply, parsed but not yet validated. Throws `{ status }` on an HTTP failure. */
   analyze(input: VisionInput): Promise<unknown>;
-  /** R7: a WAV of speech written down word for word, in the languages spoken. Throws `{ status }` on an HTTP failure. */
+  /** a WAV of speech written down word for word, in the languages spoken. Throws `{ status }` on an HTTP failure. */
   transcribe(audio: Uint8Array, signal?: AbortSignal): Promise<string>;
 }
 

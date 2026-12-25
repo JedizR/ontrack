@@ -1,6 +1,5 @@
-// The rule that makes the coach safe (TECH-SPEC section 7b): the model never writes a digit. A number is `{{id}}`, one of
-// the request's fact ids. Anything else is refused, so the model cannot change a number the engine computed.
-import type { CoachKind, CoachPick, CoachRequest, CoachText } from '../../shared/coach.js';
+// The slot rule: the model never writes a digit, only `{{id}}` of a fact it was given, so it cannot change an engine number.
+import type { CoachKind, CoachPick, CoachRequest, CoachText } from '../../src/core/coach-api.js';
 import { modelOutput } from './prompt.js';
 
 export type Checked = { ok: true; text: CoachText; picks?: CoachPick[] } | { ok: false; why: string };
@@ -10,7 +9,6 @@ const bad = (why: string): Checked => ({ ok: false, why });
 const RULES: Record<Exclude<CoachKind, 'gap'>, { headline: number; lines: [number, number]; words: number }> = {
   week: { headline: 6, lines: [2, 3], words: 40 },
   checkin: { headline: 0, lines: [1, 2], words: 40 },
-  session: { headline: 8, lines: [0, 1], words: 40 },
   // Ask Ontrack (27 Nov): super concise
   ask: { headline: 0, lines: [1, 2], words: 45 },
 };
@@ -34,7 +32,7 @@ export function slotProblem(s: string, slots: ReadonlySet<string>, digits = fals
 }
 
 /**
- * Ask's plain numbers (R8) are for general facts only: never a calorie amount to aim for, and never one of the user's own
+ * Ask's plain numbers are for general facts only: never a calorie amount to aim for, and never one of the user's own
  * numbers copied out of its slot (two or more digits, so "2 eggs" is fine). Null when the line is fine.
  */
 export function askNumberProblem(s: string, facts: CoachRequest['facts']) {

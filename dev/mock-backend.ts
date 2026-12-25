@@ -6,19 +6,19 @@
 import type { Connect, Plugin } from 'vite';
 import { createHash } from 'node:crypto';
 import * as z from 'zod/mini';
-import { mealSchema, productSchema, recSchema, socialSchema, type Rec } from '../shared/records.ts';
-import { SEARCH_MAX, SHARED_MAX, type Friend, type Person, type SharedMeal } from '../src/lib/backend/types.ts';
+import { mealSchema, productSchema, recSchema, socialSchema, type Rec } from '../src/core/records.ts';
+import { SEARCH_MAX, SHARED_MAX, type Friend, type Person, type SharedMeal } from '../src/data/backend/types.ts';
 import { analyze } from '../server/handlers/analyze.ts';
 import { coach } from '../server/handlers/coach.ts';
 import { billing } from '../server/handlers/billing.ts';
-import { FREE, FREE_ADVICE_PER_MONTH, FREE_AI_PER_DAY, TRIAL_DAYS, type Billing } from '../shared/plans.ts';
+import { FREE, FREE_ADVICE_PER_MONTH, FREE_AI_PER_DAY, TRIAL_DAYS, type Billing } from '../src/core/plans.ts';
 import type { StripeCall } from '../server/stripe.ts';
 import { envInt } from '../server/env.ts';
 import { fixture, isFixture, mockProvider } from '../server/vision/mock.ts';
 import { mockCoach } from '../server/coach/mock.ts';
 import { isOutcome, seedRecords } from './seed.ts';
-import { today } from '../src/lib/model/dates.ts';
-// Open Food Facts answers for the scanner (B1), as read on 12 November 2026 (open data under the ODbL); one is made up
+import { lastWeek, today } from '../src/core/dates.ts';
+// Open Food Facts answers for the scanner, as read on 12 November 2026 (open data under the ODbL); one is made up
 import mama from '../tests/fixtures/off/8850987101021.json' with { type: 'json' };
 import dutchMill from '../tests/fixtures/off/8851717040016.json' with { type: 'json' };
 import whey from '../tests/fixtures/off/0748927028669.json' with { type: 'json' };
@@ -33,10 +33,10 @@ const PAGE_MAX = 1000;
 
 type Row = { userId: string; rec: Rec; ts: number };
 /** What the database publishes from records (supabase/migrations/0005_social.sql), and friendships keyed requester|addressee */
-type Published = { profiles: Map<string, Person & { showProgram: boolean }>; programs: Map<string, unknown>; shared: Map<string, SharedMeal>; friends: Map<string, { requester: string; addressee: string; accepted: boolean; yesAt?: number }> };
+type Published = { profiles: Map<string, Person & { showProgram: boolean }>; programs: Map<string, unknown>; shared: Map<string, SharedMeal>; friends: Map<string, { requester: string; addressee: string; accepted: boolean; yesAt?: number }>; /** 0008_shared_weeks.sql */ weeks: Map<string, string[]> };
 /** vision: the fixture every analysis returns until cleared; ai: analyses per user and day, aiFrom where a count starts.
  * thumbs are keyed by storage path, `<userId>/<name>.jpg` */
-/** billing (R5): each user's plan; `pro` is the plan of a user with none yet (tests seed Pro, the dev server starts free) */
+/** billing: each user's plan; `pro` is the plan of a user with none yet (tests seed Pro, the dev server starts free) */
 type Space = Published & { demo: boolean; epoch: number; rows: Map<string, Row>; thumbs: Map<string, ArrayBuffer>; lastTs: number; vision: string | null; ai: Map<string, number>; aiFrom: number; billing: Map<string, Billing>; pro: boolean; barcodes: Map<string, unknown> };
 type Token = { u: string; e: string; ep: number; s: string };
 
@@ -63,6 +63,7 @@ const visionBody = z.object({ fixture: z.optional(z.nullable(z.string())), used:
 const handleBody = z.object({ handle: z.string() });
 const searchBody = z.object({ prefix: z.string() });
 const userBody = z.object({ id: z.string() });
+const weekBody = z.object({ days: z.nullable(z.array(z.iso.date()).check(z.maxLength(7))) });
 const barcode = z.string().check(z.regex(/^[0-9]{8,14}$/));
 const barcodeBody = z.object({ code: barcode });
 const addBarcodeBody = z.object({ code: barcode, product: productSchema });
@@ -73,7 +74,7 @@ const publishable = (r: Rec) =>
 const round = (n: number, places: number) => Math.round(n * 10 ** places) / 10 ** places;
 
 const planOf = (space: Space, userId: string): Billing => space.billing.get(userId) ?? (space.pro ? { tier: 'pro' } : FREE);
-/** Stripe in memory (R5): Checkout comes straight back paid, as the 0 THB preview does, into the trial. Only the calls server/handlers/billing.ts makes. */
+/** Stripe in memory: Checkout comes straight back paid, as the 0 THB preview does, into the trial. Only the calls server/handlers/billing.ts makes. */
 function fakeStripe(space: Space, userId: string): StripeCall {
   const sub = (interval: string, cancel = false) => ({
     id: `sub_mock_${userId}`, status: 'trialing', customer: `cus_mock_${userId}`, cancel_at_period_end: cancel,
@@ -94,6 +95,7 @@ function publish(space: Space, userId: string, rec: Rec) {
   if (rec.collection === 'social') {
     if (rec.deleted) {
       space.profiles.delete(userId);
+      space.weeks.delete(userId);
       for (const [k, f] of space.friends) if (f.requester === userId || f.addressee === userId) space.friends.delete(k);
     } else {
       const was = space.profiles.get(userId);
@@ -136,9 +138,12 @@ const DEMO_YES_MS = 4000;
 export function createMockServer() {
   const spaces = new Map<string, Space>();
   const spaceOf = (name: string) => {
-    if (!spaces.has(name)) spaces.set(name, { demo: name === 'default', epoch: 0, rows: new Map(), thumbs: new Map(), lastTs: 0, vision: null, ai: new Map(), aiFrom: 0, billing: new Map(), pro: false, profiles: new Map(), programs: new Map(), shared: new Map(), friends: new Map(), barcodes: new Map() });
+    if (!spaces.has(name)) spaces.set(name, { demo: name === 'default', epoch: 0, rows: new Map(), thumbs: new Map(), lastTs: 0, vision: null, ai: new Map(), aiFrom: 0, billing: new Map(), pro: false, profiles: new Map(), programs: new Map(), shared: new Map(), friends: new Map(), weeks: new Map(), barcodes: new Map() });
     const space = spaces.get(name)!;
-    if (space.demo && !space.profiles.size) for (const [handle, who] of DEMO) space.profiles.set(demoId(handle), { id: demoId(handle), handle, name: who, photo: null, showProgram: false });
+    if (space.demo && !space.profiles.size) for (const [i, [handle, who]] of DEMO.entries()) {
+      space.profiles.set(demoId(handle), { id: demoId(handle), handle, name: who, photo: null, showProgram: false });
+      space.weeks.set(demoId(handle), lastWeek(today()).slice(i)); // days on the board, a different number each
+    }
     return space;
   };
   /** A write as the database takes it: a stale or repeated one is skipped (sync rule 2). */
@@ -199,7 +204,7 @@ export function createMockServer() {
       return json(200, { ok: true });
     }
     if (path === '/plan') {
-      // tests: { pro } sets the plan of every user in the space without one of their own (R5)
+      // tests: { pro } sets the plan of every user in the space without one of their own
       const b = await body(planBody);
       if (!b.success) return fail(400, 'bad_request');
       space.pro = b.data.pro;
@@ -338,6 +343,17 @@ async function social(space: Space, me: string, op: string, req: Request): Promi
     const inside = (m: SharedMeal) => m.lat >= south && m.lat <= north && (west <= east ? m.lng >= west && m.lng <= east : m.lng >= west || m.lng <= east);
     const meals = [...space.shared.values()].filter((m) => sees(space, me, m.owner) && inside(m)).sort((a, z) => z.takenAt.localeCompare(a.takenAt));
     return ok({ meals: meals.slice(0, SHARED_MAX) });
+  }
+  if (op === 'weeks') {
+    const mine = space.weeks.get(me);
+    return ok({ weeks: mine ? Object.fromEntries([...space.weeks].filter(([owner]) => sees(space, me, owner))) : {} });
+  }
+  if (op === 'showWeek') {
+    const b = await body(weekBody);
+    if (!b.success || !space.profiles.has(me)) return fail(400, 'bad_request');
+    if (b.data.days) space.weeks.set(me, b.data.days);
+    else space.weeks.delete(me);
+    return ok();
   }
   // Backend.products: every user in the space reads them all; the first one added for a barcode stays (0007_advice_barcodes.sql)
   if (op === 'barcode') {

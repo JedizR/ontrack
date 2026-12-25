@@ -1,0 +1,46 @@
+import type { Look } from '../../scripts/look.ts';
+import { openDraft, rulerType } from '../e2e/helpers.ts';
+
+/** The pages fewer people meet: the drop, the other goals, the advice, the age limit, feet and pounds, experience, a doctor first. */
+const look: Look = async ({ page, shot }) => {
+  const rest = () => page.waitForTimeout(1050);
+  const tap = async (...ids: string[]) => { for (const id of ids) await page.getByTestId(id).click(); await rest(); };
+  await openDraft(page, {});
+  await rest();
+  await tap('goal-more');
+  await shot('other goals');
+  await page.getByTestId('choice-gain').click();
+  await page.waitForTimeout(60);
+  await shot('the line climbs');
+  await tap('continue', 'screen-eatingDisorder', 'continue');
+  await shot('support first');
+  await tap('back', 'screen-eatingDisorder', 'screen-pregnant', 'continue');
+  await shot('advice');
+  await tap('back', 'screen-none', 'continue', 'choice-male', 'continue');
+  await rulerType(page, 'ruler-year', '1850'); await rest();
+  await shot('out of range');
+  await rulerType(page, 'ruler-year', '2012');
+  await tap('continue');
+  await shot('too young');
+  await tap('back');
+  await rulerType(page, 'ruler-year', '1990');
+  await tap('continue');
+  await page.getByRole('radio', { name: 'Imperial' }).click();
+  await rest();
+  await shot('feet');
+  await tap('continue');
+  await rulerType(page, 'ruler-weight', '105'); await rest();
+  await shot('pounds');
+  await tap('continue');
+  await shot('goal weight, gaining');
+  await tap('continue', 'choice-physical', 'continue', 'days-5', 'continue', 'choice-both', 'continue');
+  await shot('experience');
+  await tap('choice-beginner', 'continue');
+  await page.getByTestId('your-plan').waitFor();
+  await page.waitForTimeout(1900);
+  await page.getByRole('radio', { name: 'Faster' }).click(); await rest();
+  await shot('plan, faster');
+  await tap('tune-goalweight');
+  await shot('goal weight card');
+};
+export default look;

@@ -1,5 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { seedRecords, type Outcome } from '../../dev/seed';
+import type { Draft } from '../../src/core/draft';
+import { addDays, weekdayOf } from '../../src/core/dates';
 
 export const TODAY = '2026-11-11';
 
@@ -15,7 +17,7 @@ export async function open(page: Page, path = '/', records?: Seed[]) {
   return s;
 }
 
-/** R5: the plan of every account in a mock space that has none of its own. */
+/** the plan of every account in a mock space that has none of its own. */
 export const setPlan = (page: Page, s: string, plan: 'free' | 'pro') =>
   page.request.post('/__mock/plan', { headers: { 'x-mock-space': s }, data: { pro: plan === 'pro' } }).then((r) => expect(r.ok()).toBe(true));
 
@@ -23,19 +25,10 @@ export const setPlan = (page: Page, s: string, plan: 'free' | 'pro') =>
 export const vision = (page: Page, s: string | undefined, o: { fixture?: string | null; used?: number }) =>
   page.request.post('/__mock/vision', { headers: { 'x-mock-space': s ?? 'default' }, data: o }).then((r) => expect(r.ok()).toBe(true));
 
-/** Take a photo from the Add sheet's Photo tile: the camera is a file chooser in tests. */
-export async function takePhoto(page: Page) {
-  await page.getByTestId('add').click();
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByTestId('add-photo').click();
-  await (await chooser).setFiles('tests/fixtures/meal.jpg');
-  await expect(page.getByTestId('review-sheet')).toBeVisible();
-}
-
 /** The dev server compiles the lazy onboarding chunk on first request, which is slow with every worker asking at once. */
 const FIRST_PAINT = 15_000;
 
-/** Wait for the landing page (L1), the first screen of a signed out browser. */
+/** Wait for the landing page, the first screen of a signed out browser. */
 export const toLanding = (page: Page) => expect(page.getByTestId('landing')).toBeVisible({ timeout: FIRST_PAINT });
 
 /** Open the app signed out, in a fresh browser: the landing page. */
@@ -51,6 +44,15 @@ export async function openFresh(page: Page, s = space('fresh')) {
 export async function startPlan(page: Page) {
   await page.getByTestId('landing-start').click();
   await expect(page.getByTestId('step-goal')).toBeVisible({ timeout: FIRST_PAINT });
+}
+
+/** Onboarding opened on a draft: any page of it, without the landing page and the pages before. A reload keeps what the app saved. */
+export async function openDraft(page: Page, draft: Partial<Draft>, ui = {}) {
+  await page.clock.setFixedTime(new Date(`${TODAY}T10:00:00+07:00`));
+  await useSpace(page, space('draft'));
+  await page.addInitScript((v) => { if (!localStorage.getItem('ot-ui')) localStorage.setItem('ot-ui', v); }, JSON.stringify({ draft: { at: 'goal', units: 'metric', ...draft }, ...ui }));
+  await page.goto('/');
+  await expect(page.getByTestId('onboarding')).toBeVisible({ timeout: FIRST_PAINT });
 }
 
 /** Seed per-device prefs (theme, text size, last tab) before the app loads, over what the app saved itself. */
@@ -82,13 +84,9 @@ export async function swipeAt(page: Page, dx: number, at: { x?: number; y?: numb
 export const EMAIL = 'me@example.com';
 /** A fresh world on the mock backend for one test; two contexts in one space are two phones on one account. */
 export const space = (name: string) => `e2e-${name}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-// Today's one-time style card (20 Nov) is answered in every test (here and in seedAccount) unless the test asks for it
-// with showStyleCard first. Inlined: an init script runs in the page, without this file's functions.
 export const useSpace = (page: Page, s: string) => page.addInitScript((v) => {
   localStorage.setItem('ontrack:mock-space', v);
-  if (!(window as unknown as { __styleCard?: boolean }).__styleCard) localStorage.setItem('ot-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ot-ui') ?? '{}'), stylePicked: true }));
 }, s);
-export const showStyleCard = (page: Page) => page.addInitScript(() => { (window as unknown as { __styleCard?: boolean }).__styleCard = true; });
 
 /**
  * Sign in through the sheet with the mock's code. Opens the sheet from the avatar, or from the landing page, unless it is open.
@@ -132,7 +130,7 @@ export const MEALS: Seed[] = [
   { collection: 'saved', id: 'sv1', updatedAt: 1, data: { title: 'Usual breakfast', items: [{ name: 'Oats', grams: 80, kcal: 303, protein: 10.5, carbs: 54, fat: 5.5, source: 'db' }], uses: 3, lastUsedAt: at('2026-11-09', '08:00') } },
 ];
 
-/** N2: whey (a 32 g scoop, 120 kcal) and creatine, each logged on TODAY: whey 2 scoops with 250 g whole milk, creatine taken. */
+/** whey (a 32 g scoop, 120 kcal) and creatine, each logged on TODAY: whey 2 scoops with 250 g whole milk, creatine taken. */
 export const SUPPLEMENTS: Seed[] = [
   { collection: 'supplement', id: 'sup-whey', updatedAt: 1, data: { name: 'Whey protein', kind: 'whey', scoopG: 32, perScoop: { kcal: 120, protein: 24, carbs: 3, fat: 1.5 }, lastScoops: 2, lastMix: { foodId: 'milk-whole', grams: 250 } } },
   { collection: 'supplement', id: 'sup-creatine', updatedAt: 1, data: { name: 'Creatine', kind: 'creatine', scoopG: 5, perScoop: { kcal: 0, protein: 0, carbs: 0, fat: 0 }, lastScoops: 1 } },
@@ -148,7 +146,7 @@ export async function seedAccount(page: Page, o: { space?: string; email?: strin
   const s = o.space ?? space('seed');
   const email = o.email ?? EMAIL;
   const headers = { 'x-mock-space': s };
-  // R5: a seeded account is on Pro unless the test asks for the free plan, so the AI works as before the paywall
+  // a seeded account is on Pro unless the test asks for the free plan, so the AI works as before the paywall
   await setPlan(page, s, o.plan ?? 'pro');
   const session = (await (await page.request.post('/__mock/auth/verify', { headers, data: { email, code: '123456' } })).json()) as { token: string; userId: string };
   // the mock takes at most 100 records a push, as the sync engine sends them
@@ -157,7 +155,8 @@ export async function seedAccount(page: Page, o: { space?: string; email?: strin
   const signedIn = o.signedIn === false ? '' : JSON.stringify({ token: session.token, userId: session.userId, email });
   await page.addInitScript(([sp, sess]) => {
     localStorage.setItem('ontrack:mock-space', sp);
-    if (!(window as unknown as { __styleCard?: boolean }).__styleCard) localStorage.setItem('ot-ui', JSON.stringify({ ...JSON.parse(localStorage.getItem('ot-ui') ?? '{}'), stylePicked: true }));
+    // a screen that does not build shows Vite's overlay over every other one
+    if (!customElements.get('vite-error-overlay')) customElements.define('vite-error-overlay', class extends HTMLElement { close() {} });
     if (sess && !sessionStorage.getItem('ot-seeded')) {
       sessionStorage.setItem('ot-seeded', '1');
       localStorage.setItem('ontrack:mock-session', sess);
@@ -176,36 +175,49 @@ export async function openSeeded(page: Page, outcome: Outcome, path = '/') {
 }
 
 /**
- * Type a value into a wheel: Enter on its first column opens the field (as tapping the band does), then type and Enter.
- * The keyboard path, because Playwright scrolls a tapped row into view first, which moves the wheel under the tap.
+ * The seeder's account, begun five months ago and losing 0.06 kg a day to a goal weight, 500 kcal more on a Saturday or a Sunday; the last
+ * weeks' dinners say they have a photo.
  */
-export async function wheelType(page: Page, testid: string, value: string) {
-  const wheel = page.getByTestId(testid);
-  await wheel.getByRole('slider').first().press('Enter');
-  const field = wheel.getByRole('textbox');
-  await field.fill(value);
-  await field.press('Enter');
-  await expect(field).toHaveCount(0);
+export function longAccount(days = 150): Seed[] {
+  const recs = seedRecords('raise', TODAY).filter((r) => !['weight', 'meal'].includes(r.collection)), start = addDays(TODAY, 1 - days);
+  for (const r of recs) if (r.id === 'seed-plan') r.data = { ...(r.data as object), effectiveFrom: start, goal: 'lose', ratePctPerWeek: 0.6, delta: -400, goalWeightKg: 64 };
+  for (let i = 0; i < days; i++) {
+    const date = addDays(start, i), late = weekdayOf(date) > 4;
+    if (i % 3 !== 1) recs.push({ collection: 'weight', id: `weight:${date}`, updatedAt: 1, data: { date, kg: Math.round((78 - 0.06 * i + 0.4 * Math.sin(i * 2.4)) * 10) / 10 } });
+    if (i % 9 !== 4) for (const [n, kcal] of [500, 600, (late ? 1000 : 500) + ((i * 37) % 160)].entries()) recs.push({ collection: 'meal', id: `long-${i}-${n}`, updatedAt: 1, data: { date, at: `${date}T0${2 + 3 * n}:00:00.000Z`, title: 'Pad kra pao', method: 'photo', ...(n === 2 && i > days - 50 ? { thumb: true } : {}), items: [{ name: 'Pad kra pao', kcal, protein: 40, carbs: 60, fat: 15, source: 'db' }] } });
+  }
+  return recs.map((r) => ({ ...r, updatedAt: 2 })); // over SEED's own profile, plan and program
 }
 
-/** The wheel sheet: type a value and save it. */
+/** Type a value on a ruler: its figure is the field. */
+export async function rulerType(page: Page, testid: string, value: string) {
+  const field = page.getByTestId(testid).getByRole('textbox');
+  await field.fill(value);
+  await field.press('Enter');
+}
+
+/** The cards behind the dock answer once they have come up, and only at the top of the page: Playwright scrolls it by
+ * itself whenever something is in the way of a click. */
+export async function dealPile(page: Page) {
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect(page.getByTestId('pile')).toHaveCSS('pointer-events', 'auto');
+  await page.getByTestId('pile').click();
+}
+
+/** The ruler's card: type a value and save it. */
 export async function pickerSave(page: Page, value: string) {
   await expect(page.getByTestId('picker')).toBeVisible();
-  await wheelType(page, 'picker-wheel', value);
+  await rulerType(page, 'picker-ruler', value);
   await page.getByTestId('picker-save').click();
   await expect(page.getByTestId('picker')).toBeHidden();
 }
 
-/** A native field, filled. */
-export const fieldFill = (page: Page, testid: string, value: string) => page.getByTestId(testid).fill(value);
-
 export type Answers = {
-  /** weight and recomp are the two behind "Other goals" (U1a) */
+  /** weight and recomp are the two behind "Other goals" */
   goal: 'gain' | 'lose' | 'maintain' | 'weight' | 'recomp';
   screening?: ('pregnant' | 'medical' | 'eatingDisorder')[];
   sex?: 'male' | 'female' | 'unspecified';
   year?: string;
-  /** the tests' phone says en-US, so the screen starts in imperial; metric unless said */
   units?: 'metric' | 'imperial';
   /** cm, or feet and inches as "5 6" */
   height?: string;
@@ -224,7 +236,7 @@ export type Answers = {
 /** The pace control's label for a rate (SCIENCE.md section 6). */
 export const PACE = { lose: { 0.25: 'Gentle', 0.5: 'Steady', 0.75: 'Faster' }, gain: { 0.25: 'Lean', 0.5: 'Standard', 0.75: 'Faster' } } as const;
 
-/** A single answer: the tap selects it, Continue moves on (U1a). */
+/** A single answer: the tap selects it, Continue moves on. */
 export async function choose(page: Page, testid: string) {
   await page.getByTestId(testid).click();
   await expect(page.getByTestId(testid)).toHaveAttribute('aria-checked', 'true');
@@ -248,22 +260,16 @@ export async function onboard(page: Page, a: Answers) {
 
   await choose(page, `choice-${a.sex ?? 'male'}`);
   await expect(page.getByTestId('step-born')).toBeVisible();
-  await wheelType(page, 'wheel-year', a.year ?? '2001');
+  await rulerType(page, 'ruler-year', a.year ?? '2001');
   await page.getByTestId('continue').click();
-  await expect(page.getByTestId('step-body')).toBeVisible();
-  if (a.units === 'imperial') {
-    await page.getByRole('radio', { name: 'Imperial' }).click();
-    const [ft, inches] = (a.height ?? '5 9').split(' ');
-    await wheelType(page, 'wheel-height-ft', ft);
-    await wheelType(page, 'wheel-height-in', inches);
-    await wheelType(page, 'wheel-weight', a.weight ?? '132');
-  } else {
-    await page.getByRole('radio', { name: 'Metric' }).click();
-    await wheelType(page, 'wheel-height', a.height ?? '175');
-    await wheelType(page, 'wheel-weight', a.weight ?? '60');
-  }
+  await expect(page.getByTestId('step-height')).toBeVisible();
+  const imperial = a.units === 'imperial';
+  if (imperial) await page.getByRole('radio', { name: 'Imperial' }).click();
+  await rulerType(page, 'ruler-height', a.height ?? (imperial ? '5 9' : '175'));
   await page.getByTestId('continue').click();
-  // R2: a goal to change weight asks for a goal weight next; skipped here, so the plans the tests expect stay as they were
+  await rulerType(page, 'ruler-weight', a.weight ?? (imperial ? '132' : '60'));
+  await page.getByTestId('continue').click();
+  // a goal to change weight asks for a goal weight next, skipped here
   const goalStep = page.getByTestId('step-goal-weight');
   await expect(goalStep.or(page.getByTestId('step-move'))).toBeVisible();
   if (await goalStep.isVisible()) await page.getByTestId('goal-skip').click();
@@ -277,111 +283,8 @@ export async function onboard(page: Page, a: Answers) {
   const plan = page.getByTestId('your-plan');
   await expect(exp.or(page.getByTestId('building')).or(plan)).toBeVisible();
   if (await exp.isVisible()) await choose(page, `choice-${a.experience ?? 'beginner'}`);
-  await expect(plan).toBeVisible({ timeout: 15_000 }); // Building your plan plays for about 4 s (O2)
+  await expect(plan).toBeVisible({ timeout: 15_000 }); // building it takes about 4 s
   const goal = a.goal === 'weight' ? 'gain' : a.goal;
   if (a.pace !== undefined && goal !== 'maintain' && goal !== 'recomp') await page.getByTestId('plan-pace').getByRole('radio', { name: PACE[goal][a.pace as 0.5] }).click();
 }
 
-/** Open every disclosure in the page or sheet. */
-export async function openDisclosures(page: Page, within = page.locator('body')) {
-  const closed = within.locator('button[aria-expanded="false"][aria-controls^="d"]');
-  for (let n = await closed.count(); n > 0; n = await closed.count()) {
-    await closed.first().click();
-    await expect(closed).toHaveCount(n - 1);
-  }
-}
-
-/**
- * DESIGN.md section 6, corners nest (U1b, U2), measured on whatever is on screen:
- * - a shape 10 or less inside another's rounded corner sits the same gap from both edges and has the outer radius less
- *   the gap, so the two curves run parallel (a full pill in a pill does by itself);
- * - at any gap, no shape's corner reaches past the curve of a corner it sits in, unless that parent clips it.
- * A shape is anything drawn: a fill, a picture or a border, and a fill that only shows while pressed (a row's grey). A
- * fill the same as its parent's, with no edge or shadow, shows no corner; one that exactly fills a parent which clips
- * takes the parent's shape, and one inside something else that clips is that thing's to answer for. The landing page
- * is L4's.
- */
-export const unnested = (page: Page) => page.evaluate(() => {
-  const clear = (c: string) => /rgba\([^)]*, 0\)|transparent/.test(c);
-  const pressedSel: string[] = [];
-  const walk = (rules: CSSRuleList) => {
-    for (const r of rules) {
-      if (r instanceof CSSStyleRule && r.selectorText.includes(':active') && (r.style.backgroundColor || r.style.background)) pressedSel.push(r.selectorText.replaceAll(':active', ''));
-      if ('cssRules' in r) walk((r as CSSGroupingRule).cssRules);
-    }
-  };
-  for (const sheet of document.styleSheets) { try { walk(sheet.cssRules); } catch { /* another origin's sheet */ } }
-  // one selector list, of the rules this browser can match, so each element is matched once
-  const pressedAll = pressedSel.filter((sel) => { try { document.body.matches(sel); return true; } catch { return false; } }).join(', ');
-  const pressable = (e: Element) => !!pressedAll && e.matches(pressedAll);
-  const clipCache = new Map<Element, boolean>();
-  const clipping = (e: Element) => { let c = clipCache.get(e); if (c === undefined) clipCache.set(e, (c = getComputedStyle(e).overflow !== 'visible')); return c; };
-  const name = (e: Element) => e.getAttribute('data-testid') ?? `${e.tagName.toLowerCase()}.${e.className.toString().slice(0, 40)}`;
-  type Shape = { e: Element; r: DOMRect; radii: number[]; clips: boolean; fill: string; edge: boolean; pressed: boolean };
-  const CORNERS = ['top-left', 'top-right', 'bottom-right', 'bottom-left'];
-  // a pressed fill carried past the row's box by its pseudo elements (`bleed`) reaches as far as they do
-  const reach = (e: Element, r: DOMRect) => {
-    const [b, a] = [getComputedStyle(e, '::before'), getComputedStyle(e, '::after')];
-    const up = b.content !== 'none' && b.position === 'absolute' ? Math.max(0, -parseFloat(b.top) || 0) : 0;
-    const down = a.content !== 'none' && a.position === 'absolute' ? Math.max(0, -parseFloat(a.bottom) || 0) : 0;
-    return new DOMRect(r.x, r.y - up, r.width, r.height + up + down);
-  };
-  const shapes: Shape[] = [];
-  for (const e of document.querySelectorAll('body *')) {
-    if (e.closest('[data-testid="landing"]')) continue;
-    const cs = getComputedStyle(e);
-    const r = e.getBoundingClientRect();
-    if (!r.width || !r.height || cs.visibility === 'hidden' || cs.opacity === '0') continue;
-    const edge = (parseFloat(cs.borderTopWidth) > 0 && !clear(cs.borderTopColor)) || cs.boxShadow !== 'none';
-    const filled = cs.backgroundImage !== 'none' || !clear(cs.backgroundColor) || (parseFloat(cs.borderTopWidth) > 0 && !clear(cs.borderTopColor));
-    const pressed = !filled && pressable(e);
-    if (!filled && !pressed) continue;
-    const p = e.parentElement!;
-    const b = p.getBoundingClientRect();
-    if (getComputedStyle(p).overflow !== 'visible' && Math.abs(r.left - b.left) + Math.abs(r.top - b.top) + Math.abs(r.right - b.right) + Math.abs(r.bottom - b.bottom) < 1) continue;
-    const radii = CORNERS.map((c) => Math.min(parseFloat(cs.getPropertyValue(`border-${c}-radius`)) || 0, r.width / 2, r.height / 2));
-    shapes.push({ e, r: pressed ? reach(e, r) : r, radii, clips: cs.overflow !== 'visible', fill: `${cs.backgroundColor} ${cs.backgroundImage}`, edge, pressed });
-  }
-  const bad: string[] = [];
-  let checked = 0;
-  for (const outer of shapes) {
-    const o = outer.r;
-    for (const inner of shapes) {
-      if (inner === outer || outer.pressed || !outer.e.contains(inner.e)) continue;
-      // something between them that cuts the inner shape (a sheet's scrolling list) decides what shows of it; one that
-      // clips but holds it whole (a button round a panel, whose overflow engines report differently) changes nothing
-      const i0 = inner.r;
-      let between = inner.e.parentElement;
-      const cuts = (b: Element) => { const c = b.getBoundingClientRect(); return i0.left < c.left - 0.5 || i0.right > c.right + 0.5 || i0.top < c.top - 0.5 || i0.bottom > c.bottom + 0.5; };
-      while (between && between !== outer.e && !(clipping(between) && cuts(between))) between = between.parentElement;
-      if (between !== outer.e) continue;
-      if (!inner.pressed && !inner.edge && inner.fill === outer.fill) continue;
-      const i = inner.r;
-      // per corner: the gaps to the two edges, and which way is out (sx, sy)
-      const gaps = [[i.left - o.left, i.top - o.top, -1, -1], [o.right - i.right, i.top - o.top, 1, -1], [o.right - i.right, o.bottom - i.bottom, 1, 1], [i.left - o.left, o.bottom - i.bottom, -1, 1]];
-      gaps.forEach(([gx, gy, sx, sy], k) => {
-        const R = outer.radii[k];
-        if (R < 12 || gx < -0.5 || gy < -0.5 || gx >= R || gy >= R) return; // only shapes in a rounded corner
-        const r = inner.radii[k];
-        if (!outer.clips) {
-          // the inner corner's curve, sampled, stays inside the outer's
-          const cx = sx < 0 ? o.left + R : o.right - R, cy = sy < 0 ? o.top + R : o.bottom - R;
-          const ix = sx < 0 ? i.left + r : i.right - r, iy = sy < 0 ? i.top + r : i.bottom - r;
-          for (let a = 0; a <= 8; a++) {
-            const t = (a / 8) * (Math.PI / 2);
-            const px = ix + sx * r * Math.cos(t), py = iy + sy * r * Math.sin(t);
-            if ((px - cx) * sx > 0 && (py - cy) * sy > 0 && Math.hypot(px - cx, py - cy) > R + 0.75) { bad.push(`${name(inner.e)} ${CORNERS[k]}: reaches past the ${R} corner of ${name(outer.e)}`); return; }
-          }
-        }
-        if (gx > 10 || gy > 10 || (outer.clips && gx < 0.5 && gy < 0.5)) return;
-        checked++;
-        if (Math.abs(gx - gy) > 1) bad.push(`${name(inner.e)} ${CORNERS[k]}: gaps ${Math.round(gx)} and ${Math.round(gy)} in ${name(outer.e)}`);
-        else if (Math.abs(r - Math.max(0, R - gx)) > 1.5) bad.push(`${name(inner.e)} ${CORNERS[k]}: ${Math.round(r)} in ${Math.round(R)} at ${Math.round(gx)}, want ${Math.round(Math.max(0, R - gx))}`);
-      });
-    }
-  }
-  return { checked, bad: [...new Set(bad)] };
-});
-
-/** R2: Progress's chart shows one thing at a time; pick it (the segmented control above the chart). */
-export const showMetric = (page: Page, name: 'Weight' | 'Calories' | 'Protein' | 'Training') => page.getByRole('radio', { name, exact: true }).click();

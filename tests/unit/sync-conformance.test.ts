@@ -1,4 +1,4 @@
-// TECH-SPEC section 5, checked against every Backend: the mock always, Supabase when SUPABASE_TEST_EMAIL is set
+// docs/ARCHITECTURE.md, checked against every Backend: the mock always, Supabase when SUPABASE_TEST_EMAIL is set
 // (with SUPABASE_URL, SUPABASE_SECRET_KEY and VITE_SUPABASE_PUBLISHABLE_KEY). Test users are made with the secret key
 // and removed at the end through the real DELETE /api/account handler. The social tests (S1) are the visibility suite:
 // a stranger cannot read, a friend can, a removed friend cannot, for rows and photos.
@@ -7,13 +7,13 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterAll, describe, expect, test } from 'vitest';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { createMockServer, MOCK_CODE } from '../../dev/mock-backend';
-import { createMockBackend } from '../../src/lib/backend/mock';
-import { createSupabaseBackend } from '../../src/lib/backend/supabase';
-import { BackendError, type Backend } from '../../src/lib/backend/types';
-import { Store } from '../../src/lib/db/store.svelte';
-import { Sync } from '../../src/lib/sync/engine.svelte';
+import { createMockBackend } from '$data/backend/mock';
+import { createSupabaseBackend } from '$data/backend/supabase';
+import { BackendError, type Backend } from '$data/backend/types';
+import { Store } from '$data/store.svelte';
+import { Sync } from '$data/sync.svelte';
 import { account } from '../../server/handlers/account';
-import type { Rec } from '../../shared/records';
+import type { Rec } from '$core/records';
 
 type Harness = {
   name: string;
@@ -186,11 +186,11 @@ describe.each(harnesses)('sync conformance: $name', (h) => {
     const got = await a.getThumb('meal-1');
     expect([...new Uint8Array(await got!.arrayBuffer())]).toEqual([255, 216, 255, 1, 2, 3]);
     expect(await a.getThumb('never')).toBeNull();
-    // M9a: a deleted meal's thumbnail leaves storage; another user cannot delete it, and deleting one that is gone is fine
+    // a deleted meal's thumbnail leaves storage; another user cannot delete it, and deleting one that is gone is fine
     await z.dropThumb('meal-1');
     expect(await a.getThumb('meal-1')).not.toBeNull();
     await a.dropThumb('meal-1');
-    await h.renew?.(a); // Supabase's Storage CDN serves a download it cached for a token until that token changes (S1a)
+    await h.renew?.(a); // Supabase's Storage CDN serves a download it cached for a token until that token changes
     expect(await a.getThumb('meal-1')).toBeNull();
     await a.dropThumb('meal-1');
   });
@@ -235,7 +235,7 @@ describe.each(harnesses)('sync conformance: $name', (h) => {
     expect(await failKind(b.push([rec('x'.repeat(81), 1)]))).toBe('bad_request');
   });
 
-  // M9b: only /api/analyze, with the secret key, counts the daily quota; a signed in phone cannot raise or reset it
+  // only /api/analyze, with the secret key, counts the daily quota; a signed in phone cannot raise or reset it
   test.skipIf(!h.raw)('the AI quota is the server\'s alone: a client cannot bump, read or reset it', async () => {
     const b = await signIn('q');
     const sb = h.raw!(b);
@@ -404,6 +404,29 @@ describe.each(harnesses)('sync conformance: $name', (h) => {
     await z.b.social.remove(a.id);
     await hidden();
     expect(await a.b.social.friends()).toEqual([]);
+  }, SLOW);
+
+  test('the board (0008): a friend sees your days only while they show theirs, and nobody writes them for you', async () => {
+    const a = await member('wa'), z = await member('wb');
+    if ((await a.b.social.weeks()) === null) return; // this database does not have 0008 yet
+    await a.b.social.showWeek(['2026-11-08', '2026-11-11']);
+    await z.b.social.showWeek(['2026-11-09']);
+    expect(await z.b.social.weeks()).toEqual({ [z.id]: ['2026-11-09'] }); // strangers
+    await befriend(z, a);
+    expect(await z.b.social.weeks()).toEqual({ [z.id]: ['2026-11-09'], [a.id]: ['2026-11-08', '2026-11-11'] });
+    await a.b.social.showWeek(['2026-11-08']);
+    expect((await z.b.social.weeks())![a.id]).toEqual(['2026-11-08']);
+    if (h.raw) {
+      const sb = h.raw(z.b);
+      expect((await sb.from('shared_weeks').upsert({ owner: a.id, days: [] })).error).not.toBeNull();
+      expect((await sb.from('shared_weeks').delete().eq('owner', a.id).select()).data ?? []).toEqual([]);
+    }
+    await z.b.social.showWeek(null);
+    expect(await z.b.social.weeks()).toEqual({});
+    expect((await a.b.social.weeks())!).toEqual({ [a.id]: ['2026-11-08'] });
+    await z.b.social.showWeek([]);
+    await z.b.social.remove(a.id);
+    expect(await z.b.social.weeks()).toEqual({ [z.id]: [] });
   }, SLOW);
 
   test('social: handles are unique, a request goes one way, only the one asked accepts, either side removes, and changes publish', async () => {
