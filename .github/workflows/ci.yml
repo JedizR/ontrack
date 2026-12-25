@@ -46,7 +46,7 @@ jobs:
       - run: pnpm bundle
       - run: pnpm exec playwright test --grep @smoke
       - name: end to end files this pull request changed
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-ci') # full runs them all
         run: |
           git fetch --no-tags --depth=1 origin ${{ github.base_ref }}
           pnpm exec playwright test --only-changed=FETCH_HEAD --project=light --project=dark --pass-with-no-tests

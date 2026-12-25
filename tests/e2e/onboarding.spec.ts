@@ -119,7 +119,7 @@ test('a tap selects and stays; Continue moves on, and before an answer it shakes
 test('a finger turns the pages: on once answered, back at any time, and never past a button that decides', async ({ page }) => {
   await openDraft(page, {});
   const at = (id: string) => page.getByTestId(`step-${id}`), swipe = (dx: number, ms?: number) => drag(page, '[data-testid=onboarding]', dx, 0, ms);
-  const settled = () => expect.poll(() => page.locator('[data-testid^=step-]').count()).toBe(1);
+  const settled = async () => { await page.waitForTimeout(300); await expect(page.locator('[data-testid^=step-]')).toHaveCount(1); };
   await swipe(-160);   // nothing chosen yet: it stays, whole and in its place
   await expect(at('goal')).toHaveCSS('opacity', '1');
   await page.getByTestId('choice-lose').click();
@@ -134,8 +134,8 @@ test('a finger turns the pages: on once answered, back at any time, and never pa
   await swipe(160, 80);   // back before the page has finished coming
   await page.waitForTimeout(120);
   await swipe(-160, 80);
+  await settled();   // the ones that left are gone; until then there are two of a page
   await expect(at('sex')).toBeVisible();
-  await settled();
   expect(await at('sex').evaluate((el) => [getComputedStyle(el.parentElement!).opacity, getComputedStyle(el.parentElement!).transform])).toEqual(['1', 'none']);
   await swipe(160);
   await page.getByTestId('screen-pregnant').click();
