@@ -62,7 +62,7 @@
 @utility press { transition: scale var(--d-press), background-color var(--d-press), opacity var(--d-press); &:active { scale: 0.97; } }
 /* comes in once, one after another by --i */
 @utility rise { animation: rise var(--d-move) var(--spring) backwards; animation-delay: calc(var(--i, 0) * 50ms); }
-@keyframes rise { from { opacity: 0; translate: 0 calc(var(--way, 1) * 16px); } }   /* --way: -1 on the way back */
+@keyframes rise { from { opacity: 0; translate: 0 var(--rise, 16px); } }   /* --rise: 0px where a thing only fades in */
 /* a bar from its foot, a fill from its left, a line from its start: Progress, on arriving */
 @utility grow-up { transform-box: fill-box; transform-origin: bottom; animation: grow-up var(--d-move) var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 30ms); }
 /* circles that stand on the plates' line on the left and end on the margin's on the right, however many there are */

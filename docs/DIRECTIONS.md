@@ -61,6 +61,13 @@ Everything the owner has asked for that still holds, gathered from every session
 - The first goal reads "Lose weight", not "Lose fat" (27 Nov).
 - Your plan keeps only the target, the pace, the goal weight and "Same target every day" (27 Nov): no Your training, no How your target is calculated, no Body fat.
 - Use the fewest words that carry the message; tuck what is not essential behind a chevron.
+- Said on 25 December, page by page:
+  - Nothing on the welcome is blurred until Continue is pressed. Then it blurs as it goes off the screen.
+  - Things appear by fading in where they stand, not by floating up from below.
+  - The ring is never squeezed into a line. It breaks at its top and opens.
+  - The main button stays in the same place on every page. Anything extra goes above it.
+  - Female and Male draw different heartbeats, neither one favoured.
+  - Swiping is smooth on every page, above all when it is fast.
 
 ## 4. Look
 

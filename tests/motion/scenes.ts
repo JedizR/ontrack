@@ -59,8 +59,7 @@ const met = (...taps: string[]) => async (page: Page) => {
 };
 /** its plates come in again: they came before anything could watch them */
 const arrive = (page: Page) => page.evaluate(() => new Promise<void>((done) => {
-  const stage = document.querySelector('.stage')!, sharp = stage.querySelector('.sharp')!;
-  const set = (here: boolean) => { stage.classList.toggle('arrived', here); sharp.classList.toggle('out', !here); };
+  const stage = document.querySelector('.stage')!, set = (here: boolean) => { stage.classList.toggle('arrived', here); };
   set(false);
   for (const a of stage.getAnimations({ subtree: true })) a.finish();
   const { take } = window as unknown as { take?: { times: number[]; tracks: unknown[][] } };
@@ -134,18 +133,18 @@ export const SCENES: Scene[] = [
   },
   {
     name: 'start', of: ['features/landing/Landing.svelte', 'features/onboarding/Line.svelte', 'features/onboarding/Say.svelte'], open: async (p) => { await openFresh(p); await still(p, 1800); }, act: tap('landing-start'), ms: 2000,
-    moves: [css(id('landing-dot'), 'clip-path', { gone: true }), m(id('landing'), 'opacity', { gone: true }), m('.go .plate', 'x', { gone: true }), m(DOT, 'x'), m(DOT, 'y'), m(INK, 'shape'), m('.say', 'opacity'), m('.say', 'y'), m(`${id('step-goal')} [data-answers]`, 'opacity')],
+    moves: [css(id('landing-dot'), 'clip-path', { gone: true }), m(id('landing'), 'opacity', { gone: true }), m('.go .plate', 'x', { gone: true }), m(DOT, 'x'), m(DOT, 'y'), m(INK, 'shape'), m('.say', 'opacity'), m(`${id('step-goal')} [data-answers]`, 'opacity')],
   },
 
   // ----- the app opened for the first time -----
-  { name: 'welcome', of: ['features/onboarding/Welcome.svelte'], open: met(), act: arrive, ms: 1500, moves: [m('.stage .main', 'y'), m('.stage .main', 'w'), m('.stage .main', 'opacity'), m('.stage .plate:not(.main)', 'x'), m('.stage .sharp', 'opacity')] },
+  { name: 'welcome', of: ['features/onboarding/Welcome.svelte'], open: met(), act: arrive, ms: 1500, moves: [m('.stage .main', 'y'), m('.stage .main', 'w'), m('.stage .main', 'opacity'), m('.stage .plate:not(.main)', 'x')] },
   {
     name: 'welcome-ring', of: ['features/onboarding/Welcome.svelte', 'features/onboarding/Line.svelte'], open: met(), act: tap('continue'), ms: 3600,
-    moves: [m(INK, 'shape'), m(DOT, 'x'), m(DOT, 'y'), m('.stage .main', 'w'), m('.stage .plate:not(.main)', 'x', { gone: true }), m('.stage .sharp', 'opacity'), m('.stage .shade', 'opacity'), m('.stage .sharpen', 'opacity'), m(id('welcome-number'), 'text')],
+    moves: [m(INK, 'shape'), m(DOT, 'x'), m(DOT, 'y'), m('.stage .main', 'w'), m('.stage .plate:not(.main)', 'x'), m('.stage .plate:not(.main) .sharp', 'opacity'), m('.stage .main .sharp', 'opacity'), m('.stage .shade', 'opacity'), m('.stage .comes', 'opacity'), m(id('welcome-number'), 'text')],
   },
   {
     name: 'welcome-week', of: ['features/onboarding/Welcome.svelte', 'features/onboarding/Line.svelte'], open: met('continue'), act: tap('continue'), ms: 3200,
-    moves: [m(INK, 'h'), m(DOT, 'x'), m(DOT, 'y'), css('.stage .main', 'translate'), css('.stage .main', 'rotate'), m('.stage .sharpen', 'opacity'), m(id('welcome-target'), 'text')],
+    moves: [m(INK, 'h'), m(DOT, 'x'), m(DOT, 'y'), css('.stage .main', 'translate'), css('.stage .main', 'rotate'), m('.stage .comes', 'opacity'), m(id('welcome-target'), 'text')],
   },
   { name: 'welcome-swipe', of: ['features/onboarding/Welcome.svelte', 'features/onboarding/Line.svelte'], open: met('continue'), act: (p) => drag(p, '.stage', -46, 0, 300), ms: 1100, moves: [m('.stage .main', 'x', { back: true }), m(DOT, 'x', { back: true })] },
   { name: 'welcome-on', of: ['features/onboarding/Onboarding.svelte', 'features/onboarding/Say.svelte'], open: met('continue', 'continue'), act: tap('continue'), ms: 1600, moves: [m(`div:has(> ${id('welcome')})`, 'opacity', { gone: true }), m(INK, 'shape'), m(DOT, 'x'), m(`${id('step-goal')} .say:last-child`, 'opacity'), m(`${id('step-goal')} [data-answers]`, 'opacity'), m(id('way'), 'opacity')] },
@@ -154,7 +153,11 @@ export const SCENES: Scene[] = [
   { name: 'goal', of: ['ui/dot.ts', 'ui/Words.svelte', 'features/onboarding/Line.svelte', 'features/onboarding/Onboarding.svelte'], open: draft('goal', { goal: undefined }), act: tap('choice-lose'), ms: 1300, moves: [m(INK, 'shape'), m(DOT, 'y'), css(`${id('step-goal')} [role=radiogroup] > .here`, 'scale'), m(`${id('choice-lose')} span span`, 'x'), m(`${id('continue')} > span`, 'w'), css(`${id('way')} circle:last-child`, 'stroke-dashoffset')] },
   { name: 'another', of: ['ui/dot.ts', 'ui/Words.svelte'], open: draft('goal'), act: tap('choice-maintain'), ms: 1200, moves: [m(INK, 'shape'), m(DOT, 'y'), m(`${id('step-goal')} [role=radiogroup] > .here`, 'y'), m(`${id('choice-lose')} span span`, 'x'), m(`${id('choice-maintain')} span span`, 'x')] },
   { name: 'ticks', of: ['ui/Words.svelte'], open: draft('screening', { screening: undefined }), act: tap('screen-medical'), moves: [m(`${id('screen-medical')} .mark`, 'w')] },
-  { name: 'next', of: ['features/onboarding/Onboarding.svelte', 'features/onboarding/Say.svelte', 'features/onboarding/Line.svelte'], open: draft('sex'), act: tap('continue'), ms: 1500, moves: [m(`div:has(> ${id('step-sex')})`, 'opacity', { gone: true }), m(id('step-sex'), 'y', { gone: true }), m(`${id('step-born')} .say:last-child`, 'opacity'), m(`${id('step-born')} .say:last-child`, 'y'), m(`${id('step-born')} [data-answers]`, 'opacity'), m(INK, 'shape'), m(DOT, 'x'), css(`${id('way')} circle:last-child`, 'stroke-dashoffset')] },
+  { name: 'next', of: ['features/onboarding/Onboarding.svelte', 'features/onboarding/Say.svelte', 'features/onboarding/Line.svelte'], open: draft('sex'), act: tap('continue'), ms: 1500, moves: [m(`div:has(> ${id('step-sex')})`, 'opacity', { gone: true }), m(id('step-sex'), 'x', { gone: true }), m(`${id('step-born')} .say:last-child`, 'opacity'), m(`${id('step-born')} [data-answers]`, 'opacity'), m(INK, 'shape'), m(DOT, 'x'), css(`${id('way')} circle:last-child`, 'stroke-dashoffset')] },
+  // a finger on a question: it goes along, leaves from there, and the next is there; let go too soon, it comes back
+  { name: 'onward-swipe', of: ['features/onboarding/Onboarding.svelte', 'ui/swipe.ts'], open: draft('sex'), act: (p) => drag(p, `${id('step-sex')} h1`, -130, 0, 200), ms: 1600, moves: [m(id('step-sex'), 'x', { gone: true }), m(`div:has(> ${id('step-sex')})`, 'opacity', { gone: true }), m(`${id('step-born')} .say:last-child`, 'opacity'), m(INK, 'shape'), m(DOT, 'x')] },
+  { name: 'swipe-kept', of: ['features/onboarding/Onboarding.svelte'], open: draft('sex'), act: (p) => drag(p, `${id('step-sex')} h1`, -44, 0, 400), ms: 1100, moves: [m(id('step-sex'), 'x', { back: true })] },
+  { name: 'beat', of: ['features/onboarding/Line.svelte'], open: draft('sex', { sex: 'female' }), act: tap('choice-male'), ms: 1200, moves: [m(INK, 'shape')] },
   { name: 'back', of: ['features/onboarding/Onboarding.svelte'], open: draft('born'), act: tap('back'), ms: 1500, moves: [m(`div:has(> ${id('step-born')})`, 'opacity', { gone: true }), m(`${id('step-sex')} .say`, 'opacity'), m(INK, 'shape')] },
   { name: 'nudge', of: ['features/onboarding/Onboarding.svelte'], open: draft('goal', { goal: undefined }), act: (p) => on(p, 'continue').click({ force: true }), ms: 700, moves: [m('[data-answers]', 'x', { back: true })] },
   {
@@ -173,7 +176,7 @@ export const SCENES: Scene[] = [
   { name: 'so-far-arrives', of: ['features/onboarding/Onboarding.svelte'], open: draft('weight', { weightKg: undefined }), act: tap('continue'), ms: 1200, moves: [m(id('so-far'), 'opacity')] },
   {
     name: 'ring', of: ['features/onboarding/Line.svelte', 'features/onboarding/Plan.svelte', 'ui/Meter.svelte'], open: draft('experience', { goal: 'gain' }), act: tap('continue'), ms: 7600,
-    moves: [m(INK, 'h', { gone: true }), m(DOT, 'x', { gone: true }), m(DOT, 'y', { gone: true }), css(`${id('meter')} path:nth-of-type(2)`, 'stroke-dasharray'), m(id('build-line'), 'y', { gone: true }), m(id('plan-count'), 'text'), m(id('plan-count'), 'y'), m(id('plan-macros'), 'y'), m(id('tune-goalweight'), 'y')],
+    moves: [m(INK, 'h', { gone: true }), m(DOT, 'x', { gone: true }), m(DOT, 'y', { gone: true }), css(`${id('meter')} path:nth-of-type(2)`, 'stroke-dasharray'), m(id('build-line'), 'y', { gone: true }), m(id('plan-count'), 'text'), m(id('plan-count'), 'y'), m(`.rise:has(${id('tune-goalweight')})`, 'opacity')],
   },
   {
     // the plan's ring is Today's: it glides to its place there and runs back to an empty day

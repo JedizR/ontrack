@@ -47,6 +47,18 @@ Five people were then played on five phones (a first day, a daily user, someone 
 - **Activity has a circle on training days too, while the line stays at five.** People who train also walk. A sixth circle pushed the day's last one onto a line of its own.
 - **The keyboard is ours to close.** Its grey bar of arrows is gone in the app, and a tap on nothing puts it away.
 
+### The fourth pass (25 December 2026)
+
+The owner went through onboarding page by page on their iPhone.
+
+- **The ring breaks at its top and becomes the line.** It used to be pressed flat, which read as a squeeze. The dot already stands at the top, so that is where it opens.
+- **The welcome's photos are sharp until they leave.** Soft photos around a sharp one looked like pictures that had not loaded. Blur now says one thing there: this is going.
+- **Onboarding fades in place.** Words that rise from below on every page made ten pages feel long.
+- **The main button has one place.** On "Support comes first" the second answer pushed it up, so the thumb landed on the wrong one. Every app we studied keeps it still.
+- **Female and Male have their own heartbeat, equally strong.** The same two beats, a full one and a soft one; the answer only changes which comes first. One taller than the other would have said something.
+- **A page leaves before the next one is built.** Building takes 30 to 40 ms on the phone, and it used to be seen as a catch just as the finger let go. Now the phone moves the old page by itself meanwhile. Each swipe makes a new page, so going on, back and on again quickly never meets one that is still leaving.
+- **A flick counts by its speed.** Only distance counted before, so quick short swipes were ignored, in the app's three places too.
+
 ### The first pass
 
 **Product**

@@ -116,6 +116,51 @@ test('a tap selects and stays; Continue moves on, and before an answer it shakes
   await expect(page.getByTestId('landing')).toBeVisible();
 });
 
+test('a finger turns the pages: on once answered, back at any time, and never past a button that decides', async ({ page }) => {
+  await openDraft(page, {});
+  const at = (id: string) => page.getByTestId(`step-${id}`), swipe = (dx: number, ms?: number) => drag(page, '[data-testid=onboarding]', dx, 0, ms);
+  const settled = () => expect.poll(() => page.locator('[data-testid^=step-]').count()).toBe(1);
+  await swipe(-160);   // nothing chosen yet: it stays, whole and in its place
+  await expect(at('goal')).toHaveCSS('opacity', '1');
+  await page.getByTestId('choice-lose').click();
+  await swipe(-34, 500);   // short and slow is a finger that thought again
+  await page.waitForTimeout(300);
+  await expect(at('goal')).toBeVisible();
+  await swipe(-34, 60);   // as short and quick is a flick
+  await expect(at('screening')).toBeVisible();
+  await page.getByTestId('screen-none').click();
+  await swipe(-160, 80);
+  await page.waitForTimeout(120);
+  await swipe(160, 80);   // back before the page has finished coming
+  await page.waitForTimeout(120);
+  await swipe(-160, 80);
+  await expect(at('sex')).toBeVisible();
+  await settled();
+  expect(await at('sex').evaluate((el) => [getComputedStyle(el.parentElement!).opacity, getComputedStyle(el.parentElement!).transform])).toEqual(['1', 'none']);
+  await swipe(160);
+  await page.getByTestId('screen-pregnant').click();
+  await swipe(-160);
+  await expect(at('advice')).toBeVisible();
+  await swipe(-200, 80);
+  await page.waitForTimeout(400);
+  await expect(at('advice')).toBeVisible();
+  await swipe(160);
+  await expect(at('screening')).toBeVisible();
+});
+
+test('the main button never moves, whatever else a page offers', async ({ page }) => {
+  await openDraft(page, { at: 'screening', goal: 'lose' });
+  const low = (id: string) => page.getByTestId(id).evaluate((el) => { const r = el.getBoundingClientRect(); return Math.round(r.y + r.height / 2); });
+  await page.getByTestId('screen-eatingDisorder').click();
+  await page.waitForTimeout(500);
+  const cont = await low('continue');
+  await page.getByTestId('continue').click();
+  await expect(page.getByTestId('step-advice')).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(Math.abs(await low('advice-leave') - cont)).toBeLessThanOrEqual(1);
+  expect(await low('advice-continue')).toBeLessThan(cont);
+});
+
 test('Other goals shows two more: a faster gain, and a gentle cut with no pace to pick', async ({ page }) => {
   await openDraft(page, { ...A, at: 'goal', goal: undefined });
   await expect(page.getByTestId('step-goal').getByRole('radio')).toHaveText([/Lose weight/, /Build muscle/, /Maintain/]);

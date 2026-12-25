@@ -1,4 +1,4 @@
-<!-- A question, said a word at a time, each coming into focus. It takes the focus, so a screen reader reads it first. -->
+<!-- A question, said a word at a time: each fades in where it stands. It takes the focus, so a screen reader reads it first. -->
 <script lang="ts">
   let { text, class: cls = 'text-title' }: { text: string; class?: string } = $props();
 </script>
@@ -8,6 +8,6 @@
 {/key}
 
 <style>
-  .say { display: inline-block; animation: say var(--d-move) var(--ease-out) backwards; animation-delay: calc(var(--d-press) + var(--i) * 35ms); }
-  @keyframes say { from { opacity: 0; filter: blur(5px); translate: 0 calc(var(--way, 1) * 0.7em); } }
+  .say { animation: say var(--d-move) var(--ease-out) backwards; animation-delay: calc(var(--d-press) + var(--i) * 30ms); }
+  @keyframes say { from { opacity: 0; } }
 </style>

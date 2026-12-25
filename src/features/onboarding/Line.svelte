@@ -5,8 +5,8 @@
   import { onMount, untrack } from 'svelte';
   import { cubicInOut } from 'svelte/easing';
   import { reducedMotion } from '$ui/haptics';
-  import { spring } from '$ui/stage.svelte';
-  import { lid, N, shut, type Box, type Shape } from './shapes';
+  import { land, spring } from '$ui/stage.svelte';
+  import { bend, N, type Box, type Shape } from './shapes';
 
   let { draw, stage, start, tag = '', done = false, hidden = false, pull = 0, onrest }: {
     draw: (b: Box) => Shape;
@@ -27,6 +27,10 @@
   let host = $state<HTMLElement>(), way: SVGPathElement, ink: SVGPathElement, dot: SVGGElement, halo: SVGCircleElement, core: SVGCircleElement, label: HTMLElement;
   let wide = $state(0);   // the words the dot carries, kept inside the page
   let now: Shape | null = null, from: Shape, to: Shape, t0 = 0, ms = 0, frame = 0, last = 0, on: HTMLElement | null = null, next: Shape, began: typeof start, drawn = '';
+  let bent: ReturnType<typeof bend> | null = null, off = land;   // between a line and a ring, and how it sets off
+  // how fast each point is going, px a ms: a line sent elsewhere on its way does not stop first
+  const speed = new Float64Array(N * 2);
+  let carried = speed.slice(), seen = 0;
   const LAG = 0.35;   // how much later the far end answers than the dot
 
   const copy = (s: Shape): Shape => ({ ...s, points: s.points.slice() });
@@ -38,12 +42,12 @@
   }
   const name = (b: Box) => `${b.x} ${b.y} ${b.w} ${b.h}`;
   function paint(s: Shape) {
-    const p = s.points, whole = s.ink !== undefined, cut = (whole ? s.at - Math.floor(s.at) : Math.max(0, Math.min(1, s.at))) * (N - 1), k = Math.min(N - 2, Math.floor(cut)), f = cut - k;
+    const p = s.points, whole = s.ink !== undefined, cut = Math.max(0, Math.min(1, s.at)) * (N - 1), k = Math.min(N - 2, Math.floor(cut)), f = cut - k;
     const x = p[k * 2] + (p[k * 2 + 2] - p[k * 2]) * f, y = p[k * 2 + 1] + (p[k * 2 + 3] - p[k * 2 + 1]) * f;
-    let d = '', until = '';
-    for (let i = 0; i < N; i++) { d += `${i ? 'L' : 'M'}${p[i * 2].toFixed(1)} ${p[i * 2 + 1].toFixed(1)}`; if (i === k) until = d; }
+    let d = '', until = 0;
+    for (let i = 0; i < N; i++) { d += `${i ? 'L' : 'M'}${p[i * 2].toFixed(1)} ${p[i * 2 + 1].toFixed(1)}`; if (i === k) until = d.length; }
     way.setAttribute('d', d);
-    ink.setAttribute('d', whole ? d : `${until}L${x.toFixed(1)} ${y.toFixed(1)}`);
+    ink.setAttribute('d', whole ? d : s.round ? `M${x.toFixed(1)} ${y.toFixed(1)}${d.slice(until)}` : `${d.slice(0, until)}L${x.toFixed(1)} ${y.toFixed(1)}`);
     ink.style.opacity = whole ? `${s.ink}` : '';
     way.style.strokeWidth = ink.style.strokeWidth = `${s.thick}`;
     dot.style.transform = `translate(${x}px, ${y}px)`;
@@ -54,13 +58,21 @@
   function step(time: number) {
     const k = ms ? Math.min(1, Math.max(0, (time - t0) / ms)) : 1, e = spring(k), g = cubicInOut(k), mix = (a: number, b: number, u: number) => a + (b - a) * u;
     // a page that shrank and grew again between two frames told nobody (a keyboard going as the number is set)
-    if (k === 1) { frame = 0; paint((now = copy(next))); return stage && name(room(stage)) !== drawn ? go() : onrest?.(); }
+    if (k === 1) { frame = 0; bent = null; speed.fill(0); paint((now = copy(next))); return stage && name(room(stage)) !== drawn ? go() : onrest?.(); }
     const s = now!;
-    for (let i = 0; i < N; i++) {
-      const u = to.round ? e : spring(Math.max(0, Math.min(1, k * (1 + LAG) - Math.abs(i / (N - 1) - to.at) * LAG)));
-      s.points[i * 2] = mix(from.points[i * 2], to.points[i * 2], u);
-      s.points[i * 2 + 1] = mix(from.points[i * 2 + 1], to.points[i * 2 + 1], u);
+    if (bent) bent(s.points, to.round ? g : off(k));
+    else {
+      const gone = 50 * (1 - Math.exp((t0 - time) / 50)), since = Math.max(1, time - seen);
+      for (let i = 0; i < N; i++) {
+        const u = to.round ? e : spring(Math.max(0, Math.min(1, k * (1 + LAG) - Math.abs(i / (N - 1) - to.at) * LAG)));
+        for (let j = i * 2; j < i * 2 + 2; j++) {
+          const v = mix(from.points[j] + carried[j] * gone, to.points[j], u);
+          speed[j] = (v - s.points[j]) / since;
+          s.points[j] = v;
+        }
+      }
     }
+    seen = time;
     s.at = mix(from.at, to.at, g);
     if (to.ink !== undefined) s.ink = Math.max(0, Math.min(1, mix(from.ink!, to.ink!, g)));
     s.thick = mix(from.thick, to.thick, g);
@@ -79,23 +91,26 @@
       if (start && !reducedMotion()) {
         const r = host.getBoundingClientRect(), points = new Float64Array(N * 2);
         for (let i = 0; i < N; i++) { points[i * 2] = start.x - r.left; points[i * 2 + 1] = start.y - r.top; }
-        now = { points, at: 0, thick: 4, dot: 8 };
+        now = { points, at: next.at, thick: 4, dot: 8 };
+        speed.fill(0);
       } else { now = copy(next); jump = true; }
     }
     from = copy(now);
     to = copy(next);
-    // the dot going round a ring it is on already is a line like any other
-    if ((from.round || to.round) && !(from.round && to.round && from.ink === undefined)) {
-      // the ring opens out of a line, or shuts into one: both as rings, so each point has its place in the other
+    // a line becomes a ring by its ends rising until they meet, and a ring a line by breaking there. Out of the button it only grows
+    const point = from.points[0] === from.points[N - 1] && from.points[1] === from.points[N] && from.points[0] === from.points[2];
+    off = bent ? spring : land;   // on its way already, it does not wait again
+    bent = !point && (bent || !from.round !== !to.round) ? bend(from.points, to.points) : null;
+    if (bent) {
       for (const [one, other] of [[from, to], [to, from]]) {
-        one.ink ??= one.at;
-        if (!one.round) Object.assign(one, { points: shut(one.points, other.points), at: lid(one.at), round: true });
+        one.ink ??= one.round ? 1 - one.at : one.at;
+        if (one.round && one.at % 1 === 0) one.at = Math.round(other.at);   // where it breaks, the dot stands on either end
       }
-      to.at += Math.round(from.at - to.at);   // the short way round
-      now = copy(from);   // the same picture, in the ring's order: a second call may come before the first frame
-    }
+      now = { ...copy(from), round: undefined };
+    } else now.round = to.round;
     // a finger on the ruler is followed closely; an answer takes its time; a new page a little more
-    ms = jump || reducedMotion() ? 0 : time - last < 160 ? 220 : stage !== on ? 950 : 800;
+    ms = jump || reducedMotion() ? 0 : bent ? (to.round ? 1000 : 1250) : time - last < 160 ? 220 : stage !== on ? 950 : 800;
+    if (ms === 220 || bent) carried.fill(0); else carried.set(speed);
     last = time;
     on = stage;
     t0 = time;
@@ -121,7 +136,7 @@
   onMount(() => () => cancelAnimationFrame(frame));
 </script>
 
-<div bind:this={host} class="pointer-events-none absolute inset-0 z-10 {hidden || !stage ? 'opacity-0' : ''}" style:transform={pull ? `translateX(${pull}px)` : ''} style:transition={pull ? 'none' : `transform var(--d-move) var(--ease-out)${stage ? '' : ', opacity var(--d-leave)'}`} aria-hidden="true" data-testid="line" data-done={done}>
+<div bind:this={host} class="pointer-events-none absolute inset-0 z-10 will-change-transform {hidden || !stage ? 'opacity-0' : ''}" style:transform={pull ? `translateX(${pull}px)` : ''} style:transition={pull ? 'none' : `transform var(--d-move) var(--ease-out)${stage ? '' : ', opacity var(--d-leave)'}`} aria-hidden="true" data-testid="line" data-done={done}>
   <svg class="absolute inset-0 size-full overflow-visible" fill="none" stroke-linecap="round" stroke-linejoin="round">
     <path bind:this={way} stroke="var(--track)" />
     <path bind:this={ink} class="transition-[stroke] duration-[var(--d-move)]" stroke={done ? 'var(--done)' : 'var(--ink)'} data-ink />

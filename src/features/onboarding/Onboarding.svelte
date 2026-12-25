@@ -3,8 +3,8 @@
      'welcome' the browser shows the landing page instead; the app opens here, on Welcome.svelte. -->
 <script lang="ts">
   import { tick as painted, untrack } from 'svelte';
-  import { linear } from 'svelte/easing';
-  import { fade, fly } from 'svelte/transition';
+  import { cubicOut } from 'svelte/easing';
+  import { fade } from 'svelte/transition';
   import ArrowRight from '@lucide/svelte/icons/arrow-right';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import Button from '$ui/Button.svelte';
@@ -17,6 +17,7 @@
   import { cards } from '$ui/cards.svelte';
   import { dot } from '$ui/dot';
   import { stack, tap } from '$ui/stage.svelte';
+  import { swipe, type SwipeOpts } from '$ui/swipe';
   import { dur, haptic, reducedMotion } from '$ui/haptics';
   import { prefs } from '$data/prefs.svelte';
   import { db } from '$data/store.svelte';
@@ -46,7 +47,7 @@
   let room = $state(0), tall = $state(0), foot = $state(0);          // the page, what is on it, and the buttons that stand over its end
   let way = $state<1 | -1>(1);                                      // on, or back: what comes and goes moves that way
   let start = $state.raw(tap.x ? { ...tap } : undefined);          // where the dot comes from
-  let scene = $state(0), pull = $state(0);                          // how far the welcome is (Welcome.svelte), and a finger on it
+  let scene = $state(0);                                            // how far the welcome is (Welcome.svelte)
   function go(by: 1 | -1, patch: Partial<Draft> = {}) {
     const at = step({ ...d, ...patch }, year, by);
     way = by;
@@ -59,7 +60,7 @@
     prefs.draft = { ...d, ...patch, at, saved: undefined };
     main?.scrollTo(0, 0);
   }
-  function leave() {
+  function quit() {
     prefs.draft = null;
     ticks = { ...NONE };
     scene = 0;
@@ -82,6 +83,34 @@
     haptic();
     if (!reducedMotion()) main?.querySelector('[data-answers]')?.animate({ translate: ['0', '-7px', '7px', '-5px', '3px', '0'] }, { duration: 380, easing: 'ease-out' });
   }
+
+  // ----- a finger on the page: what is on it goes along, one to one, and leaves from where it was let go. The line hardly
+  // moves: it stays and becomes the next. In the welcome only the picture leans, as the words change over it.
+  // A page whose button says what it does is answered by that button alone -----
+  let pull = $state(0), lean = $state(0), page = $state<HTMLElement>(), turn = $state(0), off = false;   // off: it has set off already. turn: come back to at once, it is a new page and not the one still leaving
+  const swipes: SwipeOpts = {
+    onDrag: (dx) => {
+      const by = dx < 0 ? 1 : -1, welcome = d.at === 'welcome';
+      const goes = by > 0 ? !acts && ready : welcome ? scene > 0 : !building;
+      if (welcome && !(by > 0 && scene > 3)) [pull, lean] = [0, dx * (goes ? 0.35 : 0.12)];
+      else { pull = goes ? dx : dx * 0.18; lean = pull * (d.at === 'plan' ? 1 : 0.25); }
+    },
+    onSwipe: (by) => {
+      const from = pull, on = () => { if (by > 0) { if (!acts) onward(); } else if (d.at === 'welcome') meet(-1); else if (!building) go(-1); };
+      const turns = !!from && (by > 0 ? !acts && ready : !building);
+      pull = lean = 0;
+      if (!turns || reducedMotion()) return on();
+      haptic('tick');
+      // it leaves at once, drawn by the phone itself, and the next page is built meanwhile: that takes a few frames
+      off = true;
+      const seen = 1 - Math.abs(from) / 700, gone = page?.animate({ transform: [`translateX(${from}px)`, `translateX(${from - by * 110}px)`], opacity: [seen, 0] }, { duration: dur('--d-leave'), easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
+      const was = d.at;
+      requestAnimationFrame(() => requestAnimationFrame(() => { on(); if (d.at === was) gone?.cancel(); else turn++; void painted().then(() => (off = false)); }));   // a number just put right keeps its page
+    },
+    onCancel: () => { pull = lean = 0; },
+  };
+  const leave = (_: Element) => (off ? { duration: dur('--d-leave') } : { duration: dur('--d-press'), easing: cubicOut, css: (k: number, u: number) => `transform: translateX(${-way * 20 * u}px); opacity: ${k}` });
+
   function save() {
     haptic();
     carry(main?.querySelector('[data-testid=meter]'));
@@ -156,7 +185,7 @@
   });
   type Act = { label: string; id: string; onclick: () => void };
   const acts = $derived.by((): Act[] | null => {
-    const out = { label: t.onboarding.leave, id: `${d.at}-leave`, onclick: leave };
+    const out = { label: t.onboarding.leave, id: `${d.at}-leave`, onclick: quit };
     if (d.at === 'plan') return [{ label: t.plan.save, id: 'plan-save', onclick: save }];
     if (d.at === 'young') return [out];
     if (d.at !== 'advice') return null;
@@ -180,7 +209,7 @@
         case 'welcome': return part > 3 ? shapes.week(b, part > 4 ? [1, 3, 5] : []) : shapes.ring(b, part > 1 ? 1 : 0);
         case 'goal': return by ? shapes.slope(b, SLOPE[by]) : shapes.flat(b);
         case 'screening': return shapes.flat(b, 0.5);
-        case 'sex': return shapes.beat(b, sex ? 1 : 0);
+        case 'sex': return shapes.beat(b, sex ? 1 : 0, sex === 'female' ? 1 : sex === 'male' ? -1 : 0);
         case 'born': return shapes.flat(b, Math.max(0.02, Math.min(1, (year - k) / 100)));
         case 'height': return shapes.figure(b, k);
         case 'weight': return shapes.rope(b, k);
@@ -203,22 +232,22 @@
   const rested = () => untrack(() => {
     if (d.at === 'plan') landed = true;
     else if (d.at !== 'welcome') return;
-    else if (scene === 4) setTimeout(() => { if (scene === 4) scene = 5; }, 700);   // long enough to read the day before it changes
+    else if (scene === 4) setTimeout(() => { if (scene === 4) scene = 5; }, 500);   // long enough to read the day before it changes
     else if (scene && scene < 3 && ++scene === 3) haptic('firm');   // come full circle
   });
 </script>
 
 <!-- svh: the height with Safari's bars showing, so the button is on screen at first paint and never moves -->
-<div class="bg-canvas relative mx-auto flex h-svh w-full max-w-[480px] flex-col overflow-x-clip pt-[env(safe-area-inset-top)]" inert={stack.open} aria-label={t.onboarding.label} role="main" data-testid="onboarding">
+<div class="bg-canvas relative mx-auto flex h-svh w-full max-w-[480px] flex-col overflow-x-clip pt-[env(safe-area-inset-top)]" style:--rise="0px" inert={stack.open} aria-label={t.onboarding.label} role="main" data-testid="onboarding" use:swipe={swipes}>
   <!-- a field under the keyboard: this list scrolls to it, never the page -->
   <div bind:this={main} bind:clientHeight={room} class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain" style:padding-bottom="{foot}px" onfocusin={(e) => { const el = e.target as HTMLElement; if (el.matches('input')) setTimeout(() => main?.scrollBy({ top: el.getBoundingClientRect().top - main.getBoundingClientRect().top - main.clientHeight / 3, behavior: 'smooth' }), 350); }}>
     <div bind:offsetHeight={tall} class="relative grid min-h-full grid-cols-[100%] *:[grid-area:1/1]">
-      {#key d.at}
-        <div class="flex flex-col px-5" style:--way={way} out:fly={{ y: -14 * way, duration: dur('--d-press'), easing: linear }}>
+      {#key d.at + turn}
+        <div bind:this={page} class="flex flex-col px-5 will-change-transform" style:transform={pull ? `translateX(${pull}px)` : ''} style:opacity={pull ? 1 - Math.abs(pull) / 700 : ''} style:transition={pull ? 'none' : 'transform var(--d-move) var(--ease-out), opacity var(--d-move) var(--ease-out)'} out:leave>
           {#if d.at === 'plan'}
             <Plan {d} {year} {set} {building} {landed} room={holds} onbuilt={() => (building = false)} />
           {:else if d.at === 'welcome'}
-            <Welcome {scene} room={holds} onmove={meet} bind:pull />
+            <Welcome {scene} room={holds} onmove={meet} pull={lean} />
           {:else}
             <section class="flex flex-1 flex-col pt-8 pb-3 short:pt-4 short:pb-1" aria-label={title} data-testid={d.at === 'goalWeight' ? 'step-goal-weight' : `step-${d.at}`}>
               <Say text={title} />
@@ -254,17 +283,18 @@
           {/if}
         </div>
       {/key}
-      <Line {draw} {stage} {start} {tag} done={d.at === 'plan' && !building} hidden={landed} {pull} onrest={rested} />
+      <Line {draw} {stage} {start} {tag} done={d.at === 'plan' && !building} hidden={landed} pull={lean} onrest={rested} />
     </div>
   </div>
 
   <div bind:offsetHeight={foot} class="absolute inset-x-0 bottom-0 z-10 px-5 pt-2" style="padding-bottom: calc(max(16px, var(--kb-safe, env(safe-area-inset-bottom))) + var(--kb, 0px))">
     {#if tall + foot > room + 1 && !building}<div class="absolute inset-x-0 -top-9 bottom-0 -z-10"><EdgeBlur edge="bottom" /></div>{/if}
     {#if acts}
-      <div class="flex items-start gap-2 transition-opacity duration-[var(--d-settle)] {building || stack.open ? 'opacity-0' : ''}" inert={building}>
+      <!-- the main one is the lowest, where the round button was -->
+      <div class="flex items-end gap-2 pb-2 transition-opacity short:pb-1 duration-[var(--d-settle)] {building || stack.open ? 'opacity-0' : ''}" inert={building}>
         {@render backward()}
         <div class="rise min-w-0 flex-1">
-          {#each acts as a, i (i)}<Button variant={i ? 'plain' : 'primary'} size="lg" full onclick={a.onclick} data-testid={a.id}>{a.label}</Button>{/each}
+          {#each [...acts].reverse() as a (a.id)}<Button variant={a === acts[0] ? 'primary' : 'plain'} size="lg" full onclick={a.onclick} data-testid={a.id}>{a.label}</Button>{/each}
         </div>
       </div>
     {:else if prog || d.at === 'welcome'}
